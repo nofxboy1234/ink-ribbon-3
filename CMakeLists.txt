@@ -1,0 +1,91 @@
+cmake_minimum_required(VERSION 3.20)
+project(ink_ribbon VERSION 0.1.0 LANGUAGES C CXX)
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS OFF)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+option(IR_ENABLE_ASAN "Build with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+
+set(IR_STRICT_C_FLAGS -std=c11 -Wall -Wextra -Werror -Wpedantic)
+set(IR_THIRD_PARTY_DIR ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
+set(IR_ASAN_RUNTIME_DIR "${CMAKE_CURRENT_SOURCE_DIR}/.asan-runtime" CACHE PATH
+    "Optional libasan/libubsan runtime directory for hosts whose GCC package omits it")
+
+if(IR_ENABLE_ASAN)
+  add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer)
+  add_link_options(-fsanitize=address,undefined)
+  # Fedora's minimal gcc package ships a libasan linker script that points at a
+  # runtime package it does not depend on. When tools/setup_asan_runtime.sh has
+  # staged the matching runtime, prefer it over the compiler's broken default.
+  if(EXISTS "${IR_ASAN_RUNTIME_DIR}/libasan.so" AND
+     EXISTS "${IR_ASAN_RUNTIME_DIR}/libubsan.so")
+    add_link_options(-L${IR_ASAN_RUNTIME_DIR} -Wl,-rpath,${IR_ASAN_RUNTIME_DIR})
+  endif()
+endif()
+
+# Dear ImGui C++ core plus the auto-generated dcimgui C bindings.
+add_library(dcimgui STATIC
+  ${IR_THIRD_PARTY_DIR}/dcimgui/src/cimgui.cpp
+  ${IR_THIRD_PARTY_DIR}/dcimgui/src/cimgui_internal.cpp
+  ${IR_THIRD_PARTY_DIR}/dcimgui/src/imgui.cpp
+  ${IR_THIRD_PARTY_DIR}/dcimgui/src/imgui_draw.cpp
+  ${IR_THIRD_PARTY_DIR}/dcimgui/src/imgui_tables.cpp
+  ${IR_THIRD_PARTY_DIR}/dcimgui/src/imgui_widgets.cpp
+  ${IR_THIRD_PARTY_DIR}/dcimgui/src/imgui_demo.cpp
+)
+set_target_properties(dcimgui PROPERTIES
+  CXX_STANDARD 17
+  CXX_STANDARD_REQUIRED ON
+)
+target_include_directories(dcimgui SYSTEM PUBLIC
+  ${IR_THIRD_PARTY_DIR}/dcimgui/src
+)
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+  target_compile_options(dcimgui PRIVATE -Wno-return-type-c-linkage)
+endif()
+
+# Single translation unit for sokol_app/gfx/glue/log/time, sokol_gl,
+# sokol_fontstash, sokol_imgui and fontstash/stb_truetype implementations.
+add_library(sokol_impl STATIC src/sokol_impl.c)
+target_include_directories(sokol_impl SYSTEM PUBLIC
+  ${IR_THIRD_PARTY_DIR}/sokol
+  ${IR_THIRD_PARTY_DIR}/sokol/util
+  ${IR_THIRD_PARTY_DIR}/fontstash
+  ${IR_THIRD_PARTY_DIR}/dcimgui/src
+)
+target_compile_definitions(sokol_impl PRIVATE _POSIX_C_SOURCE=200809L)
+target_compile_options(sokol_impl PRIVATE ${IR_STRICT_C_FLAGS} -pthread)
+
+add_executable(ink_ribbon
+  src/main.c
+  src/debug_ui.c
+)
+target_include_directories(ink_ribbon PRIVATE src)
+target_compile_options(ink_ribbon PRIVATE ${IR_STRICT_C_FLAGS} -pthread)
+target_link_options(ink_ribbon PRIVATE -pthread)
+set_target_properties(ink_ribbon PROPERTIES LINKER_LANGUAGE CXX)
+
+find_library(IR_LIB_GL GL REQUIRED)
+find_library(IR_LIB_X11 X11 REQUIRED)
+find_library(IR_LIB_XI Xi REQUIRED)
+find_library(IR_LIB_XCURSOR Xcursor REQUIRED)
+set(THREADS_PREFER_PTHREAD_FLAG ON)
+find_package(Threads REQUIRED)
+
+target_link_libraries(ink_ribbon PRIVATE
+  sokol_impl
+  dcimgui
+  ${IR_LIB_GL}
+  ${IR_LIB_X11}
+  ${IR_LIB_XI}
+  ${IR_LIB_XCURSOR}
+  dl
+  Threads::Threads
+  m
+)
+
+enable_testing()
