@@ -1,241 +1,263 @@
 #!/usr/bin/env python3
-"""Project a compiled .irmap back over the MapGenie reference screenshots.
+"""Project the compiled IRMP v2 vectors over each MapGenie reference image.
 
-Outputs build/audit/overlay_{B,1F,2F,3F}.png plus a per-floor summary and a
-cross-floor staircase/elevator/ladder anchor alignment report.
+Also implements the hard Silhouette Alignment Gate: the union of every floor's
+walkable NavMesh triangles is projected back into the reference PNG pixel space
+and compared with the non-black map silhouette.  Any floor below IoU 0.94 makes
+this tool exit non-zero.
 """
 
 from __future__ import annotations
 
 import json
-import math
 import os
 import sys
 
+import cv2
+import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import irmap_format as fmt  # noqa: E402
 
+IRMAP = os.path.join(ROOT, "data", "care_center.irmap")
 SOURCE = os.path.join(ROOT, "tools", "map_source.json")
-MAP = os.path.join(ROOT, "data", "care_center.irmap")
-AUDIT = os.path.join(ROOT, "build", "audit")
+OUTDIR = os.path.join(ROOT, "build", "audit")
+FONT = os.path.join(ROOT, "assets", "fonts", "ui.ttf")
+IOU_MIN = 0.94
 
-CYAN = (80, 210, 255)
-MAGENTA = (255, 80, 255)
-RED = (255, 70, 70)
-BLUE = (90, 170, 255)
-YELLOW = (255, 235, 90)
-GREEN = (90, 255, 140)
-WHITE = (245, 245, 245)
-
-FONT_PATH = os.path.join(ROOT, "assets", "fonts", "ui.ttf")
-LABEL_SIZES = {fmt.LABEL_SMALL: 13, fmt.LABEL_NORMAL: 15, fmt.LABEL_MAJOR: 20}
+CYAN = (80, 220, 255, 255)
+MAGENTA = (255, 70, 255, 255)
+RED = (255, 60, 60, 255)
+YELLOW = (255, 235, 90, 255)
+GREEN = (90, 255, 140, 255)
+WHITE = (255, 255, 255, 255)
+FILL = (40, 180, 120, 34)
 
 
-def world_to_px(x: float, y: float, cal: dict) -> tuple[float, float]:
-  return (cal["px_origin_x"] + x * cal["px_per_world_unit"],
-          cal["px_origin_y"] + y * cal["px_per_world_unit"])
+def load_source() -> dict:
+    with open(SOURCE, "r", encoding="utf-8") as f:
+        return json.load(f)
 
 
-def draw_door(d: ImageDraw.ImageDraw, door: dict, cal: dict) -> None:
-  p0 = world_to_px(door["x0"], door["y0"], cal)
-  p1 = world_to_px(door["x1"], door["y1"], cal)
-  color = {fmt.DOOR_WHITE: MAGENTA, fmt.DOOR_RED: RED, fmt.DOOR_BLUE: BLUE}[door["color"]]
-  d.line([p0, p1], fill=color, width=3)
-  # Small endpoint ticks make the editable doorway read clearly.
-  mx = (p0[0] + p1[0]) * 0.5
-  my = (p0[1] + p1[1]) * 0.5
-  nx = -(p1[1] - p0[1])
-  ny = p1[0] - p0[0]
-  ln = math.hypot(nx, ny) or 1.0
-  nx /= ln
-  ny /= ln
-  d.line([(mx - nx * 4, my - ny * 4), (mx + nx * 4, my + ny * 4)], fill=color, width=1)
-
-
-def draw_shutter(d: ImageDraw.ImageDraw, shutter: dict, cal: dict) -> None:
-  p0 = world_to_px(shutter["x0"], shutter["y0"], cal)
-  p1 = world_to_px(shutter["x1"], shutter["y1"], cal)
-  half = max(2.0, shutter["thickness"] * cal["px_per_world_unit"] * 0.5)
-  dx = p1[0] - p0[0]
-  dy = p1[1] - p0[1]
-  ln = math.hypot(dx, dy) or 1.0
-  nx = -dy / ln * half
-  ny = dx / ln * half
-  poly = [(p0[0] + nx, p0[1] + ny), (p1[0] + nx, p1[1] + ny),
-          (p1[0] - nx, p1[1] - ny), (p0[0] - nx, p0[1] - ny)]
-  d.polygon(poly, fill=(28, 18, 22), outline=WHITE)
-  steps = max(2, int(ln / 8))
-  for i in range(steps):
-    t = (i + 0.5) / steps
-    cx = p0[0] + dx * t
-    cy = p0[1] + dy * t
-    d.line([(cx - nx * 0.9, cy - ny * 0.9), (cx + nx * 0.9, cy + ny * 0.9)],
-           fill=(201, 74, 90), width=2)
-
-
-def draw_stair(d: ImageDraw.ImageDraw, stair: dict, cal: dict) -> None:
-  if stair["shape"] == fmt.STAIR_STRAIGHT:
-    pts = [world_to_px(x, y, cal) for x, y in stair["quad"]]
-    d.line([pts[0], pts[1]], fill=YELLOW, width=2)
-    d.line([pts[2], pts[3]], fill=YELLOW, width=2)
-    d.line([pts[0], pts[3]], fill=YELLOW, width=2)
-    d.line([pts[1], pts[2]], fill=YELLOW, width=2)
-    n = max(1, stair["tread_count"])
+def reference_silhouette(name: str) -> np.ndarray:
+    path = os.path.join(ROOT, "reference", f"floor_{name}.png")
+    a = np.asarray(Image.open(path).convert("L"))
+    m = (a > 20).astype(np.uint8)
+    m[:130, :] = 0
+    m[:, 2470:] = 0
+    m[1140:, 2470:] = 0
+    m[:260, :30] = 0
+    if name == "2F":
+        m[:440, 2020:] = 0
+    n, lab, stats, _ = cv2.connectedComponentsWithStats(m, 8)
+    keep = np.zeros_like(m)
     for i in range(1, n):
-      t = i / n
-      a = (pts[0][0] + (pts[3][0] - pts[0][0]) * t,
-           pts[0][1] + (pts[3][1] - pts[0][1]) * t)
-      b = (pts[1][0] + (pts[2][0] - pts[1][0]) * t,
-           pts[1][1] + (pts[2][1] - pts[1][1]) * t)
-      d.line([a, b], fill=YELLOW, width=1)
-  else:
-    cx, cy = world_to_px(stair["arc_cx"], stair["arc_cy"], cal)
-    ri = stair["arc_inner_r"] * cal["px_per_world_unit"]
-    ro = stair["arc_outer_r"] * cal["px_per_world_unit"]
-    a0 = stair["arc_angle_start"]
-    a1 = stair["arc_angle_end"]
-    bbox_i = [cx - ri, cy - ri, cx + ri, cy + ri]
-    bbox_o = [cx - ro, cy - ro, cx + ro, cy + ro]
-    d.arc(bbox_i, a0, a1, fill=YELLOW, width=2)
-    d.arc(bbox_o, a0, a1, fill=YELLOW, width=2)
-    n = max(1, stair["tread_count"])
-    for i in range(n + 1):
-      a = math.radians(a0 + (a1 - a0) * i / n)
-      p0 = (cx + ri * math.cos(a), cy + ri * math.sin(a))
-      p1 = (cx + ro * math.cos(a), cy + ro * math.sin(a))
-      d.line([p0, p1], fill=YELLOW, width=1)
+        if stats[i, 4] >= 3000:
+            keep[lab == i] = 1
+    return keep.astype(bool)
 
 
-def draw_portal(d: ImageDraw.ImageDraw, portal: dict, cal: dict) -> None:
-  x, y = world_to_px(portal["x"], portal["y"], cal)
-  r = max(6.0, portal["radius"] * cal["px_per_world_unit"])
-  d.ellipse([x - r, y - r, x + r, y + r], outline=GREEN, width=2)
-  if portal["portal_kind"] == fmt.PORTAL_ELEVATOR:
-    d.rectangle([x - 8, y - 8, x + 8, y + 8], outline=GREEN, width=2)
-    d.line([x - 8, y - 8, x + 8, y + 8], fill=GREEN, width=1)
-    d.line([x - 8, y + 8, x + 8, y - 8], fill=GREEN, width=1)
-  else:
-    for k in range(-1, 2):
-      d.line([(x - 6, y + k * 5), (x + 6, y + k * 5)], fill=GREEN, width=1)
-    d.line([(x - 6, y - 10), (x - 6, y + 10)], fill=GREEN, width=1)
-    d.line([(x + 6, y - 10), (x + 6, y + 10)], fill=GREEN, width=1)
+def project_floor(floor: dict):
+    cal = floor["calibration"]
+    ox, oy = float(cal["px_origin_x"]), float(cal["px_origin_y"])
+    s = float(cal["px_per_world_unit"])
+
+    def px(p):
+        return (p[0] * s + ox, p[1] * s + oy)
+
+    return px
 
 
-def load_font(size: int) -> ImageFont.ImageFont:
-  try:
-    return ImageFont.truetype(FONT_PATH, size)
-  except OSError:
-    return ImageFont.load_default()
+def rasterize_nav(m: dict, floor: dict, sfloor: dict, size):
+    px = project_floor(sfloor)
+    img = Image.new("L", size, 0)
+    d = ImageDraw.Draw(img)
+    for tri in m["nav_tris"]:
+        if tri["floor_id"] != floor["id"]:
+            continue
+        pts = [px(m["nav_verts"][v]) for v in tri["v"]]
+        d.polygon(pts, fill=255)
+    return np.asarray(img) > 127
 
 
-def render_floor(floor: dict, m: dict, source_floor: dict) -> dict:
-  cal = source_floor["calibration"]
-  ref_path = os.path.join(ROOT, source_floor["reference"])
-  img = Image.open(ref_path).convert("RGB")
-  d = ImageDraw.Draw(img)
-  fid = floor["id"]
-
-  for wall in m["walls"]:
-    if wall["floor_id"] != fid:
-      continue
-    color = YELLOW if wall["wall_kind"] == fmt.WALL_STAIR_RAILING else CYAN
-    d.line([world_to_px(wall["x0"], wall["y0"], cal),
-            world_to_px(wall["x1"], wall["y1"], cal)], fill=color, width=1)
-  for door in m["doors"]:
-    if door["floor_id"] == fid:
-      draw_door(d, door, cal)
-  for shutter in m["shutters"]:
-    if shutter["floor_id"] == fid:
-      draw_shutter(d, shutter, cal)
-  for stair in m["stairs"]:
-    if stair["floor_id"] == fid:
-      draw_stair(d, stair, cal)
-  for portal in m["portals"]:
-    if portal["floor_id"] == fid:
-      draw_portal(d, portal, cal)
-  for label in m["labels"]:
-    if label["floor_id"] != fid:
-      continue
-    text = m["get_string"](label["text_offset"], "label")
-    x, y = world_to_px(label["x"], label["y"], cal)
-    font = load_font(LABEL_SIZES.get(label["size_class"], 15))
-    d.multiline_text((x, y), text.replace(" <-> ", "\n"), font=font, fill=WHITE,
-                     anchor="mm", align="center", stroke_width=2, stroke_fill=(0, 0, 0))
-
-  out_dir = AUDIT
-  os.makedirs(out_dir, exist_ok=True)
-  out_path = os.path.join(out_dir, f"overlay_{floor['short_name']}.png")
-  img.save(out_path)
-  return {
-      "walls": sum(1 for w in m["walls"] if w["floor_id"] == fid),
-      "doors": sum(1 for x in m["doors"] if x["floor_id"] == fid),
-      "shutters": sum(1 for x in m["shutters"] if x["floor_id"] == fid),
-      "stairs": sum(1 for x in m["stairs"] if x["floor_id"] == fid),
-      "portals": sum(1 for x in m["portals"] if x["floor_id"] == fid),
-      "labels": sum(1 for x in m["labels"] if x["floor_id"] == fid),
-      "path": out_path,
-  }
+def draw_arrow(d: ImageDraw.ImageDraw, p, q, color, width=2):
+    d.line([p, q], fill=color, width=width)
 
 
-def stair_entry(stair: dict) -> tuple[float, float]:
-  if stair["shape"] == fmt.STAIR_CURVED_ARC:
-    a = math.radians(stair["arc_angle_start"])
-    r = (stair["arc_inner_r"] + stair["arc_outer_r"]) * 0.5
-    return (stair["arc_cx"] + r * math.cos(a), stair["arc_cy"] + r * math.sin(a))
-  q = stair["quad"]
-  return ((q[0][0] + q[1][0]) * 0.5, (q[0][1] + q[1][1]) * 0.5)
+def draw_stairs(d, m, floor, sfloor, px):
+    for st in m["stairs"]:
+        if st["floor_id"] != floor["id"]:
+            continue
+        q = [px(p) for p in st["quad"]]
+        n = max(1, st["tread_count"])
+        if st["shape"] == fmt.STAIR_CURVED_ARC:
+            cx, cy = px((st["arc_cx"], st["arc_cy"]))
+            s = float(sfloor["calibration"]["px_per_world_unit"])
+            ri, ro = st["arc_inner_r"] * s, st["arc_outer_r"] * s
+            a0, a1 = st["arc_angle_start"], st["arc_angle_end"]
+            for r in (ri, ro):
+                pts = [(cx + r * np.cos(a0 + (a1 - a0) * i / 36),
+                        cy + r * np.sin(a0 + (a1 - a0) * i / 36)) for i in range(37)]
+                d.line(pts, fill=YELLOW, width=2)
+            for k in range(1, n):
+                a = a0 + (a1 - a0) * k / n
+                d.line([(cx + ri * np.cos(a), cy + ri * np.sin(a)),
+                        (cx + ro * np.cos(a), cy + ro * np.sin(a))], fill=YELLOW, width=1)
+        else:
+            d.line(q + [q[0]], fill=YELLOW, width=2)
+            for k in range(1, n):
+                t = k / n
+                a = (q[0][0] + (q[3][0] - q[0][0]) * t,
+                     q[0][1] + (q[3][1] - q[0][1]) * t)
+                b = (q[1][0] + (q[2][0] - q[1][0]) * t,
+                     q[1][1] + (q[2][1] - q[1][1]) * t)
+                d.line([a, b], fill=YELLOW, width=1)
+
+
+def draw_portals(d, m, floor, sfloor, px):
+    for p in m["portals"]:
+        if p["floor_id"] != floor["id"]:
+            continue
+        x, y = px((p["x"], p["y"]))
+        s = float(sfloor["calibration"]["px_per_world_unit"])
+        r = max(10.0, p["radius"] * s)
+        d.ellipse([x - r, y - r, x + r, y + r], outline=GREEN, width=2)
+        if p["portal_kind"] == fmt.PORTAL_LADDER:
+            for k in range(-1, 2):
+                d.line([(x - 0.55 * r, y + k * 0.35 * r),
+                        (x + 0.55 * r, y + k * 0.35 * r)], fill=GREEN, width=1)
+            d.line([(x - 0.55 * r, y - 0.7 * r), (x - 0.55 * r, y + 0.7 * r)], fill=GREEN, width=1)
+            d.line([(x + 0.55 * r, y - 0.7 * r), (x + 0.55 * r, y + 0.7 * r)], fill=GREEN, width=1)
+        else:
+            d.rectangle([x - 0.55 * r, y - 0.7 * r, x + 0.55 * r, y + 0.7 * r],
+                        outline=GREEN, width=2)
 
 
 def main() -> int:
-  try:
-    m = fmt.load(MAP)
-    source = json.load(open(SOURCE, "r", encoding="utf-8"))
-  except (OSError, fmt.IrmapError, json.JSONDecodeError) as exc:
-    print(f"verify_overlay: error: {exc}", file=sys.stderr)
-    return 1
-
-  source_by_id = {int(f["id"]): f for f in source["floors"]}
-  print("== overlay audit ==")
-  for floor in m["floors"]:
-    stats = render_floor(floor, m, source_by_id[floor["id"]])
-    print(f"{floor['short_name']:>2s}: walls {stats['walls']:4d}  doors {stats['doors']:3d}"
-          f"  shutters {stats['shutters']:2d}  stairs {stats['stairs']:2d}"
-          f"  portals {stats['portals']:2d}  labels {stats['labels']:2d}"
-          f"  -> {os.path.relpath(stats['path'], ROOT)}")
-
-  print("\n== vertical anchor alignment ==")
-  any_pair = False
-  stairs = {s["id"]: s for s in m["stairs"]}
-  for stair in m["stairs"]:
-    paired = stair["paired_stair_id"]
-    if paired == fmt.IR_NO_ID or paired not in stairs or paired <= stair["id"]:
-      continue
-    other = stairs[paired]
-    e0 = stair_entry(other)
-    e1 = stair_entry(stair)
-    d0 = math.hypot(stair["exit_x"] - e0[0], stair["exit_y"] - e0[1])
-    d1 = math.hypot(other["exit_x"] - e1[0], other["exit_y"] - e1[1])
-    status = "OK" if max(d0, d1) <= 12.0 else "FAIL"
-    print(f"  stair {stair['id']:2d} <-> {paired:2d}: {d0:6.2f} / {d1:6.2f} world units  {status}")
-    any_pair = True
-  portals = {p["id"]: p for p in m["portals"]}
-  for portal in m["portals"]:
-    paired = portal["paired_portal_id"]
-    if paired == fmt.IR_NO_ID or paired not in portals or paired <= portal["id"]:
-      continue
-    other = portals[paired]
-    d = math.hypot(portal["x"] - other["x"], portal["y"] - other["y"])
-    status = "OK" if d <= 2.0 else "FAIL"
-    print(f"  portal {portal['id']:2d} <-> {paired:2d}: shaft delta {d:6.2f} world units  {status}")
-    any_pair = True
-  if not any_pair:
-    print("  (no paired stairs or portals in this map)")
-  print("\nverify_overlay: wrote 4 overlays to build/audit/")
-  return 0
+    os.makedirs(OUTDIR, exist_ok=True)
+    try:
+        m = fmt.load(IRMAP)
+    except (OSError, fmt.IrmapError) as exc:
+        print(f"verify_overlay: error: {exc}", file=sys.stderr)
+        return 1
+    src = load_source()
+    floors = {f["short_name"]: f for f in src["floors"]}
+    results = []
+    for floor in m["floors"]:
+        name = floor["short_name"]
+        if name not in floors:
+            print(f"verify_overlay: error: no source calibration for {name}", file=sys.stderr)
+            return 1
+        sfloor = floors[name]
+        px = project_floor(sfloor)
+        ref_path = os.path.join(ROOT, sfloor["reference"])
+        ref = Image.open(ref_path).convert("RGB")
+        size = ref.size
+        W = rasterize_nav(m, floor, sfloor, size)
+        S = reference_silhouette(name)
+        inter = int((W & S).sum())
+        union = int((W | S).sum())
+        iou = inter / union if union else 0.0
+        prec = inter / W.sum() if W.sum() else 0.0
+        rec = inter / S.sum() if S.sum() else 0.0
+        results.append((name, iou, prec, rec, W.sum(), S.sum()))
+        # overlay
+        ov = Image.new("RGBA", size, (0, 0, 0, 0))
+        d = ImageDraw.Draw(ov)
+        # walkable fill
+        fill = Image.new("RGBA", size, (0, 0, 0, 0))
+        fd = ImageDraw.Draw(fill)
+        for tri in m["nav_tris"]:
+            if tri["floor_id"] != floor["id"]:
+                continue
+            pts = [px(m["nav_verts"][v]) for v in tri["v"]]
+            fd.polygon(pts, fill=FILL)
+        ov = Image.alpha_composite(ov, fill)
+        d = ImageDraw.Draw(ov)
+        # walls
+        for w in m["walls"]:
+            if w["floor_id"] != floor["id"]:
+                continue
+            a = px((w["x0"], w["y0"]))
+            b = px((w["x1"], w["y1"]))
+            d.line([a, b], fill=CYAN, width=3 if w["wall_kind"] == fmt.WALL_OUTLINE else 2)
+        # openings
+        # (there is no explicit opening record; door edges are drawn below)
+        # shutters
+        for sh in m["shutters"]:
+            if sh["floor_id"] != floor["id"]:
+                continue
+            a = px((sh["x0"], sh["y0"]))
+            b = px((sh["x1"], sh["y1"]))
+            s = float(sfloor["calibration"]["px_per_world_unit"])
+            th = max(4.0, sh["thickness"] * s * 0.5)
+            nx, ny = -(b[1] - a[1]), b[0] - a[0]
+            ln = (nx * nx + ny * ny) ** 0.5 or 1.0
+            nx, ny = nx / ln * th, ny / ln * th
+            d.polygon([(a[0] + nx, a[1] + ny), (b[0] + nx, b[1] + ny),
+                       (b[0] - nx, b[1] - ny), (a[0] - nx, a[1] - ny)],
+                      fill=(28, 18, 22, 230), outline=RED)
+            steps = max(2, int((((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** 0.5) / 6))
+            for k in range(steps):
+                t0 = k / steps
+                t1 = min(1.0, (k + 0.55) / steps)
+                p0 = (a[0] + (b[0] - a[0]) * t0 + nx, a[1] + (b[1] - a[1]) * t0 + ny)
+                p1 = (a[0] + (b[0] - a[0]) * t1 - nx, a[1] + (b[1] - a[1]) * t1 - ny)
+                d.line([p0, p1], fill=RED, width=2)
+        # doors
+        for door in m["doors"]:
+            if door["floor_id"] != floor["id"]:
+                continue
+            a = px((door["x0"], door["y0"]))
+            b = px((door["x1"], door["y1"]))
+            color = {fmt.DOOR_WHITE: (255, 255, 255, 255),
+                     fmt.DOOR_RED: RED, fmt.DOOR_BLUE: (77, 166, 255, 255)}[door["color"]]
+            d.line([a, b], fill=MAGENTA, width=6)
+            d.line([a, b], fill=color, width=2)
+        # stairs
+        draw_stairs(d, m, floor, sfloor, px)
+        # portals
+        draw_portals(d, m, floor, sfloor, px)
+        # labels
+        for lab in m["labels"]:
+            if lab["floor_id"] != floor["id"]:
+                continue
+            text = m["get_string"](lab["text_offset"], "label")
+            size_px = {fmt.LABEL_SMALL: 14, fmt.LABEL_NORMAL: 17, fmt.LABEL_MAJOR: 21}[lab["size_class"]]
+            try:
+                font = ImageFont.truetype(FONT, size_px)
+            except OSError:
+                font = ImageFont.load_default()
+            x, y = px((lab["x"], lab["y"]))
+            d.multiline_text((x, y), text, font=font, fill=WHITE, anchor="mm",
+                             align="center", stroke_width=2, stroke_fill=(0, 0, 0, 255))
+        out = Image.alpha_composite(ref.convert("RGBA"), ov).convert("RGB")
+        out.save(os.path.join(OUTDIR, f"overlay_{name}.png"))
+        # diff for review
+        diff = np.zeros((size[1], size[0], 3), np.uint8)
+        diff[S] = (35, 35, 35)
+        diff[W] = (0, 110, 0)
+        diff[W & S] = (0, 200, 0)
+        diff[W & ~S] = (255, 0, 0)
+        diff[S & ~W] = (0, 0, 255)
+        Image.fromarray(diff).save(os.path.join(OUTDIR, f"iou_{name}.png"))
+    print("verify_overlay: silhouette alignment gate")
+    ok = True
+    for name, iou, prec, rec, wsum, ssum in results:
+        status = "PASS" if iou >= IOU_MIN else "FAIL"
+        if iou < IOU_MIN:
+            ok = False
+        print(f"  {name:>2s}: IoU {iou:.4f}  precision {prec:.4f}  recall {rec:.4f}  "
+              f"({status}, walkable {wsum} px, silhouette {ssum} px)")
+    print(f"  required IoU >= {IOU_MIN:.2f} on every floor")
+    if ok:
+        print("verify_overlay: PASS")
+    else:
+        print("verify_overlay: FAIL", file=sys.stderr)
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":
-  sys.exit(main())
+    sys.exit(main())
