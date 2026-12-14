@@ -60,6 +60,12 @@ target_include_directories(sokol_impl SYSTEM PUBLIC
 target_compile_definitions(sokol_impl PRIVATE _POSIX_C_SOURCE=200809L)
 target_compile_options(sokol_impl PRIVATE ${IR_STRICT_C_FLAGS} -pthread)
 
+# Binary .irmap v2 loader/saver. Header-only types plus the CRC32/atomic-save
+# implementation shared by the application and the map I/O tests.
+add_library(map_io STATIC src/map_io.c)
+target_include_directories(map_io PUBLIC src)
+target_compile_options(map_io PRIVATE ${IR_STRICT_C_FLAGS})
+
 add_executable(ink_ribbon
   src/main.c
   src/debug_ui.c
@@ -78,6 +84,7 @@ find_package(Threads REQUIRED)
 
 target_link_libraries(ink_ribbon PRIVATE
   sokol_impl
+  map_io
   dcimgui
   ${IR_LIB_GL}
   ${IR_LIB_X11}
@@ -89,3 +96,8 @@ target_link_libraries(ink_ribbon PRIVATE
 )
 
 enable_testing()
+
+add_executable(test_map_io tests/test_map_io.c)
+target_link_libraries(test_map_io PRIVATE map_io)
+target_compile_options(test_map_io PRIVATE ${IR_STRICT_C_FLAGS})
+add_test(NAME test_map_io COMMAND test_map_io)

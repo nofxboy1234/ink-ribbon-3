@@ -4,3 +4,5 @@ reference/
 *.tmp
 compile_commands.json
 .asan-runtime/
+__pycache__/
+*.pyc
