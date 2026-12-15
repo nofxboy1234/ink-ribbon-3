@@ -174,6 +174,230 @@ def polygon_interior_point(poly):
 
 
 # ---------------------------------------------------------------------------
+# Geometry hygiene (strict source + compiled assertions / report)
+# ---------------------------------------------------------------------------
+
+# Documented genuine curved / angled corridors. Everything else must be
+# strictly horizontal or vertical (and 3F must be 100% orthogonal).
+GEOMETRY_ZONES_SOURCE_PX = {
+    "B": [
+        ("Collection Pool SE curve", (1378.5, 918.0, 1511.0, 1052.0)),
+        ("NE angled/curved corridor", (1990.0, 250.0, 2236.0, 493.0)),
+    ],
+    "1F": [
+        ("Central Hall left curved bay", (1255.0, 670.0, 1286.0, 756.0)),
+        ("Central Hall right curved bay", (1387.0, 670.0, 1420.0, 765.0)),
+    ],
+    "2F": [
+        ("Bar & Lounge east scalloped bay", (744.0, 382.0, 760.0, 601.0)),
+        ("Gallery north curved bay", (742.0, 605.0, 856.0, 622.0)),
+        ("Lead Researcher's Office west bay", (1706.0, 1083.0, 1743.0, 1168.0)),
+    ],
+    "3F": [],
+}
+
+GEOMETRY_ZONES_WORLD = {
+    "B": [
+        ("Collection Pool SE curve", (1716.0, 1115.0, 1845.0, 1246.0)),
+        ("NE angled/curved corridor", (2326.0, 445.0, 2572.0, 688.0)),
+    ],
+    "1F": [
+        ("Central Hall left curved bay", (1255.0, 670.0, 1286.0, 756.0)),
+        ("Central Hall right curved bay", (1387.0, 670.0, 1420.0, 765.0)),
+    ],
+    "2F": [
+        ("Bar & Lounge east scalloped bay", (1044.0, 452.0, 1054.0, 627.0)),
+        ("Gallery north curved bay", (1044.0, 635.0, 1132.0, 645.0)),
+        ("Lead Researcher's Office west bay", (1829.0, 1023.0, 1860.0, 1094.0)),
+    ],
+    "3F": [],
+}
+
+
+def _geom_angle_dev(a, b) -> float:
+    dx = abs(b[0] - a[0])
+    dy = abs(b[1] - a[1])
+    if dx < 1e-9 and dy < 1e-9:
+        return 0.0
+    return math.degrees(math.atan2(min(dx, dy), max(dx, dy)))
+
+
+def _geom_in_zones(p, zones) -> bool:
+    return any(x0 <= p[0] <= x1 and y0 <= p[1] <= y1
+               for _, (x0, y0, x1, y1) in zones)
+
+
+def _geom_closest(p, a, b):
+    dx = b[0] - a[0]
+    dy = b[1] - a[1]
+    l2 = dx * dx + dy * dy
+    if l2 <= 1e-18:
+        return a, math.hypot(p[0] - a[0], p[1] - a[1])
+    t = max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2))
+    q = (a[0] + t * dx, a[1] + t * dy)
+    return q, math.hypot(p[0] - q[0], p[1] - q[1])
+
+
+def _geometry_source_counts(src_floor):
+    name = str(src_floor["short_name"])
+    zones = GEOMETRY_ZONES_SOURCE_PX.get(name, [])
+    loops = list(src_floor.get("outline", [])) + list(src_floor.get("outline_holes", []))
+    walls = src_floor.get("walls", [])
+    outline_skew = 0
+    wall_skew = 0
+    curve_zone_edges = 0
+    for loop in loops:
+        n = len(loop)
+        for i in range(n):
+            a = loop[i]; b = loop[(i + 1) % n]
+            if _geom_angle_dev(a, b) > 0.01:
+                mid = ((a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5)
+                if _geom_in_zones(mid, zones):
+                    curve_zone_edges += 1
+                else:
+                    outline_skew += 1
+    for w in walls:
+        if _geom_angle_dev((w[0], w[1]), (w[2], w[3])) > 0.01:
+            wall_skew += 1
+    door_skew = sum(
+        1 for d in src_floor.get("doors", [])
+        if _geom_angle_dev(d["p0"], d["p1"]) > 0.01
+    )
+    shutter_skew = sum(
+        1 for s in src_floor.get("shutters", [])
+        if _geom_angle_dev((s["x0"], s["y0"]), (s["x1"], s["y1"])) > 0.01
+    )
+    segs = []
+    for loop in loops:
+        n = len(loop)
+        for i in range(n):
+            a = (float(loop[i][0]), float(loop[i][1]))
+            b = (float(loop[(i + 1) % n][0]), float(loop[(i + 1) % n][1]))
+            if math.hypot(a[0] - b[0], a[1] - b[1]) > 1e-9:
+                segs.append((a, b))
+    for w in walls:
+        a = (float(w[0]), float(w[1])); b = (float(w[2]), float(w[3]))
+        if math.hypot(a[0] - b[0], a[1] - b[1]) > 1e-9:
+            segs.append((a, b))
+    gaps = 0
+    for si, (a, b) in enumerate(segs):
+        for p in (a, b):
+            connected = False
+            best = 1e18
+            for sj, (a2, b2) in enumerate(segs):
+                if sj == si:
+                    continue
+                _, d = _geom_closest(p, a2, b2)
+                if d <= 1e-4:
+                    connected = True
+                    break
+                if d < best:
+                    best = d
+            if not connected and 0.5 <= best <= 12.0:
+                gaps += 1
+    axis = []
+    for a, b in segs:
+        if abs(a[1] - b[1]) <= 0.05 and abs(a[0] - b[0]) > 0.05:
+            axis.append(("H", a[1], min(a[0], b[0]), max(a[0], b[0])))
+        elif abs(a[0] - b[0]) <= 0.05 and abs(a[1] - b[1]) > 0.05:
+            axis.append(("V", a[0], min(a[1], b[1]), max(a[1], b[1])))
+    slivers = 0
+    duplicate_overlaps = 0
+    for i in range(len(axis)):
+        o1, c1, lo1, hi1 = axis[i]
+        for j in range(i + 1, len(axis)):
+            o2, c2, lo2, hi2 = axis[j]
+            if o1 != o2:
+                continue
+            if min(hi1, hi2) - max(lo1, lo2) <= 1.0:
+                continue
+            d = abs(c1 - c2)
+            if d < 0.1:
+                duplicate_overlaps += 1
+            elif d <= 3.5:
+                slivers += 1
+    return {
+        "outline_skew": outline_skew,
+        "wall_skew": wall_skew,
+        "curve_zone_edges": curve_zone_edges,
+        "door_skew": door_skew,
+        "shutter_skew": shutter_skew,
+        "near_miss_gaps": gaps,
+        "parallel_slivers": slivers,
+        "duplicate_overlaps": duplicate_overlaps,
+    }
+
+
+def _geometry_compiled_counts(floor: FloorData, dcel):
+    zones = GEOMETRY_ZONES_WORLD.get(floor.name, [])
+    outline_skew = 0
+    curve_zone_edges = 0
+    door_skew = 0
+    shutter_skew = 0
+    for e in dcel.edges:
+        a = dcel.vertices[e["a"]]
+        b = dcel.vertices[e["b"]]
+        if _geom_angle_dev(a, b) <= 0.01:
+            continue
+        if e["kind"] == "wall":
+            mid = ((a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5)
+            if _geom_in_zones(mid, zones):
+                curve_zone_edges += 1
+            else:
+                outline_skew += 1
+        elif e["kind"] == "door":
+            door_skew += 1
+        elif e["kind"] == "shutter":
+            shutter_skew += 1
+    return {
+        "outline_skew": outline_skew,
+        "curve_zone_edges": curve_zone_edges,
+        "door_skew": door_skew,
+        "shutter_skew": shutter_skew,
+    }
+
+
+def assert_source_geometry_hygiene(floor: FloorData) -> dict:
+    counts = _geometry_source_counts(floor.src)
+    problems = []
+    if counts["outline_skew"]:
+        problems.append(f"{counts['outline_skew']} skewed outline wall(s) outside zones")
+    if counts["wall_skew"]:
+        problems.append(f"{counts['wall_skew']} skewed interior wall(s)")
+    if counts["door_skew"]:
+        problems.append(f"{counts['door_skew']} skewed door(s)")
+    if counts["shutter_skew"]:
+        problems.append(f"{counts['shutter_skew']} skewed shutter(s)")
+    if counts["near_miss_gaps"]:
+        problems.append(f"{counts['near_miss_gaps']} near-miss gap(s) (0.5-12)")
+    if counts["parallel_slivers"]:
+        problems.append(f"{counts['parallel_slivers']} parallel sliver(s) (0.1-3.5)")
+    if counts["duplicate_overlaps"]:
+        problems.append(f"{counts['duplicate_overlaps']} exact duplicate overlap(s)")
+    if floor.name == "3F" and counts["curve_zone_edges"]:
+        problems.append(f"{counts['curve_zone_edges']} non-orthogonal edge(s) on 3F")
+    if problems:
+        fail(f"{floor.name}: geometry hygiene failed: " + "; ".join(problems))
+    return counts
+
+
+def assert_compiled_geometry_hygiene(floor: FloorData, dcel) -> dict:
+    counts = _geometry_compiled_counts(floor, dcel)
+    problems = []
+    if counts["outline_skew"]:
+        problems.append(f"{counts['outline_skew']} compiled skewed outline wall(s) outside zones")
+    if counts["door_skew"]:
+        problems.append(f"{counts['door_skew']} compiled skewed door(s)")
+    if counts["shutter_skew"]:
+        problems.append(f"{counts['shutter_skew']} compiled skewed shutter(s)")
+    if floor.name == "3F" and counts["curve_zone_edges"]:
+        problems.append(f"{counts['curve_zone_edges']} compiled non-orthogonal wall(s) on 3F")
+    if problems:
+        fail(f"{floor.name}: compiled geometry hygiene failed: " + "; ".join(problems))
+    return counts
+
+
+# ---------------------------------------------------------------------------
 # Calibration / source loading
 # ---------------------------------------------------------------------------
 
@@ -1850,11 +2074,17 @@ def align_cutters_to_walls(floor: FloorData):
 
 
 def compile_floor(floor: FloorData):
+    source_hygiene = assert_source_geometry_hygiene(floor)
     weld_floor_geometry(floor)
     align_cutters_to_walls(floor)
     base = collect_base_segments(floor)
     segs = split_segments(cut_segments(base))
     dcel = DCEL(segs)
+    compiled_hygiene = assert_compiled_geometry_hygiene(floor, dcel)
+    floor.hygiene_report = {
+        "source": source_hygiene,
+        "compiled": compiled_hygiene,
+    }
     # Positive-area DCEL faces are bounded regions.  A positive face nested
     # inside a larger positive face is an enclosed void (hole), not a room.
     pos = []
@@ -2855,6 +3085,19 @@ def main() -> int:
     print(f"  nav verts {info['nav_verts']}  nav tris {info['nav_tris']}  strings {info['strings']}")
     print(f"  reachable {reach}/{total} nav triangles")
     print(f"  labels reachable {reachable_labels}/54")
+    for cd in compiled:
+        rep = cd["floor"].hygiene_report
+        src = rep["source"]
+        cmp_ = rep["compiled"]
+        print(
+            f"  geom hygiene {cd['floor'].name}: "
+            f"source(skew={src['outline_skew']}, wall_skew={src['wall_skew']}, "
+            f"curve_zone={src['curve_zone_edges']}, doors={src['door_skew']}, "
+            f"shutters={src['shutter_skew']}, gaps={src['near_miss_gaps']}, "
+            f"slivers={src['parallel_slivers']}, dup={src['duplicate_overlaps']}) "
+            f"compiled(skew={cmp_['outline_skew']}, curve_zone={cmp_['curve_zone_edges']}, "
+            f"doors={cmp_['door_skew']}, shutters={cmp_['shutter_skew']})"
+        )
     print(f"  wrote {os.path.relpath(OUTPUT, ROOT)} ({info['bytes']} bytes)")
     return 0
 
