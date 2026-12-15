@@ -6,7 +6,9 @@
 
 #include "camera.h"
 #include "map_types.h"
+#include "nav.h"
 #include "player.h"
+#include "plan_mode.h"
 
 /* Fixed-step simulation contract: 120 Hz with a 50 ms frame-time clamp. */
 #define IR_FIXED_DT (1.0f / 120.0f)
@@ -15,7 +17,8 @@
 
 typedef enum IrMode {
   IR_MODE_PLAY = 0,
-  IR_MODE_DEBUG = 1
+  IR_MODE_DEBUG = 1,
+  IR_MODE_PLAN = 2
 } IrMode;
 
 /*
@@ -35,6 +38,8 @@ typedef struct AppState {
   char map_path[256];
 
   IrPlayer player;
+  IrRoute route;
+  IrPlanState plan;
 
   int selected_door_id;
   int hovered_door_id;

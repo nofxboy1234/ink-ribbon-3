@@ -20,6 +20,10 @@ bool collision_resolve_circle(const IrMap* map, uint8_t floor_id,
                               float* x, float* y, float radius,
                               float* vx, float* vy);
 
+/* Build the static spatial index for a loaded map (geometry is immutable;
+   door colors are still checked dynamically). Optional acceleration. */
+void collision_prepare_map(const IrMap* map);
+
 /*
   Integrate one fixed step for the player with swept sub-stepping
   (sub-step displacement <= 0.25 * radius), iterative collision resolution,
@@ -28,5 +32,16 @@ bool collision_resolve_circle(const IrMap* map, uint8_t floor_id,
 */
 void collision_move_player(const IrMap* map, IrPlayer* player, float dt,
                            bool* out_floor_changed);
+
+/*
+  Compute the collision-safe landing point on target_floor for a stair or
+  portal transition from old_floor. Exposed so the route planner uses the same
+  landing position the collision transition will actually produce.
+*/
+void collision_find_landing(const IrMap* map, uint8_t target_floor,
+                            uint8_t old_floor, float exit_x, float exit_y,
+                            float dir_x, float dir_y, float radius,
+                            bool avoid_reverse_stairs,
+                            float* out_x, float* out_y);
 
 #endif

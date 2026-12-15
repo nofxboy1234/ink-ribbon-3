@@ -110,6 +110,57 @@ static void emit_world_segment(const MapStroke* stroke,
                          extend_px, extend_px, color);
 }
 
+static void emit_screen_disc(float cx, float cy, float radius_px,
+                             IrRgba color, int segments) {
+  if (radius_px <= 0.0f || segments < 3) {
+    return;
+  }
+  set_color(color);
+  for (int i = 0; i < segments; ++i) {
+    const float a0 = (float)i * (2.0f * IR_PI / (float)segments);
+    const float a1 = (float)(i + 1) * (2.0f * IR_PI / (float)segments);
+    sgl_v2f(cx, cy);
+    sgl_v2f(cx + cosf(a0) * radius_px, cy + sinf(a0) * radius_px);
+    sgl_v2f(cx + cosf(a1) * radius_px, cy + sinf(a1) * radius_px);
+  }
+}
+
+static void str_append(char* dst, size_t* len, size_t cap, const char* src) {
+  if (dst == NULL || src == NULL || cap == 0) {
+    return;
+  }
+  while (*src != '\0' && *len + 1 < cap) {
+    dst[*len] = *src;
+    *len += 1;
+    ++src;
+  }
+  dst[*len] = '\0';
+}
+
+static void str_append_int(char* dst, size_t* len, size_t cap, int value) {
+  char digits[16];
+  int n = 0;
+  if (value < 0) {
+    str_append(dst, len, cap, "-");
+    value = -value;
+  }
+  if (value == 0) {
+    str_append(dst, len, cap, "0");
+    return;
+  }
+  while (value > 0 && n < (int)sizeof(digits)) {
+    digits[n] = (char)('0' + (value % 10));
+    value /= 10;
+    n += 1;
+  }
+  for (int i = n - 1; i >= 0; --i) {
+    char one[2];
+    one[0] = digits[i];
+    one[1] = '\0';
+    str_append(dst, len, cap, one);
+  }
+}
+
 static IrRgba rgba_alpha(IrRgba c, uint8_t alpha) {
   const IrRgba out = { c.r, c.g, c.b, alpha };
   return out;
@@ -789,7 +840,7 @@ void render_map_prewarm_font(FONScontext* fons, int font_id) {
   }
   static const char* const printable =
       " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-      "[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~";
+      "[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~\xE2\x80\x94";
   fonsSetFont(fons, font_id);
   fonsSetAlign(fons, FONS_ALIGN_LEFT | FONS_ALIGN_BASELINE);
   for (int size = IR_LABEL_MIN_PX; size <= IR_LABEL_MAX_PX; ++size) {
@@ -873,13 +924,23 @@ static void emit_player_debug_overlay(const MapStroke* stroke,
   const IrPlayer* player = &state->player;
   emit_debug_circle(stroke, player->x, player->y, player->radius, 1.8f,
                     DRACULA_CYAN, 28);
-  const float look = ir_maxf(player->radius * 7.5f, 34.0f);
-  const float hx = player->x + cosf(player->heading) * look;
-  const float hy = player->y + sinf(player->heading) * look;
+  float hx = player->x + cosf(player->heading) * ir_maxf(player->radius * 7.5f, 34.0f);
+  float hy = player->y + sinf(player->heading) * ir_maxf(player->radius * 7.5f, 34.0f);
+  if (player->lookahead_valid) {
+    hx = player->lookahead_x;
+    hy = player->lookahead_y;
+  }
   emit_world_segment(stroke, player->x, player->y, hx, hy, 1.8f, 0.0f,
-                     DRACULA_YELLOW);
-  emit_debug_circle(stroke, hx, hy, 3.0f / stroke->pixels_per_world, 1.8f,
-                    DRACULA_CYAN, 14);
+                     player->lookahead_valid ? DRACULA_ORANGE : DRACULA_YELLOW);
+  emit_debug_circle(stroke, hx, hy,
+                    (player->lookahead_valid ? 4.5f : 3.0f) /
+                        stroke->pixels_per_world,
+                    1.8f, DRACULA_CYAN, 14);
+  if (player->lookahead_valid) {
+    emit_debug_circle(stroke, hx, hy,
+                      3.0f / stroke->pixels_per_world, 1.2f,
+                      DRACULA_YELLOW, 10);
+  }
 }
 
 int render_map_pick_door(const AppState* state, float logical_x, float logical_y) {
@@ -913,6 +974,274 @@ int render_map_pick_door(const AppState* state, float logical_x, float logical_y
   return best_id;
 }
 
+static IrRgba waypoint_color(int32_t index) {
+  switch (index % 5) {
+    case 0:
+      return DRACULA_CYAN;
+    case 1:
+      return DRACULA_GREEN;
+    case 2:
+      return DRACULA_ORANGE;
+    case 3:
+      return DRACULA_PINK;
+    default:
+      return DRACULA_PURPLE;
+  }
+}
+
+static bool route_curves_visible(const AppState* state) {
+  if (state == NULL || state->plan.waypoint_count <= 0 ||
+      state->route.leg_count <= 0) {
+    return false;
+  }
+  if (state->mode == IR_MODE_PLAN) {
+    return true;
+  }
+  if (state->mode == IR_MODE_PLAY && state->player.auto_nav) {
+    return true;
+  }
+  if (state->mode == IR_MODE_DEBUG && state->overlay_path) {
+    return true;
+  }
+  return false;
+}
+
+static bool waypoints_visible(const AppState* state) {
+  if (state == NULL || state->plan.waypoint_count <= 0) {
+    return false;
+  }
+  if (state->mode == IR_MODE_PLAN || state->mode == IR_MODE_PLAY) {
+    return true;
+  }
+  return state->mode == IR_MODE_DEBUG && state->overlay_path;
+}
+
+static const char* floor_short_name(const AppState* state, uint8_t floor_id,
+                                    char* buffer, size_t cap) {
+  static const char* const fallback[4] = { "B", "1F", "2F", "3F" };
+  if (state != NULL && state->map_loaded && floor_id < state->map.floor_count) {
+    size_t len = 0;
+    if (buffer != NULL && cap > 0) {
+      buffer[0] = '\0';
+      str_append(buffer, &len, cap, state->map.floors[floor_id].short_name);
+      return buffer;
+    }
+    return state->map.floors[floor_id].short_name;
+  }
+  return floor_id < 4 ? fallback[floor_id] : "?";
+}
+
+static void route_badge_text(const AppState* state, const IrRouteLeg* leg,
+                             char* out, size_t cap) {
+  char fbuf[8];
+  const char* fname = floor_short_name(state, leg->target_floor_id, fbuf,
+                                       sizeof(fbuf));
+  size_t len = 0;
+  out[0] = '\0';
+  str_append(out, &len, cap, "-> ");
+  str_append(out, &len, cap, fname);
+}
+
+static void badge_anchor_screen(const MapStroke* stroke,
+                                const IrRouteLeg* leg, float* out_x,
+                                float* out_y) {
+  float wx = leg->approach_x;
+  float wy = leg->approach_y;
+  if (leg->smooth_count > 0) {
+    const IrRoutePoint* p =
+        &stroke->app->route.smooth[leg->smooth_offset + leg->smooth_count - 1];
+    wx = p->x;
+    wy = p->y;
+  }
+  camera_world_to_screen(stroke->camera, wx, wy, out_x, out_y);
+}
+
+static void emit_dashed_screen_segment(const MapStroke* stroke,
+                                       float x0, float y0, float x1, float y1,
+                                       float thickness, IrRgba color) {
+  const float dx = x1 - x0;
+  const float dy = y1 - y0;
+  const float len = sqrtf(dx * dx + dy * dy);
+  if (len <= 1.0e-4f) {
+    return;
+  }
+  const float ux = dx / len;
+  const float uy = dy / len;
+  const float dash = 10.0f;
+  const float gap = 6.0f;
+  float pos = 0.0f;
+  while (pos < len) {
+    float end = pos + dash;
+    if (end > len) {
+      end = len;
+    }
+    emit_screen_segment(stroke, x0 + ux * pos, y0 + uy * pos,
+                        x0 + ux * end, y0 + uy * end, thickness, 0.0f, color);
+    pos = end + gap;
+  }
+}
+
+static void emit_route_curves(const MapStroke* stroke, const AppState* state,
+                              uint32_t floor_id) {
+  if (!route_curves_visible(state)) {
+    return;
+  }
+  const IrRoute* route = &state->route;
+  for (int32_t li = 0; li < route->leg_count; ++li) {
+    const IrRouteLeg* leg = &route->legs[li];
+    if (leg->floor_id != floor_id) {
+      continue;
+    }
+    if (leg->smooth_count >= 2) {
+      for (int32_t i = 1; i < leg->smooth_count; ++i) {
+        const IrRoutePoint a = route->smooth[leg->smooth_offset + i - 1];
+        const IrRoutePoint b = route->smooth[leg->smooth_offset + i];
+        emit_world_segment(stroke, a.x, a.y, b.x, b.y, 3.1f, 0.6f,
+                           DRACULA_CYAN);
+      }
+    }
+    if (state->mode == IR_MODE_DEBUG && state->overlay_path &&
+        leg->raw_count >= 2) {
+      for (int32_t i = 1; i < leg->raw_count; ++i) {
+        const IrRoutePoint a = route->raw[leg->raw_offset + i - 1];
+        const IrRoutePoint b = route->raw[leg->raw_offset + i];
+        emit_world_segment(stroke, a.x, a.y, b.x, b.y, 2.2f, 0.4f,
+                           DRACULA_ORANGE);
+      }
+      for (int32_t i = 0; i < leg->raw_count; ++i) {
+        const IrRoutePoint p = route->raw[leg->raw_offset + i];
+        float sx = 0.0f;
+        float sy = 0.0f;
+        camera_world_to_screen(stroke->camera, p.x, p.y, &sx, &sy);
+        emit_screen_disc(sx, sy, 3.6f, DRACULA_PINK, 12);
+      }
+    }
+  }
+  for (int32_t bi = 0; bi < route->blocked_count; ++bi) {
+    const IrBlockedLeg* bl = &route->blocked[bi];
+    if (!bl->valid || bl->from_floor != floor_id || bl->to_floor != floor_id) {
+      continue;
+    }
+    float ax = 0.0f;
+    float ay = 0.0f;
+    float bx = 0.0f;
+    float by = 0.0f;
+    camera_world_to_screen(stroke->camera, bl->x0, bl->y0, &ax, &ay);
+    camera_world_to_screen(stroke->camera, bl->x1, bl->y1, &bx, &by);
+    emit_dashed_screen_segment(stroke, ax, ay, bx, by, 2.4f, DRACULA_RED);
+  }
+}
+
+static void emit_waypoint_visuals(const MapStroke* stroke,
+                                  const AppState* state, uint32_t floor_id) {
+  if (!waypoints_visible(state)) {
+    return;
+  }
+  const IrRoute* route = &state->route;
+  if (route_curves_visible(state)) {
+    for (int32_t li = 0; li < route->leg_count; ++li) {
+      const IrRouteLeg* leg = &route->legs[li];
+      if (leg->floor_id != floor_id ||
+          leg->transition_kind == IR_ROUTE_TRANS_NONE) {
+        continue;
+      }
+      float sx = 0.0f;
+      float sy = 0.0f;
+      badge_anchor_screen(stroke, leg, &sx, &sy);
+      const float bw = 58.0f;
+      const float bh = 21.0f;
+      const float bx = sx - bw * 0.5f;
+      const float by = sy - 34.0f;
+      emit_quad_xy(bx, by, bx + bw, by, bx + bw, by + bh, bx, by + bh,
+                   DRACULA_BG);
+      emit_quad_xy(bx, by, bx + bw, by, bx + bw, by + 1.6f, bx, by + 1.6f,
+                   DRACULA_ORANGE);
+      emit_quad_xy(bx, by + bh - 1.6f, bx + bw, by + bh - 1.6f, bx + bw,
+                   by + bh, bx, by + bh, DRACULA_ORANGE);
+      emit_quad_xy(bx, by, bx + 1.6f, by, bx + 1.6f, by + bh, bx, by + bh,
+                   DRACULA_ORANGE);
+      emit_quad_xy(bx + bw - 1.6f, by, bx + bw, by, bx + bw, by + bh,
+                   bx + bw - 1.6f, by + bh, DRACULA_ORANGE);
+    }
+  }
+  if (!waypoints_visible(state)) {
+    return;
+  }
+  for (int32_t i = 0; i < state->plan.waypoint_count; ++i) {
+    const IrWaypoint* wp = &state->plan.waypoints[i];
+    if (wp->floor_id != floor_id) {
+      continue;
+    }
+    float sx = 0.0f;
+    float sy = 0.0f;
+    camera_world_to_screen(stroke->camera, wp->x, wp->y, &sx, &sy);
+    const bool hovered = (int32_t)i == state->plan.hover_index &&
+                         (state->mode == IR_MODE_PLAN);
+    emit_screen_disc(sx, sy, hovered ? 15.5f : 14.0f, IR_COLOR_BG, 24);
+    emit_screen_disc(sx, sy, 11.0f, waypoint_color(i), 24);
+    if (hovered) {
+      emit_debug_circle(stroke, wp->x, wp->y,
+                        17.0f / stroke->pixels_per_world, 2.0f, DRACULA_FG, 24);
+    }
+  }
+}
+
+static void emit_route_text(const MapStroke* stroke, const AppState* state,
+                            uint32_t floor_id, FONScontext* fons,
+                            int font_id) {
+  if (fons == NULL || font_id == FONS_INVALID) {
+    return;
+  }
+  if (route_curves_visible(state)) {
+    const IrRoute* route = &state->route;
+    for (int32_t li = 0; li < route->leg_count; ++li) {
+      const IrRouteLeg* leg = &route->legs[li];
+      if (leg->floor_id != floor_id ||
+          leg->transition_kind == IR_ROUTE_TRANS_NONE) {
+        continue;
+      }
+      float sx = 0.0f;
+      float sy = 0.0f;
+      badge_anchor_screen(stroke, leg, &sx, &sy);
+      char text[24];
+      route_badge_text(state, leg, text, sizeof(text));
+      fonsSetFont(fons, font_id);
+      fonsSetSize(fons, 13.0f);
+      fonsSetAlign(fons, FONS_ALIGN_CENTER | FONS_ALIGN_MIDDLE);
+      fonsSetColor(fons, sfons_rgba(DRACULA_ORANGE.r, DRACULA_ORANGE.g,
+                                    DRACULA_ORANGE.b, DRACULA_ORANGE.a));
+      fonsDrawText(fons, sx, sy - 23.5f, text, NULL);
+    }
+  }
+  if (!waypoints_visible(state)) {
+    return;
+  }
+  for (int32_t i = 0; i < state->plan.waypoint_count; ++i) {
+    const IrWaypoint* wp = &state->plan.waypoints[i];
+    if (wp->floor_id != floor_id) {
+      continue;
+    }
+    float sx = 0.0f;
+    float sy = 0.0f;
+    camera_world_to_screen(stroke->camera, wp->x, wp->y, &sx, &sy);
+    char numbuf[8];
+    size_t len = 0;
+    numbuf[0] = '\0';
+    str_append_int(numbuf, &len, sizeof(numbuf), (int)i + 1);
+    fonsSetFont(fons, font_id);
+    fonsSetSize(fons, 16.0f);
+    fonsSetAlign(fons, FONS_ALIGN_CENTER | FONS_ALIGN_MIDDLE);
+    fonsSetColor(fons, sfons_rgba(IR_COLOR_BG.r, IR_COLOR_BG.g,
+                                  IR_COLOR_BG.b, IR_COLOR_BG.a));
+    /* Pseudo-bold by drawing four half-pixel offsets. */
+    fonsDrawText(fons, sx - 0.5f, sy, numbuf, NULL);
+    fonsDrawText(fons, sx + 0.5f, sy, numbuf, NULL);
+    fonsDrawText(fons, sx, sy - 0.5f, numbuf, NULL);
+    fonsDrawText(fons, sx, sy + 0.5f, numbuf, NULL);
+    fonsDrawText(fons, sx, sy, numbuf, NULL);
+  }
+}
+
 void render_map_draw(const AppState* state, FONScontext* fons, int font_id) {
   if (state == NULL || !state->map_loaded) {
     return;
@@ -943,9 +1272,16 @@ void render_map_draw(const AppState* state, FONScontext* fons, int font_id) {
   emit_doors(&stroke, floor_id);
   emit_door_brackets(&stroke, floor_id);
   emit_debug_overlays(&stroke, floor_id);
+  emit_route_curves(&stroke, state, floor_id);
   sgl_end();
 
   emit_labels(&stroke, floor_id, fons, font_id);
+
+  sgl_begin_triangles();
+  emit_waypoint_visuals(&stroke, state, floor_id);
+  sgl_end();
+
+  emit_route_text(&stroke, state, floor_id, fons, font_id);
 
   sgl_begin_triangles();
   emit_player_arrow(&stroke, state);

@@ -70,6 +70,8 @@ target_compile_options(map_io PRIVATE ${IR_STRICT_C_FLAGS})
 add_library(ir_sim STATIC
   src/collision.c
   src/player.c
+  src/nav.c
+  src/plan_mode.c
 )
 target_include_directories(ir_sim PUBLIC src)
 target_compile_options(ir_sim PRIVATE ${IR_STRICT_C_FLAGS})
@@ -119,3 +121,8 @@ add_executable(test_collision tests/test_collision.c)
 target_link_libraries(test_collision PRIVATE ir_sim map_io)
 target_compile_options(test_collision PRIVATE ${IR_STRICT_C_FLAGS})
 add_test(NAME test_collision COMMAND test_collision)
+
+add_executable(test_nav tests/test_nav.c)
+target_link_libraries(test_nav PRIVATE ir_sim map_io)
+target_compile_options(test_nav PRIVATE ${IR_STRICT_C_FLAGS})
+add_test(NAME test_nav COMMAND test_nav)

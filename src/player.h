@@ -5,6 +5,7 @@
 #include <stdint.h>
 
 #include "map_types.h"
+#include "nav.h"
 
 /*
   Player radius: 5.7 world units. The narrowest editable Care Center doorway in
@@ -26,11 +27,30 @@ typedef struct IrPlayer {
   bool portal_latch;  /* hysteresis: must leave portal zones before re-trigger */
   float last_exit_x;
   float last_exit_y;
+
+  /* Milestone 6 pure-pursuit autonomous navigation state. */
+  bool auto_nav;
+  bool auto_paused;
+  int32_t auto_leg;
+  int32_t auto_sample;
+  float auto_speed;
+  float lookahead_x;
+  float lookahead_y;
+  bool lookahead_valid;
+  int32_t auto_last_waypoint;
+  float auto_stall_time;
 } IrPlayer;
 
 void player_init(IrPlayer* player, const IrMap* map);
 void player_update(IrPlayer* player, const IrMap* map,
                    float input_x, float input_y, float dt,
                    bool* out_floor_changed);
+
+void player_auto_start(IrPlayer* player, const IrRoute* route);
+void player_auto_cancel(IrPlayer* player);
+void player_auto_toggle_pause(IrPlayer* player);
+void player_update_auto(IrPlayer* player, const IrMap* map,
+                        const IrRoute* route, float dt,
+                        bool* out_floor_changed);
 
 #endif

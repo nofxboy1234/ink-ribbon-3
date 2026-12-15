@@ -15,9 +15,11 @@
 
 #include "app_state.h"
 #include "camera.h"
+#include "collision.h"
 #include "debug_ui.h"
 #include "map_io.h"
 #include "math2d.h"
+#include "plan_mode.h"
 #include "render_hud.h"
 #include "render_map.h"
 #include "theme.h"
@@ -34,6 +36,9 @@ typedef struct InputState {
   float press_y;
   float last_x;
   float last_y;
+  bool plan_press;
+  bool plan_drag_wp;
+  int plan_drag_idx;
 } InputState;
 
 static AppState g_state;
@@ -118,6 +123,7 @@ void app_state_revert_map(AppState* state) {
     state->map.doors[i].color = state->saved_door_colors[i];
   }
   app_state_update_modified(state);
+  plan_mode_rebuild_route(state);
 }
 
 void app_state_set_door_color(AppState* state, uint32_t door_index, uint8_t color) {
@@ -131,6 +137,7 @@ void app_state_set_door_color(AppState* state, uint32_t door_index, uint8_t colo
     state->map.doors[door_index].color = color;
   }
   app_state_update_modified(state);
+  plan_mode_rebuild_route(state);
 }
 
 void app_state_select_floor(AppState* state, uint32_t floor) {
@@ -155,8 +162,21 @@ static void fixed_step(AppState* state) {
                    (g_input.move_left ? 1.0f : 0.0f);
   const float iy = (g_input.move_down ? 1.0f : 0.0f) -
                    (g_input.move_up ? 1.0f : 0.0f);
+  if (state->player.auto_nav && (ix != 0.0f || iy != 0.0f)) {
+    player_auto_cancel(&state->player);
+  }
   bool floor_changed = false;
-  player_update(&state->player, &state->map, ix, iy, IR_FIXED_DT, &floor_changed);
+  if (state->player.auto_nav) {
+    player_update_auto(&state->player, &state->map, &state->route,
+                       IR_FIXED_DT, &floor_changed);
+    if (state->player.auto_last_waypoint >= 0) {
+      plan_mode_mark_completed(state, state->player.auto_last_waypoint);
+      state->player.auto_last_waypoint = -1;
+    }
+  } else {
+    player_update(&state->player, &state->map, ix, iy, IR_FIXED_DT,
+                  &floor_changed);
+  }
   if (floor_changed && state->player.floor_id < state->map.floor_count) {
     state->active_floor = state->player.floor_id;
     camera_set_floor(&state->camera, &state->map.floors[state->active_floor],
@@ -190,6 +210,9 @@ static void reset_input_state(void) {
   g_input.press_y = 0.0f;
   g_input.last_x = 0.0f;
   g_input.last_y = 0.0f;
+  g_input.plan_press = false;
+  g_input.plan_drag_wp = false;
+  g_input.plan_drag_idx = -1;
 }
 
 static bool set_move_key(sapp_keycode key, bool down) {
@@ -291,9 +314,12 @@ static void init(void) {
   if (!(g_state.dpi_scale > 0.0f)) {
     g_state.dpi_scale = 1.0f;
   }
+  plan_mode_reset(&g_state.plan);
+  nav_route_reset(&g_state.route);
 
   g_state.map_loaded = load_map_file(&g_state);
   if (g_state.map_loaded) {
+    collision_prepare_map(&g_state.map);
     const uint32_t dcount = g_state.map.door_count < IR_MAX_DOORS
                                 ? g_state.map.door_count
                                 : IR_MAX_DOORS;
@@ -451,7 +477,11 @@ static void event(const sapp_event* ev) {
   }
   if (ev->type == SAPP_EVENTTYPE_KEY_DOWN && !ev->key_repeat &&
       g_state.mode == IR_MODE_PLAY && !g_state.show_quit_modal) {
-    (void)set_move_key(ev->key_code, true);
+    if (set_move_key(ev->key_code, true)) {
+      if (g_state.player.auto_nav) {
+        player_auto_cancel(&g_state.player);
+      }
+    }
   }
 
   const float dpi = g_state.dpi_scale > 0.0f ? g_state.dpi_scale : 1.0f;
@@ -489,17 +519,80 @@ static void event(const sapp_event* ev) {
   if (ev->type == SAPP_EVENTTYPE_KEY_DOWN && !ev->key_repeat) {
     const bool ctrl = (ev->modifiers & SAPP_MODIFIER_CTRL) != 0;
     if (ev->key_code == SAPP_KEYCODE_F1) {
-      g_state.mode = (g_state.mode == IR_MODE_DEBUG) ? IR_MODE_PLAY : IR_MODE_DEBUG;
+      g_state.mode =
+          (g_state.mode == IR_MODE_DEBUG) ? IR_MODE_PLAY : IR_MODE_DEBUG;
+      g_state.plan.dragging = false;
+      g_state.plan.drag_index = -1;
       reset_input_state();
     } else if (ev->key_code == SAPP_KEYCODE_GRAVE_ACCENT &&
                !igGetIO()->WantTextInput && !modal_open) {
-      g_state.mode = (g_state.mode == IR_MODE_DEBUG) ? IR_MODE_PLAY : IR_MODE_DEBUG;
+      g_state.mode =
+          (g_state.mode == IR_MODE_DEBUG) ? IR_MODE_PLAY : IR_MODE_DEBUG;
+      g_state.plan.dragging = false;
+      g_state.plan.drag_index = -1;
       reset_input_state();
     } else if (ctrl && ev->key_code == SAPP_KEYCODE_S &&
                g_state.mode == IR_MODE_DEBUG && !modal_open) {
       (void)app_state_save_map(&g_state);
     } else if (!imgui_blocks_keys) {
       switch (ev->key_code) {
+        case SAPP_KEYCODE_P:
+          if (g_state.mode == IR_MODE_PLAY) {
+            player_auto_cancel(&g_state.player);
+            g_state.mode = IR_MODE_PLAN;
+            g_state.plan.dragging = false;
+            g_state.plan.drag_index = -1;
+            reset_input_state();
+          } else if (g_state.mode == IR_MODE_PLAN) {
+            g_state.mode = IR_MODE_PLAY;
+            g_state.plan.dragging = false;
+            g_state.plan.drag_index = -1;
+            reset_input_state();
+          }
+          break;
+        case SAPP_KEYCODE_ESCAPE:
+          if (g_state.mode == IR_MODE_PLAN) {
+            g_state.mode = IR_MODE_PLAY;
+            g_state.plan.dragging = false;
+            g_state.plan.drag_index = -1;
+            reset_input_state();
+          }
+          break;
+        case SAPP_KEYCODE_SPACE:
+          if (g_state.mode == IR_MODE_PLAN) {
+            if (plan_mode_try_start_navigation(&g_state)) {
+              g_state.plan.dragging = false;
+              g_state.plan.drag_index = -1;
+              reset_input_state();
+            }
+          } else if (g_state.mode == IR_MODE_PLAY) {
+            if (g_state.player.auto_nav) {
+              player_auto_toggle_pause(&g_state.player);
+            } else {
+              plan_mode_rebuild_route(&g_state);
+              if (plan_mode_can_start(&g_state)) {
+                player_auto_start(&g_state.player, &g_state.route);
+              }
+            }
+          }
+          break;
+        case SAPP_KEYCODE_BACKSPACE:
+          if (g_state.mode == IR_MODE_PLAN &&
+              g_state.plan.waypoint_count > 0) {
+            plan_mode_delete_waypoint(&g_state,
+                                      g_state.plan.waypoint_count - 1);
+            g_state.plan.dragging = false;
+            g_state.plan.drag_index = -1;
+          }
+          break;
+        case SAPP_KEYCODE_C:
+          if (g_state.mode == IR_MODE_PLAN) {
+            plan_mode_clear_waypoints(&g_state);
+            g_state.plan.dragging = false;
+            g_state.plan.drag_index = -1;
+            reset_input_state();
+          }
+          break;
         case SAPP_KEYCODE_R:
         case SAPP_KEYCODE_HOME:
           camera_reset(&g_state.camera);
@@ -536,6 +629,31 @@ static void event(const sapp_event* ev) {
           consumed = true;
         }
       }
+      if (!consumed && g_state.mode == IR_MODE_PLAN) {
+        const int wp =
+            (int)plan_mode_pick_waypoint_screen(&g_state, mouse_x, mouse_y);
+        if (wp >= 0) {
+          g_input.plan_drag_wp = true;
+          g_input.plan_drag_idx = wp;
+          g_input.plan_press = false;
+          g_input.pan_pressed = false;
+          g_input.panning = false;
+          g_input.hud_capture = false;
+          g_state.plan.dragging = true;
+          g_state.plan.drag_index = wp;
+          g_state.plan.hover_index = wp;
+          consumed = true;
+        } else {
+          g_input.plan_press = true;
+          g_input.pan_pressed = true;
+          g_input.panning = false;
+          g_input.press_x = mouse_x;
+          g_input.press_y = mouse_y;
+          g_input.last_x = mouse_x;
+          g_input.last_y = mouse_y;
+          consumed = true;
+        }
+      }
       if (!consumed) {
         g_input.hud_capture = false;
         g_input.pan_pressed = true;
@@ -546,8 +664,37 @@ static void event(const sapp_event* ev) {
         g_input.last_y = mouse_y;
       }
     }
+  } else if (ev->type == SAPP_EVENTTYPE_MOUSE_DOWN &&
+             ev->mouse_button == SAPP_MOUSEBUTTON_RIGHT) {
+    if (!imgui_blocks_mouse && g_state.mode == IR_MODE_PLAN) {
+      const int wp =
+          (int)plan_mode_pick_waypoint_screen(&g_state, mouse_x, mouse_y);
+      if (wp >= 0) {
+        plan_mode_delete_waypoint(&g_state, (int32_t)wp);
+        g_state.plan.dragging = false;
+        g_state.plan.drag_index = -1;
+        g_input.plan_drag_wp = false;
+        g_input.plan_press = false;
+        g_input.pan_pressed = false;
+        g_input.panning = false;
+      }
+    }
   } else if (ev->type == SAPP_EVENTTYPE_MOUSE_UP &&
              ev->mouse_button == SAPP_MOUSEBUTTON_LEFT) {
+    if (g_state.mode == IR_MODE_PLAN && g_input.plan_drag_wp) {
+      float wx = 0.0f;
+      float wy = 0.0f;
+      camera_screen_to_world(&g_state.camera, mouse_x, mouse_y, &wx, &wy);
+      (void)plan_mode_move_waypoint(&g_state, g_input.plan_drag_idx, wx, wy);
+      g_state.plan.dragging = false;
+      g_state.plan.drag_index = -1;
+      g_input.plan_drag_wp = false;
+      g_input.plan_drag_idx = -1;
+      g_input.plan_press = false;
+      g_input.pan_pressed = false;
+      g_input.panning = false;
+      g_input.hud_capture = false;
+    } else {
     if (!modal_open && g_state.mode == IR_MODE_DEBUG &&
         g_input.pan_pressed && !g_input.panning && !g_input.hud_capture) {
       const float tdx = mouse_x - g_input.press_x;
@@ -557,11 +704,30 @@ static void event(const sapp_event* ev) {
             render_map_pick_door(&g_state, mouse_x, mouse_y);
       }
     }
+    if (g_state.mode == IR_MODE_PLAN && g_input.plan_press &&
+        !g_input.panning && !g_input.hud_capture && !modal_open) {
+      float wx = 0.0f;
+      float wy = 0.0f;
+      camera_screen_to_world(&g_state.camera, mouse_x, mouse_y, &wx, &wy);
+      const int32_t added = plan_mode_add_waypoint_world(
+          &g_state, (uint8_t)g_state.active_floor, wx, wy);
+      if (added >= 0) {
+        g_state.plan.hover_index = added;
+      }
+    }
     g_input.pan_pressed = false;
     g_input.panning = false;
     g_input.hud_capture = false;
+    g_input.plan_press = false;
+    }
   } else if (ev->type == SAPP_EVENTTYPE_MOUSE_MOVE) {
-    if (g_input.pan_pressed && !g_input.hud_capture) {
+    if (g_state.mode == IR_MODE_PLAN && g_input.plan_drag_wp) {
+      float wx = 0.0f;
+      float wy = 0.0f;
+      camera_screen_to_world(&g_state.camera, mouse_x, mouse_y, &wx, &wy);
+      (void)plan_mode_move_waypoint(&g_state, g_input.plan_drag_idx, wx, wy);
+      g_state.plan.hover_index = g_input.plan_drag_idx;
+    } else if (g_input.pan_pressed && !g_input.hud_capture) {
       if (!g_input.panning) {
         const float tdx = mouse_x - g_input.press_x;
         const float tdy = mouse_y - g_input.press_y;
@@ -578,6 +744,11 @@ static void event(const sapp_event* ev) {
         g_input.last_x = mouse_x;
         g_input.last_y = mouse_y;
       }
+    }
+    if (g_state.mode == IR_MODE_PLAN && !g_input.plan_drag_wp &&
+        !g_input.panning) {
+      g_state.plan.hover_index = plan_mode_pick_waypoint_screen(
+          &g_state, mouse_x, mouse_y);
     }
   } else if (ev->type == SAPP_EVENTTYPE_MOUSE_SCROLL) {
     if (!imgui_blocks_mouse) {

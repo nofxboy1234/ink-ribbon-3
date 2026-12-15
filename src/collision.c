@@ -1,6 +1,7 @@
 #include <math.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <string.h>
 
 #include "collision.h"
 #include "math2d.h"
@@ -10,6 +11,37 @@
 #define IR_STAIR_TRIGGER_PROGRESS 0.85f
 #define IR_STAIR_COOLDOWN 0.75f
 #define IR_PORTAL_COOLDOWN 1.0f
+
+#define IR_GRID_W 128
+#define IR_GRID_H 128
+#define IR_GRID_CELL 32.0f
+#define IR_GRID_ORIGIN_X (-512.0f)
+#define IR_GRID_ORIGIN_Y (-512.0f)
+#define IR_GRID_FLOORS 4
+#define IR_GRID_CELLS (IR_GRID_FLOORS * IR_GRID_W * IR_GRID_H)
+#define IR_GRID_MAX_SEGS 6000
+#define IR_GRID_MAX_ITEMS 262144
+
+typedef struct CollGridSeg {
+  float x0;
+  float y0;
+  float x1;
+  float y1;
+  uint8_t kind;   /* 0 wall, 1 shutter, 2 door */
+  uint8_t floor;
+  uint16_t ref;
+} CollGridSeg;
+
+static CollGridSeg g_coll_segs[IR_GRID_MAX_SEGS];
+static int32_t g_coll_cells[IR_GRID_CELLS];
+static int32_t g_coll_items[IR_GRID_MAX_ITEMS];
+static int32_t g_coll_next[IR_GRID_MAX_ITEMS];
+static int32_t g_coll_item_count;
+static int32_t g_coll_seg_count;
+static uint32_t g_coll_seen[IR_GRID_MAX_SEGS];
+static uint32_t g_coll_gen;
+static const IrMap* g_coll_map;
+static bool g_coll_ready;
 
 static bool closest_point_on_segment(IrVec2 a, IrVec2 b, IrVec2 p, IrVec2* out) {
   const IrVec2 ab = ir_v2_sub(b, a);
@@ -21,6 +53,195 @@ static bool closest_point_on_segment(IrVec2 a, IrVec2 b, IrVec2 p, IrVec2* out) 
   float t = ir_v2_dot(ir_v2_sub(p, a), ab) / len2;
   t = ir_clampf(t, 0.0f, 1.0f);
   *out = ir_v2_add(a, ir_v2_scale(ab, t));
+  return true;
+}
+
+static int grid_cell_x(float x) {
+  int cx = (int)floorf((x - IR_GRID_ORIGIN_X) / IR_GRID_CELL);
+  if (cx < 0) {
+    cx = 0;
+  } else if (cx >= IR_GRID_W) {
+    cx = IR_GRID_W - 1;
+  }
+  return cx;
+}
+
+static int grid_cell_y(float y) {
+  int cy = (int)floorf((y - IR_GRID_ORIGIN_Y) / IR_GRID_CELL);
+  if (cy < 0) {
+    cy = 0;
+  } else if (cy >= IR_GRID_H) {
+    cy = IR_GRID_H - 1;
+  }
+  return cy;
+}
+
+static bool grid_insert_segment(int seg_index) {
+  const CollGridSeg* s = &g_coll_segs[seg_index];
+  const float min_x = s->x0 < s->x1 ? s->x0 : s->x1;
+  const float max_x = s->x0 > s->x1 ? s->x0 : s->x1;
+  const float min_y = s->y0 < s->y1 ? s->y0 : s->y1;
+  const float max_y = s->y0 > s->y1 ? s->y0 : s->y1;
+  const int cx0 = grid_cell_x(min_x);
+  const int cx1 = grid_cell_x(max_x);
+  const int cy0 = grid_cell_y(min_y);
+  const int cy1 = grid_cell_y(max_y);
+  const int floor_base = (int)s->floor * IR_GRID_W * IR_GRID_H;
+  for (int cy = cy0; cy <= cy1; ++cy) {
+    for (int cx = cx0; cx <= cx1; ++cx) {
+      if (g_coll_item_count >= IR_GRID_MAX_ITEMS) {
+        return false;
+      }
+      const int cell = floor_base + cy * IR_GRID_W + cx;
+      g_coll_items[g_coll_item_count] = seg_index;
+      g_coll_next[g_coll_item_count] = g_coll_cells[cell];
+      g_coll_cells[cell] = g_coll_item_count;
+      g_coll_item_count += 1;
+    }
+  }
+  return true;
+}
+
+void collision_prepare_map(const IrMap* map) {
+  g_coll_ready = false;
+  g_coll_map = NULL;
+  if (map == NULL || map->floor_count > IR_GRID_FLOORS) {
+    return;
+  }
+  memset(g_coll_cells, 0xFF, sizeof(g_coll_cells));
+  memset(g_coll_seen, 0, sizeof(g_coll_seen));
+  g_coll_item_count = 0;
+  g_coll_seg_count = 0;
+  g_coll_gen = 0;
+  for (uint32_t i = 0; i < map->wall_count; ++i) {
+    const IrWall* w = &map->walls[i];
+    if (g_coll_seg_count >= IR_GRID_MAX_SEGS) {
+      return;
+    }
+    CollGridSeg* s = &g_coll_segs[g_coll_seg_count];
+    s->x0 = w->x0;
+    s->y0 = w->y0;
+    s->x1 = w->x1;
+    s->y1 = w->y1;
+    s->kind = 0;
+    s->floor = w->floor_id;
+    s->ref = (uint16_t)i;
+    if (!grid_insert_segment(g_coll_seg_count)) {
+      return;
+    }
+    g_coll_seg_count += 1;
+  }
+  for (uint32_t i = 0; i < map->shutter_count; ++i) {
+    const IrShutter* s0 = &map->shutters[i];
+    if (g_coll_seg_count >= IR_GRID_MAX_SEGS) {
+      return;
+    }
+    CollGridSeg* s = &g_coll_segs[g_coll_seg_count];
+    s->x0 = s0->x0;
+    s->y0 = s0->y0;
+    s->x1 = s0->x1;
+    s->y1 = s0->y1;
+    s->kind = 1;
+    s->floor = s0->floor_id;
+    s->ref = (uint16_t)i;
+    if (!grid_insert_segment(g_coll_seg_count)) {
+      return;
+    }
+    g_coll_seg_count += 1;
+  }
+  for (uint32_t i = 0; i < map->door_count; ++i) {
+    const IrDoor* d = &map->doors[i];
+    if (g_coll_seg_count >= IR_GRID_MAX_SEGS) {
+      return;
+    }
+    CollGridSeg* s = &g_coll_segs[g_coll_seg_count];
+    s->x0 = d->x0;
+    s->y0 = d->y0;
+    s->x1 = d->x1;
+    s->y1 = d->y1;
+    s->kind = 2;
+    s->floor = d->floor_id;
+    s->ref = (uint16_t)i;
+    if (!grid_insert_segment(g_coll_seg_count)) {
+      return;
+    }
+    g_coll_seg_count += 1;
+  }
+  g_coll_map = map;
+  g_coll_ready = true;
+}
+
+static bool collision_grid_active(const IrMap* map) {
+  return g_coll_ready && map != NULL && map == g_coll_map;
+}
+
+static bool grid_segment_solid(const IrMap* map, const CollGridSeg* s) {
+  if (s->kind == 2) {
+    return s->ref < map->door_count &&
+           map->doors[s->ref].color == DOOR_RED;
+  }
+  return true;
+}
+
+static uint32_t grid_next_generation(void) {
+  g_coll_gen += 1u;
+  if (g_coll_gen == 0u) {
+    memset(g_coll_seen, 0, sizeof(g_coll_seen));
+    g_coll_gen = 1u;
+  }
+  return g_coll_gen;
+}
+
+static bool grid_circle_clear(const IrMap* map, uint8_t floor_id,
+                              float px, float py, float radius,
+                              float margin) {
+  if (floor_id >= IR_GRID_FLOORS) {
+    return true;
+  }
+  const float limit = radius + margin;
+  const float limit2 = limit * limit;
+  const uint32_t gen = grid_next_generation();
+  const int cx0 = grid_cell_x(px - limit);
+  const int cx1 = grid_cell_x(px + limit);
+  const int cy0 = grid_cell_y(py - limit);
+  const int cy1 = grid_cell_y(py + limit);
+  const int floor_base = (int)floor_id * IR_GRID_W * IR_GRID_H;
+  for (int cy = cy0; cy <= cy1; ++cy) {
+    for (int cx = cx0; cx <= cx1; ++cx) {
+      int32_t item = g_coll_cells[floor_base + cy * IR_GRID_W + cx];
+      while (item >= 0) {
+        const int32_t si = g_coll_items[item];
+        if (g_coll_seen[si] != gen) {
+          g_coll_seen[si] = gen;
+          const CollGridSeg* s = &g_coll_segs[si];
+          if (grid_segment_solid(map, s)) {
+            const float abx = s->x1 - s->x0;
+            const float aby = s->y1 - s->y0;
+            const float len2 = abx * abx + aby * aby;
+            float ddx;
+            float ddy;
+            if (len2 <= 1.0e-12f) {
+              ddx = px - s->x0;
+              ddy = py - s->y0;
+            } else {
+              float t = ((px - s->x0) * abx + (py - s->y0) * aby) / len2;
+              if (t < 0.0f) {
+                t = 0.0f;
+              } else if (t > 1.0f) {
+                t = 1.0f;
+              }
+              ddx = px - (s->x0 + abx * t);
+              ddy = py - (s->y0 + aby * t);
+            }
+            if (ddx * ddx + ddy * ddy < limit2) {
+              return false;
+            }
+          }
+        }
+        item = g_coll_next[item];
+      }
+    }
+  }
   return true;
 }
 
@@ -125,6 +346,9 @@ bool collision_circle_clear(const IrMap* map, uint8_t floor_id,
   if (map == NULL) {
     return true;
   }
+  if (collision_grid_active(map)) {
+    return grid_circle_clear(map, floor_id, x, y, radius, margin);
+  }
   const IrVec2 p = ir_v2(x, y);
   for (uint32_t i = 0; i < map->wall_count; ++i) {
     const IrWall* w = &map->walls[i];
@@ -159,6 +383,42 @@ bool collision_circle_clear(const IrMap* map, uint8_t floor_id,
   return true;
 }
 
+static bool resolve_iteration_grid(const IrMap* map, uint8_t floor_id,
+                                   float* x, float* y, float radius,
+                                   float* vx, float* vy) {
+  if (floor_id >= IR_GRID_FLOORS) {
+    return false;
+  }
+  const uint32_t gen = grid_next_generation();
+  const int cx0 = grid_cell_x(*x - radius);
+  const int cx1 = grid_cell_x(*x + radius);
+  const int cy0 = grid_cell_y(*y - radius);
+  const int cy1 = grid_cell_y(*y + radius);
+  const int floor_base = (int)floor_id * IR_GRID_W * IR_GRID_H;
+  bool hit = false;
+  for (int cy = cy0; cy <= cy1; ++cy) {
+    for (int cx = cx0; cx <= cx1; ++cx) {
+      int32_t item = g_coll_cells[floor_base + cy * IR_GRID_W + cx];
+      while (item >= 0) {
+        const int32_t si = g_coll_items[item];
+        if (g_coll_seen[si] != gen) {
+          g_coll_seen[si] = gen;
+          const CollGridSeg* s = &g_coll_segs[si];
+          if (grid_segment_solid(map, s)) {
+            if (resolve_one_segment(ir_v2(s->x0, s->y0),
+                                    ir_v2(s->x1, s->y1), radius, x, y,
+                                    vx, vy)) {
+              hit = true;
+            }
+          }
+        }
+        item = g_coll_next[item];
+      }
+    }
+  }
+  return hit;
+}
+
 bool collision_resolve_circle(const IrMap* map, uint8_t floor_id,
                               float* x, float* y, float radius,
                               float* vx, float* vy) {
@@ -167,7 +427,12 @@ bool collision_resolve_circle(const IrMap* map, uint8_t floor_id,
   }
   bool hit = false;
   for (int iter = 0; iter < IR_COLLISION_ITERATIONS; ++iter) {
-    if (resolve_iteration(map, floor_id, x, y, radius, vx, vy)) {
+    const bool h = collision_grid_active(map)
+                       ? resolve_iteration_grid(map, floor_id, x, y, radius,
+                                                vx, vy)
+                       : resolve_iteration(map, floor_id, x, y, radius, vx,
+                                           vy);
+    if (h) {
       hit = true;
     }
   }
@@ -334,6 +599,23 @@ static void find_landing(const IrMap* map, uint8_t target_floor, uint8_t old_flo
   }
   (void)ux;
   (void)uy;
+}
+
+void collision_find_landing(const IrMap* map, uint8_t target_floor,
+                            uint8_t old_floor, float exit_x, float exit_y,
+                            float dir_x, float dir_y, float radius,
+                            bool avoid_reverse_stairs,
+                            float* out_x, float* out_y) {
+  if (out_x == NULL || out_y == NULL) {
+    return;
+  }
+  *out_x = exit_x;
+  *out_y = exit_y;
+  if (map == NULL) {
+    return;
+  }
+  find_landing(map, target_floor, old_floor, exit_x, exit_y,
+               dir_x, dir_y, radius, avoid_reverse_stairs, out_x, out_y);
 }
 
 static void apply_stair_transition(const IrMap* map, IrPlayer* player,

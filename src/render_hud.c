@@ -1,5 +1,6 @@
 #include <math.h>
 #include <stdbool.h>
+#include <stddef.h>
 
 #include "sokol_gfx.h"
 #include "sokol_gl.h"
@@ -11,13 +12,20 @@
 #include "render_hud.h"
 #include "theme.h"
 
-#define IR_HUD_BUTTON_W 46.0f
+#define IR_HUD_BUTTON_W 64.0f
 #define IR_HUD_BUTTON_H 32.0f
 #define IR_HUD_BUTTON_GAP 8.0f
 #define IR_HUD_PAD 8.0f
 #define IR_HUD_MARGIN_X 16.0f
 #define IR_HUD_MARGIN_BOTTOM 16.0f
-#define IR_HUD_FONT_PX 16
+#define IR_HUD_FONT_PX 15
+
+static const char kPlanBannerText[] =
+    "PLAN MODE [PAUSED] \xE2\x80\x94 Click: Add | Drag: Move | "
+    "Right-Click: Delete | Space: Go | C: Clear | P: Exit";
+static const char kPlanBlockedText[] =
+    "ROUTE BLOCKED / UNREACHABLE \xE2\x80\x94 Red door or shutter "
+    "blocks the path";
 
 typedef struct HudLayout {
   float panel_x;
@@ -99,6 +107,39 @@ static void hud_disc(float cx, float cy, float radius, IrRgba color) {
   }
 }
 
+static void hud_text_append(char* dst, size_t* len, size_t cap,
+                            const char* src) {
+  if (dst == NULL || src == NULL || cap == 0) {
+    return;
+  }
+  while (*src != '\0' && *len + 1 < cap) {
+    dst[*len] = *src;
+    *len += 1;
+    ++src;
+  }
+  dst[*len] = '\0';
+}
+
+static void hud_text_append_int(char* dst, size_t* len, size_t cap, int value) {
+  char digits[12];
+  int n = 0;
+  if (value <= 0) {
+    hud_text_append(dst, len, cap, "0");
+    return;
+  }
+  while (value > 0 && n < (int)sizeof(digits)) {
+    digits[n] = (char)('0' + (value % 10));
+    value /= 10;
+    n += 1;
+  }
+  for (int i = n - 1; i >= 0; --i) {
+    char one[2];
+    one[0] = digits[i];
+    one[1] = '\0';
+    hud_text_append(dst, len, cap, one);
+  }
+}
+
 int render_hud_hit_test(const IrCamera* camera, float logical_x, float logical_y) {
   if (camera == NULL) {
     return IR_HUD_HIT_NONE;
@@ -128,10 +169,52 @@ void render_hud_draw(const AppState* state, FONScontext* fons, int font_id) {
     return;
   }
   const HudLayout l = hud_layout(&state->camera);
+  const bool plan_mode = state->mode == IR_MODE_PLAN;
+  const bool blocked = plan_mode && plan_mode_route_blocked(state);
+  float banner_x = 16.0f;
+  float banner_y = 14.0f;
+  float banner_w = 400.0f;
+  float banner_h = 34.0f;
+  if (plan_mode) {
+    float text_w = 900.0f;
+    if (fons != NULL && font_id != FONS_INVALID) {
+      fonsSetFont(fons, font_id);
+      fonsSetSize(fons, (float)IR_HUD_FONT_PX);
+      const float w_main = fonsTextBounds(fons, 0.0f, 0.0f,
+                                          kPlanBannerText, NULL, NULL);
+      float w_block = 0.0f;
+      if (blocked) {
+        fonsSetSize(fons, 14.0f);
+        w_block = fonsTextBounds(fons, 0.0f, 0.0f, kPlanBlockedText,
+                                 NULL, NULL);
+      }
+      text_w = w_main > w_block ? w_main : w_block;
+    }
+    banner_w = text_w + 32.0f;
+    const float max_w = state->camera.viewport_w - 32.0f;
+    if (max_w > 200.0f && banner_w > max_w) {
+      banner_w = max_w;
+    }
+    banner_x = (state->camera.viewport_w - banner_w) * 0.5f;
+    if (banner_x < 16.0f) {
+      banner_x = 16.0f;
+    }
+    banner_h = blocked ? 58.0f : 34.0f;
+  }
 
   sgl_begin_triangles();
   hud_quad(l.panel_x, l.panel_y, l.panel_w, l.panel_h, DRACULA_BG);
   hud_rect_outline(l.panel_x, l.panel_y, l.panel_w, l.panel_h, 1.0f, DRACULA_COMMENT);
+  if (plan_mode) {
+    hud_quad(banner_x, banner_y, banner_w, banner_h, DRACULA_BG);
+    hud_rect_outline(banner_x, banner_y, banner_w, banner_h, 1.4f,
+                     blocked ? DRACULA_RED : DRACULA_PURPLE);
+    if (blocked) {
+      hud_line(banner_x + 10.0f, banner_y + 34.0f,
+               banner_x + banner_w - 10.0f, banner_y + 34.0f, 1.0f,
+               DRACULA_COMMENT);
+    }
+  }
 
   for (int i = 0; i < 4; ++i) {
     const float bx = l.button_x0 + (float)i * (IR_HUD_BUTTON_W + IR_HUD_BUTTON_GAP);
@@ -162,14 +245,45 @@ void render_hud_draw(const AppState* state, FONScontext* fons, int font_id) {
       const IrRgba col = DRACULA_FG;
       fonsSetColor(fons, sfons_rgba(col.r, col.g, col.b, col.a));
       const char* label = "?";
+      char label_buf[20];
+      size_t label_len = 0;
+      label_buf[0] = '\0';
+      int32_t wp_count = plan_mode_floor_waypoint_count(
+          state, (uint8_t)i);
       if (state->map_loaded && (uint32_t)i < state->map.floor_count) {
         label = state->map.floors[i].short_name;
       } else {
         static const char* const fallback[4] = { "B", "1F", "2F", "3F" };
         label = fallback[i];
       }
+      if (wp_count > 0) {
+        hud_text_append(label_buf, &label_len, sizeof(label_buf), label);
+        hud_text_append(label_buf, &label_len, sizeof(label_buf), " (");
+        hud_text_append_int(label_buf, &label_len, sizeof(label_buf),
+                            (int)wp_count);
+        hud_text_append(label_buf, &label_len, sizeof(label_buf), ")");
+        label = label_buf;
+      }
+      const IrRgba lcol = wp_count > 0 ? DRACULA_CYAN : DRACULA_FG;
+      fonsSetColor(fons, sfons_rgba(lcol.r, lcol.g, lcol.b, lcol.a));
       fonsDrawText(fons, bx + IR_HUD_BUTTON_W * 0.5f,
                    l.button_y + IR_HUD_BUTTON_H * 0.5f, label, NULL);
+    }
+    if (plan_mode) {
+      fonsSetFont(fons, font_id);
+      fonsSetSize(fons, (float)IR_HUD_FONT_PX);
+      fonsSetAlign(fons, FONS_ALIGN_CENTER | FONS_ALIGN_MIDDLE);
+      fonsSetColor(fons, sfons_rgba(DRACULA_FG.r, DRACULA_FG.g,
+                                    DRACULA_FG.b, DRACULA_FG.a));
+      fonsDrawText(fons, banner_x + banner_w * 0.5f, banner_y + 17.0f,
+                   kPlanBannerText, NULL);
+      if (blocked) {
+        fonsSetSize(fons, 14.0f);
+        fonsSetColor(fons, sfons_rgba(DRACULA_RED.r, DRACULA_RED.g,
+                                      DRACULA_RED.b, DRACULA_RED.a));
+        fonsDrawText(fons, banner_x + banner_w * 0.5f, banner_y + 46.0f,
+                     kPlanBlockedText, NULL);
+      }
     }
   }
 }
