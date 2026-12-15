@@ -251,8 +251,10 @@ void render_hud_draw(const AppState* state, FONScontext* fons, int font_id) {
       char label_buf[20];
       size_t label_len = 0;
       label_buf[0] = '\0';
-      int32_t wp_count = plan_mode_floor_waypoint_count(
-          state, (uint8_t)i);
+      int32_t wp_count = 0;
+      if (state->mode == IR_MODE_PLAN) {
+        wp_count = plan_mode_floor_waypoint_count(state, (uint8_t)i);
+      }
       if (state->map_loaded && (uint32_t)i < state->map.floor_count) {
         label = state->map.floors[i].short_name;
       } else {

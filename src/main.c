@@ -167,11 +167,15 @@ static void fixed_step(AppState* state) {
   }
   bool floor_changed = false;
   if (state->player.auto_nav) {
+    bool auto_finished = false;
     player_update_auto(&state->player, &state->map, &state->route,
-                       IR_FIXED_DT, &floor_changed);
+                       IR_FIXED_DT, &floor_changed, &auto_finished);
     if (state->player.auto_last_waypoint >= 0) {
       plan_mode_mark_completed(state, state->player.auto_last_waypoint);
       state->player.auto_last_waypoint = -1;
+    }
+    if (auto_finished) {
+      plan_mode_clear_waypoints(state);
     }
   } else {
     player_update(&state->player, &state->map, ix, iy, IR_FIXED_DT,
@@ -550,6 +554,10 @@ static void event(const sapp_event* ev) {
       g_state.plan.dragging = false;
       g_state.plan.drag_index = -1;
       reset_input_state();
+    } else if (ev->key_code == SAPP_KEYCODE_F11 &&
+               !want_text_input && !modal_open) {
+      sapp_toggle_fullscreen();
+      reset_input_state();
     } else if (ctrl && ev->key_code == SAPP_KEYCODE_S &&
                g_state.debug_open && !modal_open && !want_text_input) {
       (void)app_state_save_map(&g_state);
@@ -798,6 +806,7 @@ sapp_desc sokol_main(int argc, char* argv[]) {
     .event_cb = event,
     .width = 1600,
     .height = 900,
+    .fullscreen = true,
     .sample_count = 4,
     .swap_interval = 1,
     .high_dpi = true,

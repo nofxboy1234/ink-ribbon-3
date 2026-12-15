@@ -65,6 +65,7 @@ void camera_set_viewport(IrCamera* camera, float framebuffer_w, float framebuffe
   camera->viewport_w = lw;
   camera->viewport_h = lh;
   camera->has_viewport = true;
+  camera->zoom_factor = ir_clampf(camera->zoom_factor, 0.50f, 2.00f);
   camera_recompute_base_zoom(camera);
 }
 

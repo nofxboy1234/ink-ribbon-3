@@ -997,9 +997,6 @@ static bool route_curves_visible(const AppState* state) {
   if (state->mode == IR_MODE_PLAN) {
     return true;
   }
-  if (state->mode == IR_MODE_PLAY && state->player.auto_nav) {
-    return true;
-  }
   if (state->debug_open && state->overlay_path) {
     return true;
   }
@@ -1010,7 +1007,10 @@ static bool waypoints_visible(const AppState* state) {
   if (state == NULL || state->plan.waypoint_count <= 0) {
     return false;
   }
-  return true;
+  if (state->mode == IR_MODE_PLAN) {
+    return true;
+  }
+  return state->debug_open && state->overlay_path;
 }
 
 static const char* floor_short_name(const AppState* state, uint8_t floor_id,

@@ -51,6 +51,6 @@ void player_auto_cancel(IrPlayer* player);
 void player_auto_toggle_pause(IrPlayer* player);
 void player_update_auto(IrPlayer* player, const IrMap* map,
                         const IrRoute* route, float dt,
-                        bool* out_floor_changed);
+                        bool* out_floor_changed, bool* out_finished);
 
 #endif

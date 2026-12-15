@@ -221,9 +221,12 @@ static float auto_curve_curvature(const IrRoute* route, const IrRouteLeg* leg,
 
 void player_update_auto(IrPlayer* player, const IrMap* map,
                         const IrRoute* route, float dt,
-                        bool* out_floor_changed) {
+                        bool* out_floor_changed, bool* out_finished) {
   if (out_floor_changed != NULL) {
     *out_floor_changed = false;
+  }
+  if (out_finished != NULL) {
+    *out_finished = false;
   }
   if (player == NULL || map == NULL || route == NULL || !(dt > 0.0f)) {
     return;
@@ -256,6 +259,17 @@ void player_update_auto(IrPlayer* player, const IrMap* map,
     }
     const IrRouteLeg* leg = &route->legs[player->auto_leg];
     if (leg->smooth_count <= 0) {
+      const bool is_final = player->auto_leg == route->leg_count - 1;
+      if (is_final) {
+        player->auto_last_waypoint = leg->waypoint_index;
+        player_auto_cancel(player);
+        player->vx = 0.0f;
+        player->vy = 0.0f;
+        if (out_finished != NULL) {
+          *out_finished = true;
+        }
+        return;
+      }
       player->auto_leg += 1;
       player->auto_sample = 0;
       continue;
@@ -323,6 +337,9 @@ void player_update_auto(IrPlayer* player, const IrMap* map,
     player_auto_cancel(player);
     player->vx = 0.0f;
     player->vy = 0.0f;
+    if (out_finished != NULL) {
+      *out_finished = true;
+    }
     return;
   }
 
@@ -456,6 +473,9 @@ void player_update_auto(IrPlayer* player, const IrMap* map,
       player->auto_nav = false;
       player->auto_paused = false;
       player->auto_speed = 0.0f;
+      if (is_final && out_finished != NULL) {
+        *out_finished = true;
+      }
     } else {
       player->auto_speed *= 0.65f;
       if (player->auto_speed < 34.0f) {

@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "collision.h"
+#include "app_state.h"
 #include "map_io.h"
 #include "map_types.h"
 #include "math2d.h"
@@ -466,11 +467,13 @@ static void test_pure_pursuit_multifloor(void) {
   bool reached[3] = { false, false, false };
   float arrival_dist[3] = { 0.0f, 0.0f, 0.0f };
   bool saw_floor_change = false;
+  bool finish_seen = false;
   int tick = 0;
   const int max_ticks = 120 * 240;
   while (p.auto_nav && tick < max_ticks) {
     bool changed = false;
-    player_update_auto(&p, &g_map, &route, TEST_DT, &changed);
+    bool finished = false;
+    player_update_auto(&p, &g_map, &route, TEST_DT, &changed, &finished);
     if (changed) {
       saw_floor_change = true;
     }
@@ -480,6 +483,10 @@ static void test_pure_pursuit_multifloor(void) {
       reached[idx] = true;
       arrival_dist[idx] = d;
       p.auto_last_waypoint = -1;
+    }
+    if (finished) {
+      finish_seen = true;
+      CHECK(!p.auto_nav);
     }
     if (!player_clearance_ok(&p)) {
       printf("autonav collision tick %d floor %u pos (%.2f,%.2f)\n", tick,
@@ -497,6 +504,7 @@ static void test_pure_pursuit_multifloor(void) {
   }
   CHECK(tick < max_ticks);
   CHECK(!p.auto_nav);
+  CHECK(finish_seen);
   CHECK(saw_floor_change);
   CHECK(reached[0] && reached[1] && reached[2]);
   CHECK(arrival_dist[0] <= 6.0f);
@@ -504,6 +512,99 @@ static void test_pure_pursuit_multifloor(void) {
   CHECK(arrival_dist[2] <= 6.0f);
   CHECK(p.floor_id == wps[2].floor_id);
   CHECK(player_clearance_ok(&p));
+}
+
+static AppState g_test_app;
+
+static void test_auto_completion_and_cancel(void) {
+  RoomPoint start;
+  RoomPoint goal;
+  RoomPoint goal2;
+  CHECK(find_room_point("Central Hall", 1u, &start));
+  CHECK(find_room_point("East Wing Lobby", 1u, &goal));
+  CHECK(find_room_point("Chairman's Office", 2u, &goal2));
+
+  /* Completion at the final waypoint sets the explicit completion signal. */
+  memset(&g_test_app, 0, sizeof(g_test_app));
+  CHECK(nav_route_build_single(&g_map, start.floor_id, start.x, start.y,
+                               goal.floor_id, goal.x, goal.y,
+                               IR_PLAYER_RADIUS, &g_test_app.route) == NAV_OK);
+  g_test_app.plan.waypoint_count = 1;
+  g_test_app.plan.waypoints[0].floor_id = goal.floor_id;
+  g_test_app.plan.waypoints[0].x = goal.x;
+  g_test_app.plan.waypoints[0].y = goal.y;
+  g_test_app.plan.waypoints[0].completed = false;
+  g_test_app.plan.dragging = true;
+  g_test_app.plan.drag_index = 0;
+  g_test_app.plan.hover_index = 0;
+  g_test_app.player.x = start.x;
+  g_test_app.player.y = start.y;
+  g_test_app.player.floor_id = start.floor_id;
+  g_test_app.player.radius = IR_PLAYER_RADIUS;
+  g_test_app.player.last_portal_id = -1;
+  player_auto_start(&g_test_app.player, &g_test_app.route);
+  CHECK(g_test_app.player.auto_nav);
+  bool completed = false;
+  int tick = 0;
+  const int max_ticks = 120 * 60;
+  while (g_test_app.player.auto_nav && tick < max_ticks) {
+    bool changed = false;
+    bool finished = false;
+    player_update_auto(&g_test_app.player, &g_map, &g_test_app.route,
+                       TEST_DT, &changed, &finished);
+    if (finished) {
+      completed = true;
+      plan_mode_clear_waypoints(&g_test_app);
+      break;
+    }
+    tick += 1;
+  }
+  CHECK(tick < max_ticks);
+  CHECK(completed);
+  CHECK(!g_test_app.player.auto_nav);
+  CHECK(g_test_app.plan.waypoint_count == 0);
+  CHECK(g_test_app.plan.dragging == false);
+  CHECK(g_test_app.plan.drag_index == -1);
+  CHECK(g_test_app.plan.hover_index == -1);
+  CHECK(g_test_app.route.leg_count == 0);
+  CHECK(!g_test_app.route.valid);
+
+  /* Canceling mid-route never fires the completion signal or clears state. */
+  memset(&g_test_app, 0, sizeof(g_test_app));
+  CHECK(nav_route_build_single(&g_map, start.floor_id, start.x, start.y,
+                               goal2.floor_id, goal2.x, goal2.y,
+                               IR_PLAYER_RADIUS, &g_test_app.route) == NAV_OK);
+  g_test_app.plan.waypoint_count = 1;
+  g_test_app.plan.waypoints[0].floor_id = goal2.floor_id;
+  g_test_app.plan.waypoints[0].x = goal2.x;
+  g_test_app.plan.waypoints[0].y = goal2.y;
+  g_test_app.player.x = start.x;
+  g_test_app.player.y = start.y;
+  g_test_app.player.floor_id = start.floor_id;
+  g_test_app.player.radius = IR_PLAYER_RADIUS;
+  g_test_app.player.last_portal_id = -1;
+  player_auto_start(&g_test_app.player, &g_test_app.route);
+  CHECK(g_test_app.player.auto_nav);
+  bool cancel_finished = false;
+  for (int i = 0; i < 30; ++i) {
+    bool changed = false;
+    bool finished = false;
+    player_update_auto(&g_test_app.player, &g_map, &g_test_app.route,
+                       TEST_DT, &changed, &finished);
+    CHECK(!finished);
+  }
+  CHECK(g_test_app.player.auto_nav);
+  player_auto_cancel(&g_test_app.player);
+  CHECK(!g_test_app.player.auto_nav);
+  bool post_cancel_finished = false;
+  bool changed = false;
+  player_update_auto(&g_test_app.player, &g_map, &g_test_app.route,
+                     TEST_DT, &changed, &post_cancel_finished);
+  CHECK(!cancel_finished);
+  CHECK(!post_cancel_finished);
+  CHECK(g_test_app.plan.waypoint_count == 1);
+  CHECK(g_test_app.route.leg_count > 0);
+  CHECK(g_test_app.route.valid);
 }
 
 static uint64_t g_rng = 0x9E3779B97F4A7C15ull;
@@ -613,6 +714,7 @@ int main(void) {
   test_red_door_reroute();
   test_invalid_points();
   test_pure_pursuit_multifloor();
+  test_auto_completion_and_cancel();
   test_randomized_queries();
   test_plan_state_helpers();
   verify_all_doors_white();
