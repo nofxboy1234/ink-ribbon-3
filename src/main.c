@@ -13,15 +13,30 @@
 #include "sokol_imgui.h"
 
 #include "app_state.h"
+#include "camera.h"
 #include "debug_ui.h"
+#include "map_io.h"
+#include "math2d.h"
+#include "render_hud.h"
+#include "render_map.h"
 #include "theme.h"
 
+typedef struct InputState {
+  bool pan_pressed;
+  bool panning;
+  bool hud_capture;
+  float press_x;
+  float press_y;
+  float last_x;
+  float last_y;
+} InputState;
+
 static AppState g_state;
+static InputState g_input;
 static FONScontext* g_fons = NULL;
 static int g_ui_font = FONS_INVALID;
 
 static void fixed_step(AppState* state) {
-  /* Gameplay systems arrive in later milestones; this advances the 120 Hz clock. */
   state->sim_time += (double)IR_FIXED_DT;
   state->sim_tick += 1;
 }
@@ -38,78 +53,35 @@ static void update_frame_stats(AppState* state, double frame_duration) {
   }
 }
 
-static void draw_screen_line(
-    float x0, float y0, float x1, float y1, float thickness, IrRgba color) {
-  const float dx = x1 - x0;
-  const float dy = y1 - y0;
-  const float len = sqrtf(dx * dx + dy * dy);
-  if (len <= 0.0f) {
-    return;
-  }
-  const float nx = (-dy / len) * thickness * 0.5f;
-  const float ny = (dx / len) * thickness * 0.5f;
-
-  sgl_begin_quads();
-  sgl_c4f(
-      (float)color.r / 255.0f,
-      (float)color.g / 255.0f,
-      (float)color.b / 255.0f,
-      (float)color.a / 255.0f);
-  sgl_v2f(x0 + nx, y0 + ny);
-  sgl_v2f(x1 + nx, y1 + ny);
-  sgl_v2f(x1 - nx, y1 - ny);
-  sgl_v2f(x0 - nx, y0 - ny);
-  sgl_end();
+static void reset_input_state(void) {
+  g_input.pan_pressed = false;
+  g_input.panning = false;
+  g_input.hud_capture = false;
+  g_input.press_x = 0.0f;
+  g_input.press_y = 0.0f;
+  g_input.last_x = 0.0f;
+  g_input.last_y = 0.0f;
 }
 
-/*
-  Milestone 1 renderer probe: proves the sokol_gl vector path and the
-  sokol_fontstash glyph path on the black canvas. It is intentionally hidden in
-  Play Mode so the gate's "pure black window" requirement holds; Milestone 3
-  replaces it with the real Care Center map renderer.
-*/
-static void draw_debug_probe(const AppState* state) {
-  if (state->mode != IR_MODE_DEBUG) {
+static void select_floor(AppState* state, uint32_t floor) {
+  if (!state->map_loaded || floor >= state->map.floor_count) {
     return;
   }
-  const float width = sapp_widthf();
-  const float height = sapp_heightf();
-  if (width <= 0.0f || height <= 0.0f) {
-    return;
+  state->active_floor = floor;
+  camera_set_floor(&state->camera, &state->map.floors[floor], false);
+}
+
+static bool load_map_file(IrMap* map) {
+  static const char* const candidates[] = {
+    "data/care_center.irmap",
+    "../data/care_center.irmap",
+  };
+  for (size_t i = 0; i < sizeof(candidates) / sizeof(candidates[0]); ++i) {
+    if (ir_map_load(map, candidates[i])) {
+      return true;
+    }
   }
-  const float dpi = sapp_dpi_scale();
-
-  sgl_defaults();
-  sgl_viewport(0, 0, (int)width, (int)height, true);
-  sgl_matrix_mode_projection();
-  sgl_load_identity();
-  sgl_ortho(0.0f, width, height, 0.0f, -1.0f, 1.0f);
-  sgl_matrix_mode_modelview();
-  sgl_load_identity();
-
-  const float x0 = 16.0f * dpi;
-  const float x1 = x0 + 260.0f * dpi;
-  const float line_y = height - 46.0f * dpi;
-  draw_screen_line(x0, line_y, x1, line_y, 2.0f * dpi, DRACULA_COMMENT);
-
-  if (g_fons && g_ui_font != FONS_INVALID) {
-    fonsSetFont(g_fons, g_ui_font);
-    fonsSetSize(g_fons, 15.0f * dpi);
-    fonsSetColor(
-        g_fons,
-        sfons_rgba(
-            IR_COLOR_LABEL.r,
-            IR_COLOR_LABEL.g,
-            IR_COLOR_LABEL.b,
-            IR_COLOR_LABEL.a));
-    fonsSetAlign(g_fons, FONS_ALIGN_LEFT | FONS_ALIGN_BASELINE);
-    fonsDrawText(
-        g_fons,
-        x0,
-        height - 24.0f * dpi,
-        "SOKOL_GL + FONTSTASH // RENDERER READY",
-        NULL);
-  }
+  return false;
 }
 
 static void init(void) {
@@ -131,8 +103,8 @@ static void init(void) {
   debug_ui_apply_dracula_theme();
 
   g_fons = sfons_create(&(sfons_desc_t){
-    .width = 1024,
-    .height = 1024,
+    .width = 2048,
+    .height = 2048,
   });
   if (g_fons) {
     static const char* const candidates[] = {
@@ -145,6 +117,7 @@ static void init(void) {
         break;
       }
     }
+    render_map_prewarm_font(g_fons, g_ui_font);
   }
 
   stm_setup();
@@ -152,7 +125,33 @@ static void init(void) {
   g_state.mode = IR_MODE_PLAY;
   g_state.map_modified = false;
   g_state.show_quit_modal = false;
+  g_state.imgui_wants_mouse = false;
+  g_state.imgui_wants_keyboard = false;
   g_state.dpi_scale = sapp_dpi_scale();
+  if (!(g_state.dpi_scale > 0.0f)) {
+    g_state.dpi_scale = 1.0f;
+  }
+
+  g_state.map_loaded = load_map_file(&g_state.map);
+  if (g_state.map_loaded) {
+    g_state.map_modified = g_state.map.modified;
+    if (g_state.map.player_spawn_floor < g_state.map.floor_count) {
+      g_state.active_floor = g_state.map.player_spawn_floor;
+    } else {
+      g_state.active_floor = 0;
+    }
+  } else {
+    g_state.active_floor = 0;
+  }
+
+  camera_init(&g_state.camera);
+  camera_set_viewport(&g_state.camera, sapp_widthf(), sapp_heightf(),
+                      g_state.dpi_scale);
+  if (g_state.map_loaded) {
+    camera_set_floor(&g_state.camera,
+                     &g_state.map.floors[g_state.active_floor], true);
+  }
+  reset_input_state();
 }
 
 static void frame(void) {
@@ -163,6 +162,9 @@ static void frame(void) {
   }
   update_frame_stats(state, frame_duration);
   state->dpi_scale = sapp_dpi_scale();
+  if (!(state->dpi_scale > 0.0f)) {
+    state->dpi_scale = 1.0f;
+  }
 
   float frame_dt = (float)frame_duration;
   if (frame_dt > IR_MAX_FRAME_DT) {
@@ -178,13 +180,30 @@ static void frame(void) {
       steps += 1;
     }
     if (state->sim_accumulator >= IR_FIXED_DT) {
-      state->sim_accumulator = 0.0f; /* drop backlog after a long stall */
+      state->sim_accumulator = 0.0f;
     }
   } else {
     state->sim_accumulator = 0.0f;
   }
 
-  draw_debug_probe(state);
+  camera_set_viewport(&state->camera, sapp_widthf(), sapp_heightf(),
+                      state->dpi_scale);
+  const float logical_w = state->camera.viewport_w;
+  const float logical_h = state->camera.viewport_h;
+
+  sgl_defaults();
+  sgl_viewport(0, 0, sapp_width(), sapp_height(), true);
+  sgl_matrix_mode_projection();
+  sgl_load_identity();
+  sgl_ortho(0.0f, logical_w, logical_h, 0.0f, -1.0f, 1.0f);
+  sgl_matrix_mode_modelview();
+  sgl_load_identity();
+
+  if (state->map_loaded) {
+    render_map_draw(&state->map, state->active_floor, &state->camera,
+                    g_fons, g_ui_font);
+    render_hud_draw(state, g_fons, g_ui_font);
+  }
   if (g_fons) {
     sfons_flush(g_fons);
   }
@@ -214,6 +233,10 @@ static void frame(void) {
 }
 
 static void cleanup(void) {
+  if (g_state.map_loaded) {
+    ir_map_free(&g_state.map);
+    g_state.map_loaded = false;
+  }
   if (g_fons) {
     sfons_destroy(g_fons);
     g_fons = NULL;
@@ -226,16 +249,109 @@ static void cleanup(void) {
 
 static void event(const sapp_event* ev) {
   if (ev->type == SAPP_EVENTTYPE_QUIT_REQUESTED) {
-    if (g_state.map_modified) {
+    if ((g_state.map_loaded && g_state.map.modified) || g_state.map_modified) {
       sapp_cancel_quit();
       g_state.show_quit_modal = true;
     }
     return;
   }
 
-  if (ev->type == SAPP_EVENTTYPE_KEY_DOWN && !ev->key_repeat &&
-      (ev->key_code == SAPP_KEYCODE_F1 || ev->key_code == SAPP_KEYCODE_GRAVE_ACCENT)) {
-    g_state.mode = (g_state.mode == IR_MODE_DEBUG) ? IR_MODE_PLAY : IR_MODE_DEBUG;
+  const float dpi = g_state.dpi_scale > 0.0f ? g_state.dpi_scale : 1.0f;
+  const float mouse_x = ev->mouse_x / dpi;
+  const float mouse_y = ev->mouse_y / dpi;
+  const bool imgui_blocks_mouse =
+      (g_state.mode == IR_MODE_DEBUG) && g_state.imgui_wants_mouse;
+  const bool imgui_blocks_keys =
+      (g_state.mode == IR_MODE_DEBUG) && g_state.imgui_wants_keyboard;
+
+  if (ev->type == SAPP_EVENTTYPE_KEY_DOWN && !ev->key_repeat) {
+    if (ev->key_code == SAPP_KEYCODE_F1 ||
+        ev->key_code == SAPP_KEYCODE_GRAVE_ACCENT) {
+      g_state.mode = (g_state.mode == IR_MODE_DEBUG) ? IR_MODE_PLAY : IR_MODE_DEBUG;
+      reset_input_state();
+    } else if (!imgui_blocks_keys) {
+      switch (ev->key_code) {
+        case SAPP_KEYCODE_R:
+        case SAPP_KEYCODE_HOME:
+          camera_reset(&g_state.camera);
+          break;
+        case SAPP_KEYCODE_1:
+          select_floor(&g_state, 0);
+          break;
+        case SAPP_KEYCODE_2:
+          select_floor(&g_state, 1);
+          break;
+        case SAPP_KEYCODE_3:
+          select_floor(&g_state, 2);
+          break;
+        case SAPP_KEYCODE_4:
+          select_floor(&g_state, 3);
+          break;
+        default:
+          break;
+      }
+    }
+  } else if (ev->type == SAPP_EVENTTYPE_MOUSE_DOWN &&
+             ev->mouse_button == SAPP_MOUSEBUTTON_LEFT) {
+    if (!imgui_blocks_mouse) {
+      bool consumed = false;
+      if (g_state.mode != IR_MODE_DEBUG) {
+        const int hit = render_hud_hit_test(&g_state.camera, mouse_x, mouse_y);
+        if (hit != IR_HUD_HIT_NONE) {
+          g_input.hud_capture = true;
+          g_input.pan_pressed = false;
+          g_input.panning = false;
+          if (hit >= 0) {
+            select_floor(&g_state, (uint32_t)hit);
+          }
+          consumed = true;
+        }
+      }
+      if (!consumed) {
+        g_input.hud_capture = false;
+        g_input.pan_pressed = true;
+        g_input.panning = false;
+        g_input.press_x = mouse_x;
+        g_input.press_y = mouse_y;
+        g_input.last_x = mouse_x;
+        g_input.last_y = mouse_y;
+      }
+    }
+  } else if (ev->type == SAPP_EVENTTYPE_MOUSE_UP &&
+             ev->mouse_button == SAPP_MOUSEBUTTON_LEFT) {
+    g_input.pan_pressed = false;
+    g_input.panning = false;
+    g_input.hud_capture = false;
+  } else if (ev->type == SAPP_EVENTTYPE_MOUSE_MOVE) {
+    if (g_input.pan_pressed && !g_input.hud_capture) {
+      if (!g_input.panning) {
+        const float tdx = mouse_x - g_input.press_x;
+        const float tdy = mouse_y - g_input.press_y;
+        if (tdx * tdx + tdy * tdy > 25.0f) {
+          g_input.panning = true;
+          g_input.last_x = g_input.press_x;
+          g_input.last_y = g_input.press_y;
+        }
+      }
+      if (g_input.panning) {
+        const float dx = mouse_x - g_input.last_x;
+        const float dy = mouse_y - g_input.last_y;
+        camera_pan_screen_delta(&g_state.camera, dx, dy);
+        g_input.last_x = mouse_x;
+        g_input.last_y = mouse_y;
+      }
+    }
+  } else if (ev->type == SAPP_EVENTTYPE_MOUSE_SCROLL) {
+    if (!imgui_blocks_mouse) {
+      camera_zoom_at_screen(&g_state.camera, mouse_x, mouse_y, ev->scroll_y);
+    }
+  } else if (ev->type == SAPP_EVENTTYPE_RESIZED) {
+    const float new_dpi = sapp_dpi_scale();
+    if (new_dpi > 0.0f) {
+      g_state.dpi_scale = new_dpi;
+    }
+    camera_set_viewport(&g_state.camera, (float)ev->framebuffer_width,
+                        (float)ev->framebuffer_height, g_state.dpi_scale);
   }
 
   simgui_handle_event(ev);

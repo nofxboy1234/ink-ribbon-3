@@ -4,6 +4,9 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "camera.h"
+#include "map_types.h"
+
 /* Fixed-step simulation contract: 120 Hz with a 50 ms frame-time clamp. */
 #define IR_FIXED_DT (1.0f / 120.0f)
 #define IR_MAX_FRAME_DT 0.05f
@@ -21,10 +24,16 @@ typedef enum IrMode {
 typedef struct AppState {
   IrMode mode;
 
-  /* Milestone 2 replaces this with IrMap.modified once the binary map lands. */
+  bool map_loaded;
   bool map_modified;
-  /* Milestone 4 renders the Dracula Save/Discard/Cancel modal for this flag. */
   bool show_quit_modal;
+
+  IrMap map;
+  uint32_t active_floor;
+  IrCamera camera;
+
+  bool imgui_wants_mouse;
+  bool imgui_wants_keyboard;
 
   float fps;
   float frame_ms;
@@ -37,4 +46,3 @@ typedef struct AppState {
 } AppState;
 
 #endif
-

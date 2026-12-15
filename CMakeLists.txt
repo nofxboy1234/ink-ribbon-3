@@ -68,6 +68,9 @@ target_compile_options(map_io PRIVATE ${IR_STRICT_C_FLAGS})
 
 add_executable(ink_ribbon
   src/main.c
+  src/camera.c
+  src/render_map.c
+  src/render_hud.c
   src/debug_ui.c
 )
 target_include_directories(ink_ribbon PRIVATE src)

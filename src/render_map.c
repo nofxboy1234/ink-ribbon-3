@@ -1,0 +1,621 @@
+#include <math.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+
+#include "sokol_gfx.h"
+#include "sokol_gl.h"
+#include "fontstash.h"
+#include "sokol_fontstash.h"
+
+#include "camera.h"
+#include "math2d.h"
+#include "render_map.h"
+#include "theme.h"
+
+#define IR_LABEL_MIN_PX 10
+#define IR_LABEL_MAX_PX 30
+#define IR_LABEL_MAX_CHARS 128
+#define IR_LABEL_MAX_LINES 6
+
+typedef struct MapStroke {
+  const IrMap* map;
+  const IrCamera* camera;
+  uint32_t floor_id;
+  float pixels_per_world;
+  float wall_px;
+  float door_px;
+  float stair_rail_px;
+  float stair_tread_px;
+  float portal_px;
+  float tick_px;
+} MapStroke;
+
+static void set_color(IrRgba c) {
+  sgl_c4f((float)c.r / 255.0f, (float)c.g / 255.0f,
+          (float)c.b / 255.0f, (float)c.a / 255.0f);
+}
+
+static void emit_quad_xy(float ax, float ay, float bx, float by,
+                         float cx, float cy, float dx, float dy, IrRgba color) {
+  set_color(color);
+  sgl_v2f(ax, ay);
+  sgl_v2f(bx, by);
+  sgl_v2f(cx, cy);
+  sgl_v2f(ax, ay);
+  sgl_v2f(cx, cy);
+  sgl_v2f(dx, dy);
+}
+
+static void emit_screen_segment_ext(const MapStroke* stroke,
+                                    float x0, float y0, float x1, float y1,
+                                    float thickness_px,
+                                    float extend_start, float extend_end,
+                                    IrRgba color) {
+  (void)stroke;
+  const float dx = x1 - x0;
+  const float dy = y1 - y0;
+  const float len = sqrtf(dx * dx + dy * dy);
+  if (len <= 1e-6f || thickness_px <= 0.0f) {
+    return;
+  }
+  const float ux = dx / len;
+  const float uy = dy / len;
+  const float nx = -uy * thickness_px * 0.5f;
+  const float ny = ux * thickness_px * 0.5f;
+  const float esx = ux * extend_start;
+  const float esy = uy * extend_start;
+  const float eex = ux * extend_end;
+  const float eey = uy * extend_end;
+  const float ax = x0 - esx + nx;
+  const float ay = y0 - esy + ny;
+  const float bx = x1 + eex + nx;
+  const float by = y1 + eey + ny;
+  const float cx = x1 + eex - nx;
+  const float cy = y1 + eey - ny;
+  const float dxx = x0 - esx - nx;
+  const float dyy = y0 - esy - ny;
+  emit_quad_xy(ax, ay, bx, by, cx, cy, dxx, dyy, color);
+}
+
+static void emit_screen_segment(const MapStroke* stroke,
+                                float x0, float y0, float x1, float y1,
+                                float thickness_px, float extend_px,
+                                IrRgba color) {
+  emit_screen_segment_ext(stroke, x0, y0, x1, y1, thickness_px,
+                          extend_px, extend_px, color);
+}
+
+static void emit_world_segment_ext(const MapStroke* stroke,
+                                   float wx0, float wy0, float wx1, float wy1,
+                                   float thickness_px,
+                                   float extend_start, float extend_end,
+                                   IrRgba color) {
+  float sx0 = 0.0f;
+  float sy0 = 0.0f;
+  float sx1 = 0.0f;
+  float sy1 = 0.0f;
+  camera_world_to_screen(stroke->camera, wx0, wy0, &sx0, &sy0);
+  camera_world_to_screen(stroke->camera, wx1, wy1, &sx1, &sy1);
+  emit_screen_segment_ext(stroke, sx0, sy0, sx1, sy1, thickness_px,
+                          extend_start, extend_end, color);
+}
+
+static void emit_world_segment(const MapStroke* stroke,
+                               float wx0, float wy0, float wx1, float wy1,
+                               float thickness_px, float extend_px,
+                               IrRgba color) {
+  emit_world_segment_ext(stroke, wx0, wy0, wx1, wy1, thickness_px,
+                         extend_px, extend_px, color);
+}
+
+static void emit_doors(const MapStroke* stroke, uint32_t floor_id) {
+  const IrMap* map = stroke->map;
+  for (uint32_t i = 0; i < map->door_count; ++i) {
+    const IrDoor* door = &map->doors[i];
+    if (door->floor_id != floor_id) {
+      continue;
+    }
+    const float wx0 = door->x0;
+    const float wy0 = door->y0;
+    const float wx1 = door->x1;
+    const float wy1 = door->y1;
+    const float dx = wx1 - wx0;
+    const float dy = wy1 - wy0;
+    const float len = sqrtf(dx * dx + dy * dy);
+    if (len <= 1e-5f) {
+      continue;
+    }
+    const float ux = dx / len;
+    const float uy = dy / len;
+    const float inset_px = 2.0f;
+    const float max_inset_world = len * 0.35f;
+    float inset_world = inset_px / stroke->pixels_per_world;
+    if (inset_world > max_inset_world) {
+      inset_world = max_inset_world;
+    }
+    const float ax = wx0 + ux * inset_world;
+    const float ay = wy0 + uy * inset_world;
+    const float bx = wx1 - ux * inset_world;
+    const float by = wy1 - uy * inset_world;
+    IrRgba col = IR_COLOR_WHITE;
+    if (door->color == DOOR_RED) {
+      col = IR_COLOR_RED;
+    } else if (door->color == DOOR_BLUE) {
+      col = IR_COLOR_BLUE;
+    }
+    emit_world_segment(stroke, ax, ay, bx, by, stroke->door_px, 0.0f, col);
+  }
+}
+
+/* Clip a convex polygon against the half-plane x >= bound or x <= bound. */
+static int clip_poly_x(const IrVec2* in, int count, bool keep_greater, float bound,
+                       IrVec2* out) {
+  if (count <= 0) {
+    return 0;
+  }
+  int out_count = 0;
+  IrVec2 prev = in[count - 1];
+  bool prev_in = keep_greater ? (prev.x >= bound) : (prev.x <= bound);
+  for (int i = 0; i < count; ++i) {
+    const IrVec2 cur = in[i];
+    const bool cur_in = keep_greater ? (cur.x >= bound) : (cur.x <= bound);
+    if (cur_in != prev_in) {
+      const float denom = cur.x - prev.x;
+      if (fabsf(denom) > 1e-9f) {
+        const float t = (bound - prev.x) / denom;
+        out[out_count].x = bound;
+        out[out_count].y = prev.y + (cur.y - prev.y) * t;
+        out_count += 1;
+      }
+    }
+    if (cur_in && out_count < 8) {
+      out[out_count] = cur;
+      out_count += 1;
+    }
+    prev = cur;
+    prev_in = cur_in;
+  }
+  return out_count;
+}
+
+static void emit_shutter_bar(const MapStroke* stroke, float ax, float ay,
+                             float bx, float by, float bar_px) {
+  const float dx = bx - ax;
+  const float dy = by - ay;
+  const float len = sqrtf(dx * dx + dy * dy);
+  if (len <= 1e-5f || bar_px <= 0.0f) {
+    return;
+  }
+  const IrVec2 origin = ir_v2(ax, ay);
+  const IrVec2 u = ir_v2(dx / len, dy / len);
+  const IrVec2 n = ir_v2(-u.y, u.x);
+  const float half = bar_px * 0.5f;
+
+  /* Dark filled bar. */
+  const IrVec2 p0 = ir_v2_add(origin, ir_v2_scale(n, -half));
+  const IrVec2 p1 = ir_v2_add(ir_v2_add(origin, ir_v2_scale(u, len)),
+                             ir_v2_scale(n, -half));
+  const IrVec2 p2 = ir_v2_add(ir_v2_add(origin, ir_v2_scale(u, len)),
+                             ir_v2_scale(n, half));
+  const IrVec2 p3 = ir_v2_add(origin, ir_v2_scale(n, half));
+  emit_quad_xy(p0.x, p0.y, p1.x, p1.y, p2.x, p2.y, p3.x, p3.y,
+               IR_COLOR_SHUTTER_BG);
+
+  /* Parallel diagonal stripes clipped to the bar rectangle, in local (s,t). */
+  const float period = 5.5f;
+  const float band = period * 0.45f;
+  const float d_lo = -half - period;
+  const float d_hi = len + half + period;
+  for (float c = d_lo; c <= d_hi; c += period) {
+    IrVec2 poly[6];
+    IrVec2 clipped[8];
+    IrVec2 clipped2[8];
+    poly[0] = ir_v2(c - half, -half);
+    poly[1] = ir_v2(c + band - half, -half);
+    poly[2] = ir_v2(c + band + half, half);
+    poly[3] = ir_v2(c + half, half);
+    int count = clip_poly_x(poly, 4, true, 0.0f, clipped);
+    count = clip_poly_x(clipped, count, false, len, clipped2);
+    if (count < 3) {
+      continue;
+    }
+    IrVec2 pts[8];
+    for (int i = 0; i < count && i < 8; ++i) {
+      const IrVec2 local = clipped2[i];
+      pts[i] = ir_v2_add(origin, ir_v2_add(ir_v2_scale(u, local.x),
+                                           ir_v2_scale(n, local.y)));
+    }
+    set_color(IR_COLOR_SHUTTER_STRIPE);
+    for (int i = 1; i + 1 < count; ++i) {
+      sgl_v2f(pts[0].x, pts[0].y);
+      sgl_v2f(pts[i].x, pts[i].y);
+      sgl_v2f(pts[i + 1].x, pts[i + 1].y);
+    }
+  }
+
+  /* Thin white end ticks across the bar. */
+  const IrVec2 end_a = origin;
+  const IrVec2 end_b = ir_v2_add(origin, ir_v2_scale(u, len));
+  emit_screen_segment(stroke, end_a.x - n.x * half, end_a.y - n.y * half,
+                      end_a.x + n.x * half, end_a.y + n.y * half,
+                      stroke->tick_px, 0.0f, IR_COLOR_WHITE);
+  emit_screen_segment(stroke, end_b.x - n.x * half, end_b.y - n.y * half,
+                      end_b.x + n.x * half, end_b.y + n.y * half,
+                      stroke->tick_px, 0.0f, IR_COLOR_WHITE);
+}
+
+static void emit_shutters(const MapStroke* stroke, uint32_t floor_id) {
+  const IrMap* map = stroke->map;
+  for (uint32_t i = 0; i < map->shutter_count; ++i) {
+    const IrShutter* sh = &map->shutters[i];
+    if (sh->floor_id != floor_id) {
+      continue;
+    }
+    float sx0 = 0.0f;
+    float sy0 = 0.0f;
+    float sx1 = 0.0f;
+    float sy1 = 0.0f;
+    camera_world_to_screen(stroke->camera, sh->x0, sh->y0, &sx0, &sy0);
+    camera_world_to_screen(stroke->camera, sh->x1, sh->y1, &sx1, &sy1);
+    float bar_px = sh->thickness * stroke->pixels_per_world;
+    if (bar_px < 7.0f) {
+      bar_px = 7.0f;
+    }
+    emit_shutter_bar(stroke, sx0, sy0, sx1, sy1, bar_px);
+  }
+}
+
+static void emit_straight_stair(const MapStroke* stroke, const IrStair* st) {
+  const IrVec2 q0 = ir_v2(st->quad_x[0], st->quad_y[0]);
+  const IrVec2 q1 = ir_v2(st->quad_x[1], st->quad_y[1]);
+  const IrVec2 q2 = ir_v2(st->quad_x[2], st->quad_y[2]);
+  const IrVec2 q3 = ir_v2(st->quad_x[3], st->quad_y[3]);
+  const float rail = stroke->stair_rail_px;
+  const float tread = stroke->stair_tread_px;
+  int n = (int)st->tread_count;
+  if (n < 1) {
+    n = 1;
+  }
+  for (int k = 0; k < n; ++k) {
+    const float t = (n > 1) ? ((float)k / (float)(n - 1)) : 0.5f;
+    const IrVec2 a = ir_v2_add(q0, ir_v2_scale(ir_v2_sub(q3, q0), t));
+    const IrVec2 b = ir_v2_add(q1, ir_v2_scale(ir_v2_sub(q2, q1), t));
+    emit_world_segment(stroke, a.x, a.y, b.x, b.y, tread, tread * 0.5f,
+                       IR_COLOR_WHITE);
+  }
+  emit_world_segment(stroke, q0.x, q0.y, q3.x, q3.y, rail, rail * 0.5f,
+                     IR_COLOR_WHITE);
+  emit_world_segment(stroke, q1.x, q1.y, q2.x, q2.y, rail, rail * 0.5f,
+                     IR_COLOR_WHITE);
+}
+
+static void emit_curved_stair(const MapStroke* stroke, const IrStair* st) {
+  const float cx = st->arc_cx;
+  const float cy = st->arc_cy;
+  const float ri = st->arc_inner_r;
+  const float ro = st->arc_outer_r;
+  const float a0 = st->arc_angle_start;
+  const float a1 = st->arc_angle_end;
+  const float span = fabsf(a1 - a0);
+  int steps = (int)ceilf(span / (IR_PI / 36.0f));
+  if (steps < 24) {
+    steps = 24;
+  }
+  if (steps > 128) {
+    steps = 128;
+  }
+  const float rail = stroke->stair_rail_px;
+  const float tread = stroke->stair_tread_px;
+
+  int n = (int)st->tread_count;
+  if (n < 1) {
+    n = 1;
+  }
+  for (int k = 0; k < n; ++k) {
+    const float t = (n > 1) ? ((float)k / (float)(n - 1)) : 0.5f;
+    const float angle = a0 + (a1 - a0) * t;
+    const float ca = cosf(angle);
+    const float sa = sinf(angle);
+    emit_world_segment(stroke, cx + ri * ca, cy + ri * sa,
+                       cx + ro * ca, cy + ro * sa, tread, tread * 0.5f,
+                       IR_COLOR_WHITE);
+  }
+
+  for (int i = 0; i < steps; ++i) {
+    const float t0 = (float)i / (float)steps;
+    const float t1 = (float)(i + 1) / (float)steps;
+    const float b0 = a0 + (a1 - a0) * t0;
+    const float b1 = a0 + (a1 - a0) * t1;
+    const float c0 = cosf(b0);
+    const float s0 = sinf(b0);
+    const float c1 = cosf(b1);
+    const float s1 = sinf(b1);
+    emit_world_segment(stroke, cx + ri * c0, cy + ri * s0,
+                       cx + ri * c1, cy + ri * s1, rail, rail * 0.5f,
+                       IR_COLOR_WHITE);
+    emit_world_segment(stroke, cx + ro * c0, cy + ro * s0,
+                       cx + ro * c1, cy + ro * s1, rail, rail * 0.5f,
+                       IR_COLOR_WHITE);
+  }
+}
+
+static void emit_stairs(const MapStroke* stroke, uint32_t floor_id) {
+  const IrMap* map = stroke->map;
+  for (uint32_t i = 0; i < map->stair_count; ++i) {
+    const IrStair* st = &map->stairs[i];
+    if (st->floor_id != floor_id) {
+      continue;
+    }
+    if (st->shape == STAIR_CURVED_ARC) {
+      emit_curved_stair(stroke, st);
+    } else {
+      emit_straight_stair(stroke, st);
+    }
+  }
+}
+
+static void emit_portals(const MapStroke* stroke, uint32_t floor_id) {
+  const IrMap* map = stroke->map;
+  for (uint32_t i = 0; i < map->portal_count; ++i) {
+    const IrPortal* p = &map->portals[i];
+    if (p->floor_id != floor_id) {
+      continue;
+    }
+    if (p->portal_kind != PORTAL_LADDER) {
+      continue;
+    }
+    const float r = p->radius > 1.0f ? p->radius : 18.0f;
+    const float ang = p->icon_angle;
+    const IrVec2 axis = ir_v2(-sinf(ang), cosf(ang));
+    const IrVec2 side = ir_v2(cosf(ang), sinf(ang));
+    const IrVec2 center = ir_v2(p->x, p->y);
+    const IrVec2 rail_a = ir_v2_add(center, ir_v2_scale(side, -0.28f * r));
+    const IrVec2 rail_b = ir_v2_add(center, ir_v2_scale(side, 0.28f * r));
+    const IrVec2 dir = ir_v2_scale(axis, 0.78f * r);
+    const IrVec2 a0 = ir_v2_sub(rail_a, dir);
+    const IrVec2 a1 = ir_v2_add(rail_a, dir);
+    const IrVec2 b0 = ir_v2_sub(rail_b, dir);
+    const IrVec2 b1 = ir_v2_add(rail_b, dir);
+    emit_world_segment(stroke, a0.x, a0.y, a1.x, a1.y, stroke->portal_px,
+                       stroke->portal_px * 0.5f, IR_COLOR_WHITE);
+    emit_world_segment(stroke, b0.x, b0.y, b1.x, b1.y, stroke->portal_px,
+                       stroke->portal_px * 0.5f, IR_COLOR_WHITE);
+    const float rung_t[4] = { -0.48f, -0.16f, 0.16f, 0.48f };
+    for (int k = 0; k < 4; ++k) {
+      const IrVec2 base = ir_v2_add(center, ir_v2_scale(axis, rung_t[k] * r));
+      const IrVec2 p0 = ir_v2_add(base, ir_v2_scale(side, -0.34f * r));
+      const IrVec2 p1 = ir_v2_add(base, ir_v2_scale(side, 0.34f * r));
+      emit_world_segment(stroke, p0.x, p0.y, p1.x, p1.y,
+                         stroke->portal_px * 0.82f,
+                         stroke->portal_px * 0.35f, IR_COLOR_WHITE);
+    }
+  }
+}
+
+static bool near_door_endpoint(const MapStroke* stroke, float wx, float wy) {
+  const IrMap* map = stroke->map;
+  const float rad2 = 0.35f * 0.35f;
+  for (uint32_t i = 0; i < map->door_count; ++i) {
+    const IrDoor* d = &map->doors[i];
+    if (d->floor_id != stroke->floor_id) {
+      continue;
+    }
+    float dx = wx - d->x0;
+    float dy = wy - d->y0;
+    if (dx * dx + dy * dy <= rad2) {
+      return true;
+    }
+    dx = wx - d->x1;
+    dy = wy - d->y1;
+    if (dx * dx + dy * dy <= rad2) {
+      return true;
+    }
+  }
+  return false;
+}
+
+static void emit_walls(const MapStroke* stroke, uint32_t floor_id) {
+  const IrMap* map = stroke->map;
+  const float cap = stroke->wall_px * 0.5f;
+  for (uint32_t i = 0; i < map->wall_count; ++i) {
+    const IrWall* w = &map->walls[i];
+    if (w->floor_id != floor_id) {
+      continue;
+    }
+    const float e0 = near_door_endpoint(stroke, w->x0, w->y0) ? 0.0f : cap;
+    const float e1 = near_door_endpoint(stroke, w->x1, w->y1) ? 0.0f : cap;
+    emit_world_segment_ext(stroke, w->x0, w->y0, w->x1, w->y1,
+                           stroke->wall_px, e0, e1, IR_COLOR_WHITE);
+  }
+}
+
+static float measure_line(FONScontext* fons, const char* text) {
+  if (text == NULL || text[0] == '\0') {
+    return 0.0f;
+  }
+  return fonsTextBounds(fons, 0.0f, 0.0f, text, NULL, NULL);
+}
+
+static int wrap_label(FONScontext* fons, const char* text, float max_width,
+                      char lines[][IR_LABEL_MAX_CHARS], int max_lines) {
+  int count = 0;
+  const char* p = text;
+  while (p != NULL && *p != '\0' && count < max_lines) {
+    while (*p == ' ' || *p == '\n' || *p == '\r' || *p == '\t') {
+      ++p;
+    }
+    if (*p == '\0') {
+      break;
+    }
+    char line[IR_LABEL_MAX_CHARS];
+    line[0] = '\0';
+    size_t line_len = 0;
+    const char* scan = p;
+    bool first_word = true;
+    while (*scan != '\0' && *scan != '\n' && *scan != '\r') {
+      while (*scan == ' ' || *scan == '\t') {
+        ++scan;
+      }
+      if (*scan == '\0' || *scan == '\n' || *scan == '\r') {
+        break;
+      }
+      const char* word_start = scan;
+      while (*scan != '\0' && *scan != ' ' && *scan != '\t' &&
+             *scan != '\n' && *scan != '\r') {
+        ++scan;
+      }
+      const size_t word_len = (size_t)(scan - word_start);
+      char candidate[IR_LABEL_MAX_CHARS];
+      size_t cand_len = 0;
+      for (size_t i = 0; i < line_len && cand_len + 1 < sizeof(candidate); ++i) {
+        candidate[cand_len++] = line[i];
+      }
+      if (!first_word) {
+        if (cand_len + 1 < sizeof(candidate)) {
+          candidate[cand_len++] = ' ';
+        }
+      }
+      for (size_t i = 0; i < word_len && cand_len + 1 < sizeof(candidate); ++i) {
+        candidate[cand_len++] = word_start[i];
+      }
+      candidate[cand_len] = '\0';
+      const float cand_width = measure_line(fons, candidate);
+      if (!first_word && cand_width > max_width) {
+        scan = word_start;
+        break;
+      }
+      memcpy(line, candidate, cand_len + 1);
+      line_len = cand_len;
+      first_word = false;
+    }
+    memcpy(lines[count], line, line_len + 1);
+    lines[count][line_len] = '\0';
+    if (line_len > 0) {
+      count += 1;
+    }
+    if (*scan == '\n' || *scan == '\r') {
+      ++scan;
+      while (*scan == '\n' || *scan == '\r') {
+        ++scan;
+      }
+    }
+    p = scan;
+  }
+  return count;
+}
+
+static float label_base_px(uint8_t size_class) {
+  if (size_class == LABEL_SMALL) {
+    return 13.0f;
+  }
+  if (size_class == LABEL_MAJOR) {
+    return 20.0f;
+  }
+  return 16.0f;
+}
+
+static int label_integer_px(const IrCamera* camera, uint8_t size_class) {
+  const float factor = ir_clampf(camera->zoom_factor, 0.72f, 1.55f);
+  float px = label_base_px(size_class) * factor;
+  if (px < (float)IR_LABEL_MIN_PX) {
+    px = (float)IR_LABEL_MIN_PX;
+  }
+  if (px > (float)IR_LABEL_MAX_PX) {
+    px = (float)IR_LABEL_MAX_PX;
+  }
+  return (int)floorf(px + 0.5f);
+}
+
+static void emit_labels(const MapStroke* stroke, uint32_t floor_id,
+                        FONScontext* fons, int font_id) {
+  if (fons == NULL || font_id == FONS_INVALID) {
+    return;
+  }
+  const IrMap* map = stroke->map;
+  const float wrap_min_px = 72.0f;
+  for (uint32_t i = 0; i < map->label_count; ++i) {
+    const IrLabel* label = &map->labels[i];
+    if (label->floor_id != floor_id) {
+      continue;
+    }
+    const char* text = map->string_table + label->text_offset;
+    if (text[0] == '\0') {
+      continue;
+    }
+    float sx = 0.0f;
+    float sy = 0.0f;
+    camera_world_to_screen(stroke->camera, label->x, label->y, &sx, &sy);
+    if (sx < -400.0f || sy < -400.0f ||
+        sx > stroke->camera->viewport_w + 400.0f ||
+        sy > stroke->camera->viewport_h + 400.0f) {
+      continue;
+    }
+    const int size_i = label_integer_px(stroke->camera, label->size_class);
+    fonsSetFont(fons, font_id);
+    fonsSetSize(fons, (float)size_i);
+    fonsSetColor(fons, sfons_rgba(IR_COLOR_LABEL.r, IR_COLOR_LABEL.g,
+                                  IR_COLOR_LABEL.b, IR_COLOR_LABEL.a));
+    float wrap_px = label->max_width * stroke->pixels_per_world;
+    if (wrap_px < wrap_min_px) {
+      wrap_px = wrap_min_px;
+    }
+    char lines[IR_LABEL_MAX_LINES][IR_LABEL_MAX_CHARS];
+    const int line_count = wrap_label(fons, text, wrap_px, lines,
+                                      IR_LABEL_MAX_LINES);
+    if (line_count <= 0) {
+      continue;
+    }
+    fonsSetAlign(fons, FONS_ALIGN_CENTER | FONS_ALIGN_MIDDLE);
+    const float line_h = (float)size_i * 1.18f;
+    for (int li = 0; li < line_count; ++li) {
+      const float ly = sy + ((float)li - (float)(line_count - 1) * 0.5f) * line_h;
+      fonsDrawText(fons, sx, ly, lines[li], NULL);
+    }
+  }
+}
+
+void render_map_prewarm_font(FONScontext* fons, int font_id) {
+  if (fons == NULL || font_id == FONS_INVALID) {
+    return;
+  }
+  static const char* const printable =
+      " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+      "[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~";
+  fonsSetFont(fons, font_id);
+  fonsSetAlign(fons, FONS_ALIGN_LEFT | FONS_ALIGN_BASELINE);
+  for (int size = IR_LABEL_MIN_PX; size <= IR_LABEL_MAX_PX; ++size) {
+    fonsSetSize(fons, (float)size);
+    float bounds[4];
+    fonsTextBounds(fons, 0.0f, 0.0f, printable, NULL, bounds);
+  }
+}
+
+void render_map_draw(const IrMap* map, uint32_t floor_id, const IrCamera* camera,
+                     FONScontext* fons, int font_id) {
+  if (map == NULL || camera == NULL) {
+    return;
+  }
+  const float ppw = camera_pixels_per_world(camera);
+  MapStroke stroke;
+  stroke.map = map;
+  stroke.camera = camera;
+  stroke.floor_id = floor_id;
+  stroke.pixels_per_world = ppw;
+  stroke.wall_px = ir_clampf(2.2f * sqrtf(camera->zoom_factor), 1.5f, 3.5f);
+  stroke.door_px = stroke.wall_px * 1.6f;
+  stroke.stair_rail_px = stroke.wall_px * 0.92f;
+  stroke.stair_tread_px = stroke.wall_px * 0.72f;
+  stroke.portal_px = ir_maxf(1.25f, stroke.wall_px * 0.75f);
+  stroke.tick_px = ir_maxf(1.2f, stroke.wall_px * 0.65f);
+
+  sgl_begin_triangles();
+  emit_walls(&stroke, floor_id);
+  emit_stairs(&stroke, floor_id);
+  emit_portals(&stroke, floor_id);
+  emit_shutters(&stroke, floor_id);
+  emit_doors(&stroke, floor_id);
+  sgl_end();
+
+  emit_labels(&stroke, floor_id, fons, font_id);
+}

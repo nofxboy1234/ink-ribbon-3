@@ -107,14 +107,20 @@ static void build_fps_overlay(const AppState* state) {
 }
 
 static void build_debug_window(const AppState* state) {
-  (void)state;
-
   igSetNextWindowPos(
       (ImVec2){ 12.0f, 12.0f },
       ImGuiCond_FirstUseEver);
 
   if (igBegin("Ink Ribbon - Debug", NULL, ImGuiWindowFlags_AlwaysAutoResize)) {
     igTextColored(IRV4(DRACULA_PURPLE), "INK RIBBON // CARE CENTER");
+    igSeparator();
+    const char* floor_name = "--";
+    if (state->map_loaded && state->active_floor < state->map.floor_count) {
+      floor_name = state->map.floors[state->active_floor].short_name;
+    }
+    igText("Floor: %s   Zoom: %.0f%%", floor_name,
+           (double)(state->camera.zoom_factor * 100.0f));
+    igText("Map: %s", state->map_loaded ? "data/care_center.irmap" : "not loaded");
     igSeparator();
     igText("Renderer: sokol_gfx + sokol_gl (vectors)");
     igText("Text:     sokol_fontstash");
@@ -123,12 +129,16 @@ static void build_debug_window(const AppState* state) {
     igSeparator();
     igText("Simulation paused (Debug Mode)");
     igTextDisabled("F1 or ` : toggle Play Mode");
-    igTextDisabled("Play Mode renders a pure black canvas");
+    igTextDisabled("R / Home : reset 100%% view");
+    igTextDisabled("1-4 : switch floor (B / 1F / 2F / 3F)");
   }
   igEnd();
 }
 
 void debug_ui_build(AppState* state) {
+  const ImGuiIO* io = igGetIO();
+  state->imgui_wants_mouse = io->WantCaptureMouse;
+  state->imgui_wants_keyboard = io->WantCaptureKeyboard;
   if (state->mode != IR_MODE_DEBUG) {
     return;
   }
