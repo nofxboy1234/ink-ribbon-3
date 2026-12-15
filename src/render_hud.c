@@ -146,7 +146,7 @@ void render_hud_draw(const AppState* state, FONScontext* fons, int font_id) {
                        1.0f, DRACULA_COMMENT);
     }
     if (state->map_loaded &&
-        (uint32_t)i == state->map.player_spawn_floor) {
+        (uint32_t)i == (uint32_t)state->player.floor_id) {
       hud_disc(bx + IR_HUD_BUTTON_W - 8.0f, l.button_y + 8.0f, 3.0f,
                DRACULA_YELLOW);
     }

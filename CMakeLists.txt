@@ -66,6 +66,15 @@ add_library(map_io STATIC src/map_io.c)
 target_include_directories(map_io PUBLIC src)
 target_compile_options(map_io PRIVATE ${IR_STRICT_C_FLAGS})
 
+# Player movement, swept circle-vs-segment collision, and floor transitions.
+add_library(ir_sim STATIC
+  src/collision.c
+  src/player.c
+)
+target_include_directories(ir_sim PUBLIC src)
+target_compile_options(ir_sim PRIVATE ${IR_STRICT_C_FLAGS})
+target_link_libraries(ir_sim PUBLIC m)
+
 add_executable(ink_ribbon
   src/main.c
   src/camera.c
@@ -88,6 +97,7 @@ find_package(Threads REQUIRED)
 target_link_libraries(ink_ribbon PRIVATE
   sokol_impl
   map_io
+  ir_sim
   dcimgui
   ${IR_LIB_GL}
   ${IR_LIB_X11}
@@ -104,3 +114,8 @@ add_executable(test_map_io tests/test_map_io.c)
 target_link_libraries(test_map_io PRIVATE map_io)
 target_compile_options(test_map_io PRIVATE ${IR_STRICT_C_FLAGS})
 add_test(NAME test_map_io COMMAND test_map_io)
+
+add_executable(test_collision tests/test_collision.c)
+target_link_libraries(test_collision PRIVATE ir_sim map_io)
+target_compile_options(test_collision PRIVATE ${IR_STRICT_C_FLAGS})
+add_test(NAME test_collision COMMAND test_collision)

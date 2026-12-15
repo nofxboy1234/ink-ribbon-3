@@ -799,6 +799,89 @@ void render_map_prewarm_font(FONScontext* fons, int font_id) {
   }
 }
 
+static void emit_screen_triangle(float ax, float ay, float bx, float by,
+                                 float cx, float cy, IrRgba color) {
+  set_color(color);
+  sgl_v2f(ax, ay);
+  sgl_v2f(bx, by);
+  sgl_v2f(cx, cy);
+}
+
+static void emit_player_arrow(const MapStroke* stroke, const AppState* state) {
+  if (state->active_floor != state->player.floor_id) {
+    return;
+  }
+  const IrPlayer* player = &state->player;
+  float px = 0.0f;
+  float py = 0.0f;
+  camera_world_to_screen(stroke->camera, player->x, player->y, &px, &py);
+  const float zoom = stroke->camera->zoom_factor;
+  const float size = 19.0f * ir_clampf(0.75f + 0.25f * zoom, 0.78f, 1.35f);
+  const float heading = player->heading;
+  const float fx = cosf(heading);
+  const float fy = sinf(heading);
+  const float rx = -fy;
+  const float ry = fx;
+
+  const float local_x[4] = { 1.0f, -0.78f, -0.30f, -0.78f };
+  const float local_y[4] = { 0.0f, -0.82f, 0.0f, 0.82f };
+  float sx[4];
+  float sy[4];
+  for (int i = 0; i < 4; ++i) {
+    const float lx = local_x[i] * size;
+    const float ly = local_y[i] * size;
+    sx[i] = px + fx * lx + rx * ly;
+    sy[i] = py + fy * lx + ry * ly;
+  }
+
+  /* Clean black outer border silhouette. */
+  const float border_scale = 1.20f;
+  float bx[4];
+  float by[4];
+  const float bpx = px - fx * 0.22f * size;
+  const float bpy = py - fy * 0.22f * size;
+  for (int i = 0; i < 4; ++i) {
+    const float lx = local_x[i] * size * border_scale;
+    const float ly = local_y[i] * size * border_scale;
+    bx[i] = bpx + fx * lx + rx * ly;
+    by[i] = bpy + fy * lx + ry * ly;
+  }
+  emit_screen_triangle(bx[0], by[0], bx[1], by[1], bx[2], by[2], IR_COLOR_BG);
+  emit_screen_triangle(bx[0], by[0], bx[2], by[2], bx[3], by[3], IR_COLOR_BG);
+
+  /* Dracula Yellow filled chevron/arrow. */
+  emit_screen_triangle(sx[0], sy[0], sx[1], sy[1], sx[2], sy[2], DRACULA_YELLOW);
+  emit_screen_triangle(sx[0], sy[0], sx[2], sy[2], sx[3], sy[3], DRACULA_YELLOW);
+
+  /* Crisp black outline over the yellow edges. */
+  const float outline_px = 1.4f;
+  for (int i = 0; i < 4; ++i) {
+    const int j = (i + 1) % 4;
+    emit_screen_segment(stroke, sx[i], sy[i], sx[j], sy[j], outline_px, 0.0f,
+                        IR_COLOR_BG);
+  }
+}
+
+static void emit_player_debug_overlay(const MapStroke* stroke,
+                                      const AppState* state) {
+  if (state->mode != IR_MODE_DEBUG || !state->overlay_player) {
+    return;
+  }
+  if (state->active_floor != state->player.floor_id) {
+    return;
+  }
+  const IrPlayer* player = &state->player;
+  emit_debug_circle(stroke, player->x, player->y, player->radius, 1.8f,
+                    DRACULA_CYAN, 28);
+  const float look = ir_maxf(player->radius * 7.5f, 34.0f);
+  const float hx = player->x + cosf(player->heading) * look;
+  const float hy = player->y + sinf(player->heading) * look;
+  emit_world_segment(stroke, player->x, player->y, hx, hy, 1.8f, 0.0f,
+                     DRACULA_YELLOW);
+  emit_debug_circle(stroke, hx, hy, 3.0f / stroke->pixels_per_world, 1.8f,
+                    DRACULA_CYAN, 14);
+}
+
 int render_map_pick_door(const AppState* state, float logical_x, float logical_y) {
   if (state == NULL || !state->map_loaded) {
     return -1;
@@ -863,4 +946,9 @@ void render_map_draw(const AppState* state, FONScontext* fons, int font_id) {
   sgl_end();
 
   emit_labels(&stroke, floor_id, fons, font_id);
+
+  sgl_begin_triangles();
+  emit_player_arrow(&stroke, state);
+  emit_player_debug_overlay(&stroke, state);
+  sgl_end();
 }

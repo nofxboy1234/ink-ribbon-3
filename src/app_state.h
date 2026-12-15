@@ -6,6 +6,7 @@
 
 #include "camera.h"
 #include "map_types.h"
+#include "player.h"
 
 /* Fixed-step simulation contract: 120 Hz with a 50 ms frame-time clamp. */
 #define IR_FIXED_DT (1.0f / 120.0f)
@@ -32,6 +33,8 @@ typedef struct AppState {
   uint32_t active_floor;
   IrCamera camera;
   char map_path[256];
+
+  IrPlayer player;
 
   int selected_door_id;
   int hovered_door_id;

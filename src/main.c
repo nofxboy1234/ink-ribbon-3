@@ -26,6 +26,10 @@ typedef struct InputState {
   bool pan_pressed;
   bool panning;
   bool hud_capture;
+  bool move_up;
+  bool move_down;
+  bool move_left;
+  bool move_right;
   float press_x;
   float press_y;
   float last_x;
@@ -144,6 +148,22 @@ void app_state_select_floor(AppState* state, uint32_t floor) {
 static void fixed_step(AppState* state) {
   state->sim_time += (double)IR_FIXED_DT;
   state->sim_tick += 1;
+  if (!state->map_loaded) {
+    return;
+  }
+  const float ix = (g_input.move_right ? 1.0f : 0.0f) -
+                   (g_input.move_left ? 1.0f : 0.0f);
+  const float iy = (g_input.move_down ? 1.0f : 0.0f) -
+                   (g_input.move_up ? 1.0f : 0.0f);
+  bool floor_changed = false;
+  player_update(&state->player, &state->map, ix, iy, IR_FIXED_DT, &floor_changed);
+  if (floor_changed && state->player.floor_id < state->map.floor_count) {
+    state->active_floor = state->player.floor_id;
+    camera_set_floor(&state->camera, &state->map.floors[state->active_floor],
+                     false);
+    state->selected_door_id = -1;
+    state->hovered_door_id = -1;
+  }
 }
 
 static void update_frame_stats(AppState* state, double frame_duration) {
@@ -162,10 +182,37 @@ static void reset_input_state(void) {
   g_input.pan_pressed = false;
   g_input.panning = false;
   g_input.hud_capture = false;
+  g_input.move_up = false;
+  g_input.move_down = false;
+  g_input.move_left = false;
+  g_input.move_right = false;
   g_input.press_x = 0.0f;
   g_input.press_y = 0.0f;
   g_input.last_x = 0.0f;
   g_input.last_y = 0.0f;
+}
+
+static bool set_move_key(sapp_keycode key, bool down) {
+  switch (key) {
+    case SAPP_KEYCODE_W:
+    case SAPP_KEYCODE_UP:
+      g_input.move_up = down;
+      return true;
+    case SAPP_KEYCODE_S:
+    case SAPP_KEYCODE_DOWN:
+      g_input.move_down = down;
+      return true;
+    case SAPP_KEYCODE_A:
+    case SAPP_KEYCODE_LEFT:
+      g_input.move_left = down;
+      return true;
+    case SAPP_KEYCODE_D:
+    case SAPP_KEYCODE_RIGHT:
+      g_input.move_right = down;
+      return true;
+    default:
+      return false;
+  }
 }
 
 static bool load_map_file(AppState* state) {
@@ -263,6 +310,11 @@ static void init(void) {
     g_state.active_floor = 0;
   }
 
+  player_init(&g_state.player, g_state.map_loaded ? &g_state.map : NULL);
+  if (g_state.map_loaded &&
+      g_state.player.floor_id < g_state.map.floor_count) {
+    g_state.active_floor = g_state.player.floor_id;
+  }
   camera_init(&g_state.camera);
   camera_set_viewport(&g_state.camera, sapp_widthf(), sapp_heightf(),
                       g_state.dpi_scale);
@@ -388,6 +440,18 @@ static void event(const sapp_event* ev) {
       reset_input_state();
     }
     return;
+  }
+
+  if (ev->type == SAPP_EVENTTYPE_UNFOCUSED ||
+      ev->type == SAPP_EVENTTYPE_SUSPENDED) {
+    reset_input_state();
+  }
+  if (ev->type == SAPP_EVENTTYPE_KEY_UP) {
+    (void)set_move_key(ev->key_code, false);
+  }
+  if (ev->type == SAPP_EVENTTYPE_KEY_DOWN && !ev->key_repeat &&
+      g_state.mode == IR_MODE_PLAY && !g_state.show_quit_modal) {
+    (void)set_move_key(ev->key_code, true);
   }
 
   const float dpi = g_state.dpi_scale > 0.0f ? g_state.dpi_scale : 1.0f;
