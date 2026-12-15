@@ -21,6 +21,7 @@
 typedef struct MapStroke {
   const IrMap* map;
   const IrCamera* camera;
+  const AppState* app;
   uint32_t floor_id;
   float pixels_per_world;
   float wall_px;
@@ -109,6 +110,38 @@ static void emit_world_segment(const MapStroke* stroke,
                          extend_px, extend_px, color);
 }
 
+static IrRgba rgba_alpha(IrRgba c, uint8_t alpha) {
+  const IrRgba out = { c.r, c.g, c.b, alpha };
+  return out;
+}
+
+static bool door_inset_endpoints(const MapStroke* stroke, const IrDoor* door,
+                                 float* ax, float* ay, float* bx, float* by) {
+  const float wx0 = door->x0;
+  const float wy0 = door->y0;
+  const float wx1 = door->x1;
+  const float wy1 = door->y1;
+  const float dx = wx1 - wx0;
+  const float dy = wy1 - wy0;
+  const float len = sqrtf(dx * dx + dy * dy);
+  if (len <= 1e-5f) {
+    return false;
+  }
+  const float ux = dx / len;
+  const float uy = dy / len;
+  const float inset_px = 2.0f;
+  const float max_inset_world = len * 0.35f;
+  float inset_world = inset_px / stroke->pixels_per_world;
+  if (inset_world > max_inset_world) {
+    inset_world = max_inset_world;
+  }
+  *ax = wx0 + ux * inset_world;
+  *ay = wy0 + uy * inset_world;
+  *bx = wx1 - ux * inset_world;
+  *by = wy1 - uy * inset_world;
+  return true;
+}
+
 static void emit_doors(const MapStroke* stroke, uint32_t floor_id) {
   const IrMap* map = stroke->map;
   for (uint32_t i = 0; i < map->door_count; ++i) {
@@ -116,28 +149,13 @@ static void emit_doors(const MapStroke* stroke, uint32_t floor_id) {
     if (door->floor_id != floor_id) {
       continue;
     }
-    const float wx0 = door->x0;
-    const float wy0 = door->y0;
-    const float wx1 = door->x1;
-    const float wy1 = door->y1;
-    const float dx = wx1 - wx0;
-    const float dy = wy1 - wy0;
-    const float len = sqrtf(dx * dx + dy * dy);
-    if (len <= 1e-5f) {
+    float ax = 0.0f;
+    float ay = 0.0f;
+    float bx = 0.0f;
+    float by = 0.0f;
+    if (!door_inset_endpoints(stroke, door, &ax, &ay, &bx, &by)) {
       continue;
     }
-    const float ux = dx / len;
-    const float uy = dy / len;
-    const float inset_px = 2.0f;
-    const float max_inset_world = len * 0.35f;
-    float inset_world = inset_px / stroke->pixels_per_world;
-    if (inset_world > max_inset_world) {
-      inset_world = max_inset_world;
-    }
-    const float ax = wx0 + ux * inset_world;
-    const float ay = wy0 + uy * inset_world;
-    const float bx = wx1 - ux * inset_world;
-    const float by = wy1 - uy * inset_world;
     IrRgba col = IR_COLOR_WHITE;
     if (door->color == DOOR_RED) {
       col = IR_COLOR_RED;
@@ -145,6 +163,79 @@ static void emit_doors(const MapStroke* stroke, uint32_t floor_id) {
       col = IR_COLOR_BLUE;
     }
     emit_world_segment(stroke, ax, ay, bx, by, stroke->door_px, 0.0f, col);
+  }
+}
+
+static void emit_door_halos(const MapStroke* stroke, uint32_t floor_id) {
+  if (stroke->app == NULL || stroke->app->mode != IR_MODE_DEBUG ||
+      stroke->app->show_quit_modal) {
+    return;
+  }
+  const IrMap* map = stroke->map;
+  for (uint32_t i = 0; i < map->door_count; ++i) {
+    const bool selected = (int)i == stroke->app->selected_door_id;
+    const bool hovered = (int)i == stroke->app->hovered_door_id;
+    if (!selected && !hovered) {
+      continue;
+    }
+    const IrDoor* door = &map->doors[i];
+    if (door->floor_id != floor_id) {
+      continue;
+    }
+    float ax = 0.0f;
+    float ay = 0.0f;
+    float bx = 0.0f;
+    float by = 0.0f;
+    if (!door_inset_endpoints(stroke, door, &ax, &ay, &bx, &by)) {
+      continue;
+    }
+    const IrRgba color = selected ? DRACULA_PINK : DRACULA_CYAN;
+    const float halo_px = stroke->door_px + (selected ? 7.0f : 5.0f);
+    emit_world_segment(stroke, ax, ay, bx, by, halo_px, 0.0f, color);
+  }
+}
+
+static void emit_door_brackets(const MapStroke* stroke, uint32_t floor_id) {
+  if (stroke->app == NULL || stroke->app->mode != IR_MODE_DEBUG ||
+      stroke->app->show_quit_modal) {
+    return;
+  }
+  const IrMap* map = stroke->map;
+  for (uint32_t i = 0; i < map->door_count; ++i) {
+    const bool selected = (int)i == stroke->app->selected_door_id;
+    const bool hovered = (int)i == stroke->app->hovered_door_id;
+    if (!selected && !hovered) {
+      continue;
+    }
+    const IrDoor* door = &map->doors[i];
+    if (door->floor_id != floor_id) {
+      continue;
+    }
+    float ax = 0.0f;
+    float ay = 0.0f;
+    float bx = 0.0f;
+    float by = 0.0f;
+    if (!door_inset_endpoints(stroke, door, &ax, &ay, &bx, &by)) {
+      continue;
+    }
+    const float dx = bx - ax;
+    const float dy = by - ay;
+    const float len = sqrtf(dx * dx + dy * dy);
+    if (len <= 1e-5f) {
+      continue;
+    }
+    const float px = -dy / len;
+    const float py = dx / len;
+    const float half_len_world =
+        (stroke->door_px + (selected ? 12.0f : 8.0f)) * 0.5f / stroke->pixels_per_world;
+    const IrRgba color = selected ? DRACULA_PINK : DRACULA_CYAN;
+    const float thick = selected ? 2.0f : 1.4f;
+    emit_world_segment(stroke, ax - px * half_len_world, ay - py * half_len_world,
+                       ax + px * half_len_world, ay + py * half_len_world,
+                       thick, 0.0f, color);
+    emit_world_segment(stroke, bx - px * half_len_world, by - py * half_len_world,
+                       bx + px * half_len_world, by + py * half_len_world,
+                       thick, 0.0f, color);
   }
 }
 
@@ -415,6 +506,123 @@ static bool near_door_endpoint(const MapStroke* stroke, float wx, float wy) {
   return false;
 }
 
+static void emit_debug_circle(const MapStroke* stroke, float wx, float wy,
+                              float radius_world, float thickness, IrRgba color,
+                              int segments) {
+  float sx = 0.0f;
+  float sy = 0.0f;
+  camera_world_to_screen(stroke->camera, wx, wy, &sx, &sy);
+  const float r_px = radius_world * stroke->pixels_per_world;
+  if (r_px <= 0.5f || segments < 3) {
+    return;
+  }
+  for (int i = 0; i < segments; ++i) {
+    const float a0 = (float)i * (2.0f * IR_PI / (float)segments);
+    const float a1 = (float)(i + 1) * (2.0f * IR_PI / (float)segments);
+    emit_screen_segment(stroke, sx + cosf(a0) * r_px, sy + sinf(a0) * r_px,
+                        sx + cosf(a1) * r_px, sy + sinf(a1) * r_px,
+                        thickness, 0.5f, color);
+  }
+}
+
+static void emit_debug_overlays(const MapStroke* stroke, uint32_t floor_id) {
+  if (stroke->app == NULL || stroke->app->mode != IR_MODE_DEBUG) {
+    return;
+  }
+  const IrMap* map = stroke->map;
+  if (stroke->app->overlay_collision) {
+    const float wall_overlay_px = stroke->wall_px * 1.35f;
+    for (uint32_t i = 0; i < map->wall_count; ++i) {
+      const IrWall* w = &map->walls[i];
+      if (w->floor_id != floor_id) {
+        continue;
+      }
+      const bool railing = w->wall_kind == STAIR_RAILING;
+      const IrRgba col = railing ? rgba_alpha(DRACULA_PINK, 190)
+                                 : rgba_alpha(DRACULA_CYAN, 180);
+      emit_world_segment(stroke, w->x0, w->y0, w->x1, w->y1,
+                         wall_overlay_px, wall_overlay_px * 0.5f, col);
+    }
+    for (uint32_t i = 0; i < map->shutter_count; ++i) {
+      const IrShutter* sh = &map->shutters[i];
+      if (sh->floor_id != floor_id) {
+        continue;
+      }
+      float bar_px = sh->thickness * stroke->pixels_per_world;
+      if (bar_px < 7.0f) {
+        bar_px = 7.0f;
+      }
+      emit_world_segment(stroke, sh->x0, sh->y0, sh->x1, sh->y1,
+                         bar_px + 3.0f, 0.0f,
+                         rgba_alpha(DRACULA_ORANGE, 150));
+    }
+  }
+  if (stroke->app->overlay_navmesh) {
+    for (uint32_t ti = 0; ti < map->nav_tri_count; ++ti) {
+      const IrNavTri* tri = &map->nav_tris[ti];
+      if (tri->floor_id != floor_id) {
+        continue;
+      }
+      for (int k = 0; k < 3; ++k) {
+        const int nb = (int)tri->neighbor[k];
+        if (nb >= 0 && (uint32_t)nb < ti) {
+          continue;
+        }
+        const IrNavVert* va = &map->nav_verts[tri->v[k]];
+        const IrNavVert* vb = &map->nav_verts[tri->v[(k + 1) % 3]];
+        const uint8_t kind = tri->edge_kind[k];
+        IrRgba col = rgba_alpha(DRACULA_PURPLE, 105);
+        float thick = 1.0f;
+        float ext = 0.0f;
+        if (kind == EDGE_DOOR) {
+          col = rgba_alpha(DRACULA_GREEN, 230);
+          thick = 1.9f;
+          ext = 0.5f;
+        } else if (kind == EDGE_STAIR_PORTAL) {
+          col = rgba_alpha(DRACULA_YELLOW, 235);
+          thick = 2.2f;
+          ext = 0.5f;
+        } else if (kind == EDGE_VERTICAL_PORTAL) {
+          col = rgba_alpha(DRACULA_ORANGE, 235);
+          thick = 2.2f;
+          ext = 0.5f;
+        }
+        emit_world_segment(stroke, va->x, va->y, vb->x, vb->y, thick, ext, col);
+      }
+    }
+    for (uint32_t i = 0; i < map->portal_count; ++i) {
+      const IrPortal* p = &map->portals[i];
+      if (p->floor_id != floor_id) {
+        continue;
+      }
+      const IrRgba col = p->portal_kind == PORTAL_LADDER ? DRACULA_CYAN
+                                                          : DRACULA_ORANGE;
+      emit_debug_circle(stroke, p->x, p->y, p->radius, 1.8f, col, 28);
+      emit_debug_circle(stroke, p->x, p->y,
+                        3.0f / stroke->pixels_per_world, 1.6f, col, 12);
+    }
+    for (uint32_t i = 0; i < map->stair_count; ++i) {
+      const IrStair* st = &map->stairs[i];
+      if (st->floor_id != floor_id) {
+        continue;
+      }
+      float cx = 0.0f;
+      float cy = 0.0f;
+      if (st->shape == STAIR_CURVED_ARC) {
+        const float am = (st->arc_angle_start + st->arc_angle_end) * 0.5f;
+        const float rm = (st->arc_inner_r + st->arc_outer_r) * 0.5f;
+        cx = st->arc_cx + cosf(am) * rm;
+        cy = st->arc_cy + sinf(am) * rm;
+      } else {
+        cx = (st->quad_x[0] + st->quad_x[1] + st->quad_x[2] + st->quad_x[3]) * 0.25f;
+        cy = (st->quad_y[0] + st->quad_y[1] + st->quad_y[2] + st->quad_y[3]) * 0.25f;
+      }
+      emit_debug_circle(stroke, cx, cy, 5.0f / stroke->pixels_per_world,
+                        1.8f, DRACULA_YELLOW, 16);
+    }
+  }
+}
+
 static void emit_walls(const MapStroke* stroke, uint32_t floor_id) {
   const IrMap* map = stroke->map;
   const float cap = stroke->wall_px * 0.5f;
@@ -591,15 +799,49 @@ void render_map_prewarm_font(FONScontext* fons, int font_id) {
   }
 }
 
-void render_map_draw(const IrMap* map, uint32_t floor_id, const IrCamera* camera,
-                     FONScontext* fons, int font_id) {
-  if (map == NULL || camera == NULL) {
+int render_map_pick_door(const AppState* state, float logical_x, float logical_y) {
+  if (state == NULL || !state->map_loaded) {
+    return -1;
+  }
+  const IrMap* map = &state->map;
+  const IrCamera* camera = &state->camera;
+  const float radius = 12.0f;
+  const float best_d2 = radius * radius;
+  int best_id = -1;
+  float nearest = best_d2;
+  for (uint32_t i = 0; i < map->door_count; ++i) {
+    const IrDoor* door = &map->doors[i];
+    if (door->floor_id != state->active_floor) {
+      continue;
+    }
+    float ax = 0.0f;
+    float ay = 0.0f;
+    float bx = 0.0f;
+    float by = 0.0f;
+    camera_world_to_screen(camera, door->x0, door->y0, &ax, &ay);
+    camera_world_to_screen(camera, door->x1, door->y1, &bx, &by);
+    const float d2 = ir_point_segment_dist2(ir_v2(logical_x, logical_y),
+                                            ir_v2(ax, ay), ir_v2(bx, by));
+    if (d2 <= nearest && (best_id < 0 || d2 < nearest)) {
+      nearest = d2;
+      best_id = (int)i;
+    }
+  }
+  return best_id;
+}
+
+void render_map_draw(const AppState* state, FONScontext* fons, int font_id) {
+  if (state == NULL || !state->map_loaded) {
     return;
   }
+  const IrMap* map = &state->map;
+  const IrCamera* camera = &state->camera;
+  const uint32_t floor_id = state->active_floor;
   const float ppw = camera_pixels_per_world(camera);
   MapStroke stroke;
   stroke.map = map;
   stroke.camera = camera;
+  stroke.app = state;
   stroke.floor_id = floor_id;
   stroke.pixels_per_world = ppw;
   stroke.wall_px = ir_clampf(2.2f * sqrtf(camera->zoom_factor), 1.5f, 3.5f);
@@ -614,7 +856,10 @@ void render_map_draw(const IrMap* map, uint32_t floor_id, const IrCamera* camera
   emit_stairs(&stroke, floor_id);
   emit_portals(&stroke, floor_id);
   emit_shutters(&stroke, floor_id);
+  emit_door_halos(&stroke, floor_id);
   emit_doors(&stroke, floor_id);
+  emit_door_brackets(&stroke, floor_id);
+  emit_debug_overlays(&stroke, floor_id);
   sgl_end();
 
   emit_labels(&stroke, floor_id, fons, font_id);

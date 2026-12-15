@@ -2,6 +2,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#include "cimgui.h"
 #include "sokol_app.h"
 #include "sokol_gfx.h"
 #include "sokol_glue.h"
@@ -36,6 +37,110 @@ static InputState g_input;
 static FONScontext* g_fons = NULL;
 static int g_ui_font = FONS_INVALID;
 
+static void copy_cstr(char* dst, size_t cap, const char* src) {
+  if (dst == NULL || cap == 0) {
+    return;
+  }
+  size_t i = 0;
+  if (src != NULL) {
+    while (src[i] != '\0' && i + 1 < cap) {
+      dst[i] = src[i];
+      ++i;
+    }
+  }
+  dst[i] = '\0';
+}
+
+void app_state_update_window_title(AppState* state) {
+  if (state == NULL) {
+    return;
+  }
+  if (state->map_loaded && state->map.modified) {
+    sapp_set_window_title("Ink Ribbon \xE2\x80\x94 Care Center [Modified]");
+  } else {
+    sapp_set_window_title("Ink Ribbon \xE2\x80\x94 Care Center");
+  }
+}
+
+void app_state_update_modified(AppState* state) {
+  if (state == NULL) {
+    return;
+  }
+  bool modified = false;
+  if (state->map_loaded) {
+    const uint32_t count = state->map.door_count < IR_MAX_DOORS
+                               ? state->map.door_count
+                               : IR_MAX_DOORS;
+    for (uint32_t i = 0; i < count; ++i) {
+      if (state->map.doors[i].color != state->saved_door_colors[i]) {
+        modified = true;
+        break;
+      }
+    }
+  }
+  state->map.modified = modified;
+  state->map_modified = modified;
+  app_state_update_window_title(state);
+}
+
+bool app_state_save_map(AppState* state) {
+  if (state == NULL || !state->map_loaded || state->map_path[0] == '\0') {
+    return false;
+  }
+  if (!ir_map_save(&state->map, state->map_path)) {
+    return false;
+  }
+  const uint32_t count = state->map.door_count < IR_MAX_DOORS
+                             ? state->map.door_count
+                             : IR_MAX_DOORS;
+  for (uint32_t i = 0; i < count; ++i) {
+    state->saved_door_colors[i] = state->map.doors[i].color;
+  }
+  state->map.modified = false;
+  state->map_modified = false;
+  state->saved_toast_timer = 2.5f;
+  app_state_update_window_title(state);
+  return true;
+}
+
+void app_state_revert_map(AppState* state) {
+  if (state == NULL || !state->map_loaded) {
+    return;
+  }
+  const uint32_t count = state->map.door_count < IR_MAX_DOORS
+                             ? state->map.door_count
+                             : IR_MAX_DOORS;
+  for (uint32_t i = 0; i < count; ++i) {
+    state->map.doors[i].color = state->saved_door_colors[i];
+  }
+  app_state_update_modified(state);
+}
+
+void app_state_set_door_color(AppState* state, uint32_t door_index, uint8_t color) {
+  if (state == NULL || !state->map_loaded || door_index >= state->map.door_count) {
+    return;
+  }
+  if (color > DOOR_BLUE) {
+    return;
+  }
+  if (state->map.doors[door_index].color != color) {
+    state->map.doors[door_index].color = color;
+  }
+  app_state_update_modified(state);
+}
+
+void app_state_select_floor(AppState* state, uint32_t floor) {
+  if (state == NULL || !state->map_loaded || floor >= state->map.floor_count) {
+    return;
+  }
+  if (state->active_floor != floor) {
+    state->active_floor = floor;
+    camera_set_floor(&state->camera, &state->map.floors[floor], false);
+    state->selected_door_id = -1;
+    state->hovered_door_id = -1;
+  }
+}
+
 static void fixed_step(AppState* state) {
   state->sim_time += (double)IR_FIXED_DT;
   state->sim_tick += 1;
@@ -63,21 +168,14 @@ static void reset_input_state(void) {
   g_input.last_y = 0.0f;
 }
 
-static void select_floor(AppState* state, uint32_t floor) {
-  if (!state->map_loaded || floor >= state->map.floor_count) {
-    return;
-  }
-  state->active_floor = floor;
-  camera_set_floor(&state->camera, &state->map.floors[floor], false);
-}
-
-static bool load_map_file(IrMap* map) {
+static bool load_map_file(AppState* state) {
   static const char* const candidates[] = {
     "data/care_center.irmap",
     "../data/care_center.irmap",
   };
   for (size_t i = 0; i < sizeof(candidates) / sizeof(candidates[0]); ++i) {
-    if (ir_map_load(map, candidates[i])) {
+    if (ir_map_load(&state->map, candidates[i])) {
+      copy_cstr(state->map_path, sizeof(state->map_path), candidates[i]);
       return true;
     }
   }
@@ -127,13 +225,34 @@ static void init(void) {
   g_state.show_quit_modal = false;
   g_state.imgui_wants_mouse = false;
   g_state.imgui_wants_keyboard = false;
+  g_state.map_path[0] = '\0';
+  g_state.selected_door_id = -1;
+  g_state.hovered_door_id = -1;
+  g_state.door_filter[0] = '\0';
+  g_state.saved_toast_timer = 0.0f;
+  g_state.overlay_collision = false;
+  g_state.overlay_navmesh = false;
+  g_state.overlay_path = false;
+  g_state.overlay_player = false;
+  g_state.mouse_x = 0.0f;
+  g_state.mouse_y = 0.0f;
+  g_state.editor_x0 = 0.0f;
+  g_state.editor_y0 = 0.0f;
+  g_state.editor_x1 = 0.0f;
+  g_state.editor_y1 = 0.0f;
   g_state.dpi_scale = sapp_dpi_scale();
   if (!(g_state.dpi_scale > 0.0f)) {
     g_state.dpi_scale = 1.0f;
   }
 
-  g_state.map_loaded = load_map_file(&g_state.map);
+  g_state.map_loaded = load_map_file(&g_state);
   if (g_state.map_loaded) {
+    const uint32_t dcount = g_state.map.door_count < IR_MAX_DOORS
+                                ? g_state.map.door_count
+                                : IR_MAX_DOORS;
+    for (uint32_t i = 0; i < dcount; ++i) {
+      g_state.saved_door_colors[i] = g_state.map.doors[i].color;
+    }
     g_state.map_modified = g_state.map.modified;
     if (g_state.map.player_spawn_floor < g_state.map.floor_count) {
       g_state.active_floor = g_state.map.player_spawn_floor;
@@ -151,6 +270,7 @@ static void init(void) {
     camera_set_floor(&g_state.camera,
                      &g_state.map.floors[g_state.active_floor], true);
   }
+  app_state_update_window_title(&g_state);
   reset_input_state();
 }
 
@@ -186,8 +306,22 @@ static void frame(void) {
     state->sim_accumulator = 0.0f;
   }
 
+  if (state->saved_toast_timer > 0.0f) {
+    state->saved_toast_timer -= frame_dt;
+    if (state->saved_toast_timer < 0.0f) {
+      state->saved_toast_timer = 0.0f;
+    }
+  }
+
   camera_set_viewport(&state->camera, sapp_widthf(), sapp_heightf(),
                       state->dpi_scale);
+  if (state->map_loaded && state->mode == IR_MODE_DEBUG &&
+      !state->show_quit_modal && !state->imgui_wants_mouse) {
+    state->hovered_door_id =
+        render_map_pick_door(state, state->mouse_x, state->mouse_y);
+  } else {
+    state->hovered_door_id = -1;
+  }
   const float logical_w = state->camera.viewport_w;
   const float logical_h = state->camera.viewport_h;
 
@@ -200,8 +334,7 @@ static void frame(void) {
   sgl_load_identity();
 
   if (state->map_loaded) {
-    render_map_draw(&state->map, state->active_floor, &state->camera,
-                    g_fons, g_ui_font);
+    render_map_draw(state, g_fons, g_ui_font);
     render_hud_draw(state, g_fons, g_ui_font);
   }
   if (g_fons) {
@@ -252,6 +385,7 @@ static void event(const sapp_event* ev) {
     if ((g_state.map_loaded && g_state.map.modified) || g_state.map_modified) {
       sapp_cancel_quit();
       g_state.show_quit_modal = true;
+      reset_input_state();
     }
     return;
   }
@@ -259,16 +393,47 @@ static void event(const sapp_event* ev) {
   const float dpi = g_state.dpi_scale > 0.0f ? g_state.dpi_scale : 1.0f;
   const float mouse_x = ev->mouse_x / dpi;
   const float mouse_y = ev->mouse_y / dpi;
+  const bool mouse_event =
+      ev->type == SAPP_EVENTTYPE_MOUSE_DOWN ||
+      ev->type == SAPP_EVENTTYPE_MOUSE_UP ||
+      ev->type == SAPP_EVENTTYPE_MOUSE_MOVE ||
+      ev->type == SAPP_EVENTTYPE_MOUSE_SCROLL;
+  if (mouse_event) {
+    g_state.mouse_x = mouse_x;
+    g_state.mouse_y = mouse_y;
+  }
+
+  const bool modal_open = g_state.show_quit_modal;
+  const bool over_editor =
+      g_state.mode == IR_MODE_DEBUG &&
+      g_state.editor_x1 > g_state.editor_x0 &&
+      mouse_x >= g_state.editor_x0 && mouse_x <= g_state.editor_x1 &&
+      mouse_y >= g_state.editor_y0 && mouse_y <= g_state.editor_y1;
+  if (ev->type == SAPP_EVENTTYPE_MOUSE_MOVE &&
+      g_state.mode == IR_MODE_DEBUG && !over_editor) {
+    /* Clear the previous frame's ImGui hover flag when leaving the editor so
+       an immediate click on the map is not dropped by the one-frame lag. */
+    g_state.imgui_wants_mouse = false;
+  }
   const bool imgui_blocks_mouse =
-      (g_state.mode == IR_MODE_DEBUG) && g_state.imgui_wants_mouse;
+      modal_open ||
+      ((g_state.mode == IR_MODE_DEBUG) &&
+       (over_editor || g_state.imgui_wants_mouse));
   const bool imgui_blocks_keys =
-      (g_state.mode == IR_MODE_DEBUG) && g_state.imgui_wants_keyboard;
+      modal_open || ((g_state.mode == IR_MODE_DEBUG) && g_state.imgui_wants_keyboard);
 
   if (ev->type == SAPP_EVENTTYPE_KEY_DOWN && !ev->key_repeat) {
-    if (ev->key_code == SAPP_KEYCODE_F1 ||
-        ev->key_code == SAPP_KEYCODE_GRAVE_ACCENT) {
+    const bool ctrl = (ev->modifiers & SAPP_MODIFIER_CTRL) != 0;
+    if (ev->key_code == SAPP_KEYCODE_F1) {
       g_state.mode = (g_state.mode == IR_MODE_DEBUG) ? IR_MODE_PLAY : IR_MODE_DEBUG;
       reset_input_state();
+    } else if (ev->key_code == SAPP_KEYCODE_GRAVE_ACCENT &&
+               !igGetIO()->WantTextInput && !modal_open) {
+      g_state.mode = (g_state.mode == IR_MODE_DEBUG) ? IR_MODE_PLAY : IR_MODE_DEBUG;
+      reset_input_state();
+    } else if (ctrl && ev->key_code == SAPP_KEYCODE_S &&
+               g_state.mode == IR_MODE_DEBUG && !modal_open) {
+      (void)app_state_save_map(&g_state);
     } else if (!imgui_blocks_keys) {
       switch (ev->key_code) {
         case SAPP_KEYCODE_R:
@@ -276,16 +441,16 @@ static void event(const sapp_event* ev) {
           camera_reset(&g_state.camera);
           break;
         case SAPP_KEYCODE_1:
-          select_floor(&g_state, 0);
+          app_state_select_floor(&g_state, 0);
           break;
         case SAPP_KEYCODE_2:
-          select_floor(&g_state, 1);
+          app_state_select_floor(&g_state, 1);
           break;
         case SAPP_KEYCODE_3:
-          select_floor(&g_state, 2);
+          app_state_select_floor(&g_state, 2);
           break;
         case SAPP_KEYCODE_4:
-          select_floor(&g_state, 3);
+          app_state_select_floor(&g_state, 3);
           break;
         default:
           break;
@@ -302,7 +467,7 @@ static void event(const sapp_event* ev) {
           g_input.pan_pressed = false;
           g_input.panning = false;
           if (hit >= 0) {
-            select_floor(&g_state, (uint32_t)hit);
+            app_state_select_floor(&g_state, (uint32_t)hit);
           }
           consumed = true;
         }
@@ -319,6 +484,15 @@ static void event(const sapp_event* ev) {
     }
   } else if (ev->type == SAPP_EVENTTYPE_MOUSE_UP &&
              ev->mouse_button == SAPP_MOUSEBUTTON_LEFT) {
+    if (!modal_open && g_state.mode == IR_MODE_DEBUG &&
+        g_input.pan_pressed && !g_input.panning && !g_input.hud_capture) {
+      const float tdx = mouse_x - g_input.press_x;
+      const float tdy = mouse_y - g_input.press_y;
+      if (tdx * tdx + tdy * tdy <= 25.0f) {
+        g_state.selected_door_id =
+            render_map_pick_door(&g_state, mouse_x, mouse_y);
+      }
+    }
     g_input.pan_pressed = false;
     g_input.panning = false;
     g_input.hud_capture = false;
@@ -354,7 +528,9 @@ static void event(const sapp_event* ev) {
                         (float)ev->framebuffer_height, g_state.dpi_scale);
   }
 
-  simgui_handle_event(ev);
+  if (g_state.mode == IR_MODE_DEBUG || g_state.show_quit_modal) {
+    simgui_handle_event(ev);
+  }
 }
 
 sapp_desc sokol_main(int argc, char* argv[]) {

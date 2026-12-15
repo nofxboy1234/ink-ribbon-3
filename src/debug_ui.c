@@ -1,3 +1,7 @@
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
 #include "cimgui.h"
 
 #include "sokol_app.h"
@@ -84,6 +88,53 @@ void debug_ui_apply_dracula_theme(void) {
   colors[ImGuiCol_ModalWindowDimBg] = IRV4(DRACULA_BG);
 }
 
+static IrRgba door_display_color(uint8_t color) {
+  if (color == DOOR_RED) {
+    return IR_COLOR_RED;
+  }
+  if (color == DOOR_BLUE) {
+    return IR_COLOR_BLUE;
+  }
+  return IR_COLOR_WHITE;
+}
+
+static const char* door_color_name(uint8_t color) {
+  if (color == DOOR_RED) {
+    return "Red";
+  }
+  if (color == DOOR_BLUE) {
+    return "Blue";
+  }
+  return "White";
+}
+
+static char lower_ascii(char c) {
+  if (c >= 'A' && c <= 'Z') {
+    return (char)(c - 'A' + 'a');
+  }
+  return c;
+}
+
+static bool name_matches_filter(const char* name, const char* filter) {
+  if (filter == NULL || filter[0] == '\0') {
+    return true;
+  }
+  if (name == NULL) {
+    return false;
+  }
+  for (size_t start = 0; name[start] != '\0'; ++start) {
+    size_t i = 0;
+    while (filter[i] != '\0' && name[start + i] != '\0' &&
+           lower_ascii(name[start + i]) == lower_ascii(filter[i])) {
+      ++i;
+    }
+    if (filter[i] == '\0') {
+      return true;
+    }
+  }
+  return false;
+}
+
 static void build_fps_overlay(const AppState* state) {
   const ImGuiIO* io = igGetIO();
   const ImGuiWindowFlags flags =
@@ -106,44 +157,242 @@ static void build_fps_overlay(const AppState* state) {
   igEnd();
 }
 
-static void build_debug_window(const AppState* state) {
-  igSetNextWindowPos(
-      (ImVec2){ 12.0f, 12.0f },
-      ImGuiCond_FirstUseEver);
+static bool color_selector_button(AppState* state, uint32_t door_index,
+                                  uint8_t color, const char* label) {
+  const IrRgba c = door_display_color(color);
+  igPushStyleColorImVec4(ImGuiCol_Button, IRV4(c));
+  igPushStyleColorImVec4(ImGuiCol_ButtonHovered, IRV4(c));
+  igPushStyleColorImVec4(ImGuiCol_ButtonActive, IRV4(c));
+  igPushStyleColorImVec4(ImGuiCol_Text, IRV4(DRACULA_BG));
+  const bool clicked = igButton(label);
+  igPopStyleColorEx(4);
+  if (clicked) {
+    app_state_set_door_color(state, door_index, color);
+  }
+  return clicked;
+}
 
-  if (igBegin("Ink Ribbon - Debug", NULL, ImGuiWindowFlags_AlwaysAutoResize)) {
+static void build_floor_selector(AppState* state) {
+  for (uint32_t i = 0; i < 4; ++i) {
+    if (i > 0) {
+      igSameLine();
+    }
+    const bool active = state->map_loaded && i == state->active_floor;
+    if (active) {
+      igPushStyleColorImVec4(ImGuiCol_Button, IRV4(DRACULA_PURPLE));
+      igPushStyleColorImVec4(ImGuiCol_ButtonHovered, IRV4(DRACULA_PINK));
+      igPushStyleColorImVec4(ImGuiCol_ButtonActive, IRV4(DRACULA_PINK));
+    }
+    const char* label = "?";
+    if (state->map_loaded && i < state->map.floor_count) {
+      label = state->map.floors[i].short_name;
+    } else {
+      static const char* const fallback[4] = { "B", "1F", "2F", "3F" };
+      label = fallback[i];
+    }
+    if (igButtonEx(label, (ImVec2){ 54.0f, 28.0f })) {
+      app_state_select_floor(state, i);
+    }
+    if (active) {
+      igPopStyleColorEx(3);
+    }
+  }
+}
+
+static void build_door_list(AppState* state) {
+  const IrMap* map = &state->map;
+  igTextUnformatted("Door List");
+  igSetNextItemWidth(-1.0f);
+  igInputText("##door_filter", state->door_filter, sizeof(state->door_filter),
+              ImGuiInputTextFlags_None);
+  if (igBeginChild("##door_list", (ImVec2){ 0.0f, 215.0f },
+                   ImGuiChildFlags_Borders, 0)) {
+    const float line_h = igGetTextLineHeight();
+    for (uint32_t i = 0; i < map->door_count; ++i) {
+      const IrDoor* door = &map->doors[i];
+      if (door->floor_id != state->active_floor) {
+        continue;
+      }
+      const char* name = map->string_table + door->name_offset;
+      if (!name_matches_filter(name, state->door_filter)) {
+        continue;
+      }
+      igPushIDInt((int)i);
+      const ImVec2 pos = igGetCursorScreenPos();
+      const IrRgba dot = door_display_color(door->color);
+      ImDrawList_AddCircleFilled(igGetWindowDrawList(),
+                                 (ImVec2){ pos.x + 8.0f, pos.y + line_h * 0.5f },
+                                 4.0f, igGetColorU32ImVec4(IRV4(dot)), 12);
+      char row[192];
+      size_t len = 0;
+      row[len++] = ' ';
+      row[len++] = ' ';
+      row[len++] = ' ';
+      row[len++] = ' ';
+      for (size_t k = 0; name[k] != '\0' && len + 1 < sizeof(row); ++k) {
+        row[len++] = name[k];
+      }
+      row[len] = '\0';
+      const bool selected = (int)i == state->selected_door_id;
+      if (igSelectableEx(row, selected, ImGuiSelectableFlags_None,
+                         (ImVec2){ 0.0f, 0.0f })) {
+        state->selected_door_id = (int)i;
+      }
+      igPopID();
+    }
+  }
+  igEndChild();
+}
+
+static void build_door_properties(AppState* state) {
+  const IrMap* map = &state->map;
+  igSeparatorText("Door Properties");
+  const int sel = state->selected_door_id;
+  if (sel < 0 || (uint32_t)sel >= map->door_count ||
+      map->doors[sel].floor_id != state->active_floor) {
+    igTextDisabled("No door selected. Click a door on the map or in the list.");
+    return;
+  }
+  const uint32_t idx = (uint32_t)sel;
+  const IrDoor* door = &map->doors[idx];
+  const char* name = map->string_table + door->name_offset;
+  const char* floor_name = map->floors[state->active_floor].short_name;
+  igText("Door ID: %u", (unsigned)door->id);
+  igText("Floor: %s", floor_name);
+  igTextWrapped("Name: %s", name);
+  igText("World: (%.1f, %.1f) -> (%.1f, %.1f)",
+         (double)door->x0, (double)door->y0,
+         (double)door->x1, (double)door->y1);
+  if (door->color == DOOR_RED) {
+    igTextColored(IRV4(DRACULA_RED), "Passability: Blocked (Impassable)");
+  } else {
+    igTextColored(IRV4(DRACULA_GREEN), "Passability: Passable");
+  }
+  igText("Color: %s", door_color_name(door->color));
+  color_selector_button(state, idx, DOOR_WHITE, "White");
+  igSameLine();
+  color_selector_button(state, idx, DOOR_RED, "Red");
+  igSameLine();
+  color_selector_button(state, idx, DOOR_BLUE, "Blue");
+}
+
+static void build_overlay_section(AppState* state) {
+  igSeparatorText("Debug Overlays");
+  igCheckbox("Show Collision Walls, Railings & Shutters", &state->overlay_collision);
+  igCheckbox("Show NavMesh Triangles & Door/Stair/Vertical Portals", &state->overlay_navmesh);
+  igCheckbox("Show Pathfinding Raw Polyline vs Smoothed Spline", &state->overlay_path);
+  igCheckbox("Show Player Collision Circle & Lookahead Point", &state->overlay_player);
+}
+
+static void build_editor_window(AppState* state) {
+  const ImGuiIO* io = igGetIO();
+  igSetNextWindowPos((ImVec2){ 12.0f, 12.0f }, ImGuiCond_Always);
+  igSetNextWindowSize((ImVec2){ 430.0f, io->DisplaySize.y - 24.0f },
+                      ImGuiCond_Always);
+  if (igBegin("Ink Ribbon - Map Editor", NULL, ImGuiWindowFlags_None)) {
     igTextColored(IRV4(DRACULA_PURPLE), "INK RIBBON // CARE CENTER");
     igSeparator();
-    const char* floor_name = "--";
-    if (state->map_loaded && state->active_floor < state->map.floor_count) {
-      floor_name = state->map.floors[state->active_floor].short_name;
+    build_floor_selector(state);
+    igSameLine();
+    igText("Zoom: %.0f%%", (double)(state->camera.zoom_factor * 100.0f));
+    if (igButton("Reset 100%")) {
+      camera_reset(&state->camera);
     }
-    igText("Floor: %s   Zoom: %.0f%%", floor_name,
-           (double)(state->camera.zoom_factor * 100.0f));
-    igText("Map: %s", state->map_loaded ? "data/care_center.irmap" : "not loaded");
     igSeparator();
-    igText("Renderer: sokol_gfx + sokol_gl (vectors)");
-    igText("Text:     sokol_fontstash");
-    igText("UI:       sokol_imgui + dcimgui");
-    igText("MSAA:     %d samples", sapp_sample_count());
+    if (state->map.modified) {
+      igTextColored(IRV4(DRACULA_ORANGE), "* MODIFIED");
+    } else {
+      igTextColored(IRV4(DRACULA_GREEN), "SAVED");
+    }
+    igSameLine();
+    if (igButton("Save (Ctrl+S)")) {
+      (void)app_state_save_map(state);
+    }
+    igSameLine();
+    igBeginDisabled(!state->map.modified);
+    if (igButton("Revert")) {
+      app_state_revert_map(state);
+    }
+    igEndDisabled();
+    if (state->saved_toast_timer > 0.0f) {
+      igSameLine();
+      igTextColored(IRV4(DRACULA_GREEN), "Saved");
+    }
     igSeparator();
-    igText("Simulation paused (Debug Mode)");
-    igTextDisabled("F1 or ` : toggle Play Mode");
-    igTextDisabled("R / Home : reset 100%% view");
-    igTextDisabled("1-4 : switch floor (B / 1F / 2F / 3F)");
+    build_door_list(state);
+    igSeparator();
+    build_door_properties(state);
+    igSeparator();
+    build_overlay_section(state);
+    igSeparator();
+    igText("Renderer: sokol_gfx + sokol_gl");
+    igText("Text: sokol_fontstash | UI: sokol_imgui");
+    igText("MSAA: %d samples", sapp_sample_count());
+    igText("Map: %s", state->map_loaded ? state->map_path : "not loaded");
+    igTextDisabled("F1 or ` : toggle Play Mode | Ctrl+S : save");
   }
   igEnd();
+}
+
+static void build_quit_modal(AppState* state) {
+  if (!state->show_quit_modal) {
+    return;
+  }
+  const ImGuiIO* io = igGetIO();
+  if (!igIsPopupOpen("Unsaved Changes", ImGuiPopupFlags_None)) {
+    igOpenPopup("Unsaved Changes", ImGuiPopupFlags_None);
+  }
+  igSetNextWindowPosEx(
+      (ImVec2){ io->DisplaySize.x * 0.5f, io->DisplaySize.y * 0.5f },
+      ImGuiCond_Always,
+      (ImVec2){ 0.5f, 0.5f });
+  bool quit_after = false;
+  if (igBeginPopupModal("Unsaved Changes", NULL, ImGuiWindowFlags_AlwaysAutoResize)) {
+    igPushTextWrapPos(440.0f);
+    igTextUnformatted("You have unsaved map modifications. Save changes before closing?");
+    igPopTextWrapPos();
+    igSeparator();
+    if (igButton("Save & Quit")) {
+      if (app_state_save_map(state)) {
+        state->show_quit_modal = false;
+        quit_after = true;
+      }
+    }
+    igSameLine();
+    if (igButton("Discard & Quit")) {
+      state->show_quit_modal = false;
+      quit_after = true;
+    }
+    igSameLine();
+    if (igButton("Cancel")) {
+      state->show_quit_modal = false;
+      igCloseCurrentPopup();
+    }
+    igEndPopup();
+  }
+  if (quit_after) {
+    sapp_quit();
+  }
 }
 
 void debug_ui_build(AppState* state) {
   const ImGuiIO* io = igGetIO();
   state->imgui_wants_mouse = io->WantCaptureMouse;
   state->imgui_wants_keyboard = io->WantCaptureKeyboard;
-  if (state->mode != IR_MODE_DEBUG) {
-    return;
+  if (state->mode == IR_MODE_DEBUG) {
+    state->editor_x0 = 12.0f;
+    state->editor_y0 = 12.0f;
+    state->editor_x1 = 442.0f;
+    state->editor_y1 = io->DisplaySize.y - 12.0f;
+    build_fps_overlay(state);
+    build_editor_window(state);
+  } else {
+    state->editor_x0 = 0.0f;
+    state->editor_y0 = 0.0f;
+    state->editor_x1 = 0.0f;
+    state->editor_y1 = 0.0f;
   }
-  build_fps_overlay(state);
-  build_debug_window(state);
+  build_quit_modal(state);
 }
 
 #undef IRV4

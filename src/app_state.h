@@ -31,6 +31,25 @@ typedef struct AppState {
   IrMap map;
   uint32_t active_floor;
   IrCamera camera;
+  char map_path[256];
+
+  int selected_door_id;
+  int hovered_door_id;
+  uint8_t saved_door_colors[IR_MAX_DOORS];
+  char door_filter[128];
+  float saved_toast_timer;
+
+  bool overlay_collision;
+  bool overlay_navmesh;
+  bool overlay_path;
+  bool overlay_player;
+
+  float mouse_x;
+  float mouse_y;
+  float editor_x0;
+  float editor_y0;
+  float editor_x1;
+  float editor_y1;
 
   bool imgui_wants_mouse;
   bool imgui_wants_keyboard;
@@ -44,5 +63,13 @@ typedef struct AppState {
 
   float dpi_scale;
 } AppState;
+
+/* Shared application actions (implemented in main.c; used by Debug Mode UI). */
+void app_state_update_modified(AppState* state);
+void app_state_update_window_title(AppState* state);
+bool app_state_save_map(AppState* state);
+void app_state_revert_map(AppState* state);
+void app_state_set_door_color(AppState* state, uint32_t door_index, uint8_t color);
+void app_state_select_floor(AppState* state, uint32_t floor);
 
 #endif
