@@ -218,7 +218,7 @@ static void emit_doors(const MapStroke* stroke, uint32_t floor_id) {
 }
 
 static void emit_door_halos(const MapStroke* stroke, uint32_t floor_id) {
-  if (stroke->app == NULL || stroke->app->mode != IR_MODE_DEBUG ||
+  if (stroke->app == NULL || !stroke->app->debug_open ||
       stroke->app->show_quit_modal) {
     return;
   }
@@ -247,7 +247,7 @@ static void emit_door_halos(const MapStroke* stroke, uint32_t floor_id) {
 }
 
 static void emit_door_brackets(const MapStroke* stroke, uint32_t floor_id) {
-  if (stroke->app == NULL || stroke->app->mode != IR_MODE_DEBUG ||
+  if (stroke->app == NULL || !stroke->app->debug_open ||
       stroke->app->show_quit_modal) {
     return;
   }
@@ -577,7 +577,7 @@ static void emit_debug_circle(const MapStroke* stroke, float wx, float wy,
 }
 
 static void emit_debug_overlays(const MapStroke* stroke, uint32_t floor_id) {
-  if (stroke->app == NULL || stroke->app->mode != IR_MODE_DEBUG) {
+  if (stroke->app == NULL || !stroke->app->debug_open) {
     return;
   }
   const IrMap* map = stroke->map;
@@ -915,7 +915,7 @@ static void emit_player_arrow(const MapStroke* stroke, const AppState* state) {
 
 static void emit_player_debug_overlay(const MapStroke* stroke,
                                       const AppState* state) {
-  if (state->mode != IR_MODE_DEBUG || !state->overlay_player) {
+  if (!state->debug_open || !state->overlay_player) {
     return;
   }
   if (state->active_floor != state->player.floor_id) {
@@ -1000,7 +1000,7 @@ static bool route_curves_visible(const AppState* state) {
   if (state->mode == IR_MODE_PLAY && state->player.auto_nav) {
     return true;
   }
-  if (state->mode == IR_MODE_DEBUG && state->overlay_path) {
+  if (state->debug_open && state->overlay_path) {
     return true;
   }
   return false;
@@ -1010,10 +1010,7 @@ static bool waypoints_visible(const AppState* state) {
   if (state == NULL || state->plan.waypoint_count <= 0) {
     return false;
   }
-  if (state->mode == IR_MODE_PLAN || state->mode == IR_MODE_PLAY) {
-    return true;
-  }
-  return state->mode == IR_MODE_DEBUG && state->overlay_path;
+  return true;
 }
 
 static const char* floor_short_name(const AppState* state, uint8_t floor_id,
@@ -1100,7 +1097,7 @@ static void emit_route_curves(const MapStroke* stroke, const AppState* state,
                            DRACULA_CYAN);
       }
     }
-    if (state->mode == IR_MODE_DEBUG && state->overlay_path &&
+    if (state->debug_open && state->overlay_path &&
         leg->raw_count >= 2) {
       for (int32_t i = 1; i < leg->raw_count; ++i) {
         const IrRoutePoint a = route->raw[leg->raw_offset + i - 1];

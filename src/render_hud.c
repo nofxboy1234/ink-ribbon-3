@@ -161,7 +161,7 @@ int render_hud_hit_test(const IrCamera* camera, float logical_x, float logical_y
 }
 
 bool render_hud_is_visible(const AppState* state) {
-  return state != NULL && state->mode != IR_MODE_DEBUG;
+  return state != NULL && !state->debug_open;
 }
 
 void render_hud_draw(const AppState* state, FONScontext* fons, int font_id) {
@@ -190,15 +190,18 @@ void render_hud_draw(const AppState* state, FONScontext* fons, int font_id) {
       }
       text_w = w_main > w_block ? w_main : w_block;
     }
+    /* Keep the Plan Mode pill clear of the top-right FPS readout. */
+    const float left_margin = 16.0f;
+    float right_limit = state->camera.viewport_w - 200.0f;
+    if (right_limit < left_margin + 120.0f) {
+      right_limit = left_margin + 120.0f;
+    }
+    const float avail_w = right_limit - left_margin;
     banner_w = text_w + 32.0f;
-    const float max_w = state->camera.viewport_w - 32.0f;
-    if (max_w > 200.0f && banner_w > max_w) {
-      banner_w = max_w;
+    if (banner_w > avail_w) {
+      banner_w = avail_w;
     }
-    banner_x = (state->camera.viewport_w - banner_w) * 0.5f;
-    if (banner_x < 16.0f) {
-      banner_x = 16.0f;
-    }
+    banner_x = left_margin + (avail_w - banner_w) * 0.5f;
     banner_h = blocked ? 58.0f : 34.0f;
   }
 

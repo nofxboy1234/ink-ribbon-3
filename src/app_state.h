@@ -17,8 +17,7 @@
 
 typedef enum IrMode {
   IR_MODE_PLAY = 0,
-  IR_MODE_DEBUG = 1,
-  IR_MODE_PLAN = 2
+  IR_MODE_PLAN = 1
 } IrMode;
 
 /*
@@ -27,6 +26,7 @@ typedef enum IrMode {
 */
 typedef struct AppState {
   IrMode mode;
+  bool debug_open;
 
   bool map_loaded;
   bool map_modified;

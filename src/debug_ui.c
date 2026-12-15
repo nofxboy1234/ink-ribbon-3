@@ -329,7 +329,12 @@ static void build_editor_window(AppState* state) {
     igText("Text: sokol_fontstash | UI: sokol_imgui");
     igText("MSAA: %d samples", sapp_sample_count());
     igText("Map: %s", state->map_loaded ? state->map_path : "not loaded");
-    igTextDisabled("F1 or ` : toggle Play Mode | Ctrl+S : save");
+    if (state->mode == IR_MODE_PLAN) {
+      igTextColored(IRV4(DRACULA_ORANGE), "Simulation: PAUSED (Plan Mode)");
+    } else {
+      igTextColored(IRV4(DRACULA_GREEN), "Simulation: LIVE (Play Mode)");
+    }
+    igTextDisabled("F1 or ` : toggle Debug Overlay | P : Plan Mode | Ctrl+S : save");
   }
   igEnd();
 }
@@ -379,12 +384,12 @@ void debug_ui_build(AppState* state) {
   const ImGuiIO* io = igGetIO();
   state->imgui_wants_mouse = io->WantCaptureMouse;
   state->imgui_wants_keyboard = io->WantCaptureKeyboard;
-  if (state->mode == IR_MODE_DEBUG) {
+  build_fps_overlay(state);
+  if (state->debug_open) {
     state->editor_x0 = 12.0f;
     state->editor_y0 = 12.0f;
     state->editor_x1 = 442.0f;
     state->editor_y1 = io->DisplaySize.y - 12.0f;
-    build_fps_overlay(state);
     build_editor_window(state);
   } else {
     state->editor_x0 = 0.0f;

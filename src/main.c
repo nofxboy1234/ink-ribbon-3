@@ -215,6 +215,13 @@ static void reset_input_state(void) {
   g_input.plan_drag_idx = -1;
 }
 
+static void clear_move_keys(void) {
+  g_input.move_up = false;
+  g_input.move_down = false;
+  g_input.move_left = false;
+  g_input.move_right = false;
+}
+
 static bool set_move_key(sapp_keycode key, bool down) {
   switch (key) {
     case SAPP_KEYCODE_W:
@@ -291,6 +298,7 @@ static void init(void) {
   stm_setup();
 
   g_state.mode = IR_MODE_PLAY;
+  g_state.debug_open = false;
   g_state.map_modified = false;
   g_state.show_quit_modal = false;
   g_state.imgui_wants_mouse = false;
@@ -369,7 +377,13 @@ static void frame(void) {
     frame_dt = IR_MAX_FRAME_DT;
   }
 
-  if (state->mode == IR_MODE_PLAY) {
+  if (state->debug_open && igGetIO()->WantTextInput) {
+    clear_move_keys();
+  }
+  if (state->mode == IR_MODE_PLAN || state->show_quit_modal) {
+    clear_move_keys();
+  }
+  if (state->mode != IR_MODE_PLAN && !state->show_quit_modal) {
     state->sim_accumulator += frame_dt;
     int steps = 0;
     while (state->sim_accumulator >= IR_FIXED_DT && steps < IR_MAX_SIM_STEPS) {
@@ -393,7 +407,7 @@ static void frame(void) {
 
   camera_set_viewport(&state->camera, sapp_widthf(), sapp_heightf(),
                       state->dpi_scale);
-  if (state->map_loaded && state->mode == IR_MODE_DEBUG &&
+  if (state->map_loaded && state->debug_open &&
       !state->show_quit_modal && !state->imgui_wants_mouse) {
     state->hovered_door_id =
         render_map_pick_door(state, state->mouse_x, state->mouse_y);
@@ -475,14 +489,6 @@ static void event(const sapp_event* ev) {
   if (ev->type == SAPP_EVENTTYPE_KEY_UP) {
     (void)set_move_key(ev->key_code, false);
   }
-  if (ev->type == SAPP_EVENTTYPE_KEY_DOWN && !ev->key_repeat &&
-      g_state.mode == IR_MODE_PLAY && !g_state.show_quit_modal) {
-    if (set_move_key(ev->key_code, true)) {
-      if (g_state.player.auto_nav) {
-        player_auto_cancel(&g_state.player);
-      }
-    }
-  }
 
   const float dpi = g_state.dpi_scale > 0.0f ? g_state.dpi_scale : 1.0f;
   const float mouse_x = ev->mouse_x / dpi;
@@ -498,41 +504,54 @@ static void event(const sapp_event* ev) {
   }
 
   const bool modal_open = g_state.show_quit_modal;
+  const bool want_text_input = igGetIO()->WantTextInput;
   const bool over_editor =
-      g_state.mode == IR_MODE_DEBUG &&
+      g_state.debug_open &&
       g_state.editor_x1 > g_state.editor_x0 &&
       mouse_x >= g_state.editor_x0 && mouse_x <= g_state.editor_x1 &&
       mouse_y >= g_state.editor_y0 && mouse_y <= g_state.editor_y1;
   if (ev->type == SAPP_EVENTTYPE_MOUSE_MOVE &&
-      g_state.mode == IR_MODE_DEBUG && !over_editor) {
+      g_state.debug_open && !over_editor) {
     /* Clear the previous frame's ImGui hover flag when leaving the editor so
        an immediate click on the map is not dropped by the one-frame lag. */
     g_state.imgui_wants_mouse = false;
   }
   const bool imgui_blocks_mouse =
       modal_open ||
-      ((g_state.mode == IR_MODE_DEBUG) &&
+      (g_state.debug_open &&
        (over_editor || g_state.imgui_wants_mouse));
   const bool imgui_blocks_keys =
-      modal_open || ((g_state.mode == IR_MODE_DEBUG) && g_state.imgui_wants_keyboard);
+      modal_open || want_text_input;
+  const bool play_controls_allowed =
+      g_state.mode == IR_MODE_PLAY && !modal_open && !want_text_input &&
+      !imgui_blocks_keys;
+  if (g_state.mode == IR_MODE_PLAN || modal_open || want_text_input) {
+    clear_move_keys();
+  }
+  if (ev->type == SAPP_EVENTTYPE_KEY_DOWN && !ev->key_repeat &&
+      play_controls_allowed) {
+    if (set_move_key(ev->key_code, true)) {
+      if (g_state.player.auto_nav) {
+        player_auto_cancel(&g_state.player);
+      }
+    }
+  }
 
   if (ev->type == SAPP_EVENTTYPE_KEY_DOWN && !ev->key_repeat) {
     const bool ctrl = (ev->modifiers & SAPP_MODIFIER_CTRL) != 0;
     if (ev->key_code == SAPP_KEYCODE_F1) {
-      g_state.mode =
-          (g_state.mode == IR_MODE_DEBUG) ? IR_MODE_PLAY : IR_MODE_DEBUG;
+      g_state.debug_open = !g_state.debug_open;
       g_state.plan.dragging = false;
       g_state.plan.drag_index = -1;
       reset_input_state();
     } else if (ev->key_code == SAPP_KEYCODE_GRAVE_ACCENT &&
-               !igGetIO()->WantTextInput && !modal_open) {
-      g_state.mode =
-          (g_state.mode == IR_MODE_DEBUG) ? IR_MODE_PLAY : IR_MODE_DEBUG;
+               !want_text_input && !modal_open) {
+      g_state.debug_open = !g_state.debug_open;
       g_state.plan.dragging = false;
       g_state.plan.drag_index = -1;
       reset_input_state();
     } else if (ctrl && ev->key_code == SAPP_KEYCODE_S &&
-               g_state.mode == IR_MODE_DEBUG && !modal_open) {
+               g_state.debug_open && !modal_open && !want_text_input) {
       (void)app_state_save_map(&g_state);
     } else if (!imgui_blocks_keys) {
       switch (ev->key_code) {
@@ -617,7 +636,7 @@ static void event(const sapp_event* ev) {
              ev->mouse_button == SAPP_MOUSEBUTTON_LEFT) {
     if (!imgui_blocks_mouse) {
       bool consumed = false;
-      if (g_state.mode != IR_MODE_DEBUG) {
+      if (!g_state.debug_open) {
         const int hit = render_hud_hit_test(&g_state.camera, mouse_x, mouse_y);
         if (hit != IR_HUD_HIT_NONE) {
           g_input.hud_capture = true;
@@ -695,7 +714,8 @@ static void event(const sapp_event* ev) {
       g_input.panning = false;
       g_input.hud_capture = false;
     } else {
-    if (!modal_open && g_state.mode == IR_MODE_DEBUG &&
+    if (!modal_open && g_state.debug_open &&
+        g_state.mode == IR_MODE_PLAY &&
         g_input.pan_pressed && !g_input.panning && !g_input.hud_capture) {
       const float tdx = mouse_x - g_input.press_x;
       const float tdy = mouse_y - g_input.press_y;
@@ -763,7 +783,7 @@ static void event(const sapp_event* ev) {
                         (float)ev->framebuffer_height, g_state.dpi_scale);
   }
 
-  if (g_state.mode == IR_MODE_DEBUG || g_state.show_quit_modal) {
+  if (g_state.debug_open || g_state.show_quit_modal) {
     simgui_handle_event(ev);
   }
 }
