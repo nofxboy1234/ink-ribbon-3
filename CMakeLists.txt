@@ -84,6 +84,7 @@ add_executable(ink_ribbon
   src/main.c
   src/camera.c
   src/item_atlas.c
+  src/re9_assets.c
   src/inventory_ui.c
   src/render_map.c
   src/render_hud.c

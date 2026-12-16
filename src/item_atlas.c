@@ -24,6 +24,8 @@ static ItemAtlasState g_atlas;
 
 bool item_atlas_init(void) {
   static const char* const candidates[] = {
+    "assets/re9/sprites/ui0110_items.png",
+    "../assets/re9/sprites/ui0110_items.png",
     "assets/icons/items_atlas.png",
     "../assets/icons/items_atlas.png",
   };

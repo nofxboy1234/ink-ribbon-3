@@ -1,0 +1,32 @@
+#ifndef IR_RE9_ASSETS_H
+#define IR_RE9_ASSETS_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "sokol_gfx.h"
+#include "sokol_gl.h"
+
+/* World-space extent of the unified Care Center floor textures (0.5x canvas px). */
+#define IR_RE9_MAP_WORLD_W 1568.0f
+#define IR_RE9_MAP_WORLD_H 1035.0f
+
+bool re9_assets_init(void);
+void re9_assets_shutdown(void);
+
+bool re9_assets_has_floor(uint32_t floor_id);
+sg_view re9_assets_floor_view(uint32_t floor_id);
+
+bool re9_assets_has_player_arrow(void);
+sg_view re9_assets_player_arrow_view(void);
+
+bool re9_assets_has_player_glow(void);
+sg_view re9_assets_player_glow_view(void);
+
+bool re9_assets_has_map_cursor(void);
+sg_view re9_assets_map_cursor_view(void);
+
+sg_sampler re9_assets_sampler(void);
+sgl_pipeline re9_assets_alpha_pipeline(void);
+
+#endif

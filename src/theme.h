@@ -48,6 +48,9 @@ _Static_assert(sizeof(IrRgba) == 4, "IrRgba must stay tightly packed");
 #define IR_COLOR_RE9_CURSOR_RING   IR_RGBA(154, 150, 118, 230)
 #define IR_COLOR_RE9_CURSOR_DISC   IR_RGBA(14, 15, 18, 220)
 #define IR_COLOR_RE9_CURSOR_GLOW   IR_RGBA(207, 201, 155, 56)
+#define IR_COLOR_RE9_PLAYER_TINT   IR_RGBA(185, 180, 148, 255)
+#define IR_COLOR_RE9_MAP_CURSOR    IR_RGBA(175, 178, 156, 255)
+#define IR_COLOR_RE9_MAP_CURSOR_HI IR_RGBA(228, 222, 178, 255)
 
 /* Map item backing & inventory grid slot tints. */
 #define IR_COLOR_ITEM_BACKING      IR_RGBA(16, 18, 24, 210)

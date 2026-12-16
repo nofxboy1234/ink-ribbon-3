@@ -1,6 +1,7 @@
 build/
 build-*/
 reference/
+assets/re9/
 *.tmp
 compile_commands.json
 .asan-runtime/

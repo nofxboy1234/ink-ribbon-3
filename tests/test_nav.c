@@ -204,7 +204,7 @@ static void test_multifloor_routes(void) {
   RoomPoint f1_rehab;
   RoomPoint f2_gallery;
   RoomPoint f3_medical;
-  CHECK(find_room_point("Collection Pool", 0u, &b_pool));
+  CHECK(find_room_point("Boiler Room", 0u, &b_pool));
   CHECK(find_room_point("Central Hall", 1u, &f1_hall));
   CHECK(find_room_point("Chairman's Office", 2u, &f2_chair));
   CHECK(find_room_point("Attic Storage", 3u, &f3_attic));
@@ -344,11 +344,11 @@ static bool route_crosses_door(const IrRoute* route, uint32_t door_index) {
 
 static void test_red_door_reroute(void) {
   RoomPoint f1_hall;
-  RoomPoint f1_rehab;
+  RoomPoint f1_kitchen;
   CHECK(find_room_point("Central Hall", 1u, &f1_hall));
-  CHECK(find_room_point("Rehabilitation Ward", 1u, &f1_rehab));
+  CHECK(find_room_point("Kitchen", 1u, &f1_kitchen));
   IrRoute base;
-  CHECK(build_pair_route(&f1_hall, &f1_rehab, &base));
+  CHECK(build_pair_route(&f1_hall, &f1_kitchen, &base));
   int reroutes = 0;
   for (uint32_t di = 0; di < g_map.door_count; ++di) {
     if (g_map.doors[di].floor_id != 1u) {
@@ -362,7 +362,7 @@ static void test_red_door_reroute(void) {
     IrRoute alternate;
     const NavResult res = nav_route_build_single(
         &g_map, f1_hall.floor_id, f1_hall.x, f1_hall.y,
-        f1_rehab.floor_id, f1_rehab.x, f1_rehab.y,
+        f1_kitchen.floor_id, f1_kitchen.x, f1_kitchen.y,
         IR_PLAYER_RADIUS, &alternate);
     bool good = (res == NAV_OK);
     if (res == NAV_OK) {
@@ -381,26 +381,38 @@ static void test_red_door_reroute(void) {
   printf("red-door alternate reroutes found: %d\n", reroutes);
   CHECK(reroutes > 0);
 
-  /* B Processing is reached only through door 15. Turning it Red isolates
-     the room from the rest of the care center. */
-  RoomPoint b_processing;
+  /* Cold Storage (1F) is a dead-end room reached through a single door;
+     turning that door Red isolates the room from the rest of the care center. */
+  RoomPoint f1_cold;
   RoomPoint f1_hall2;
-  CHECK(find_room_point("Processing", 0u, &b_processing));
+  CHECK(find_room_point("Cold Storage", 1u, &f1_cold));
   CHECK(find_room_point("Central Hall", 1u, &f1_hall2));
-  IrRoute lounge_route;
-  CHECK(nav_route_build_single(&g_map, b_processing.floor_id,
-                               b_processing.x, b_processing.y,
+  IrRoute cold_route;
+  CHECK(nav_route_build_single(&g_map, f1_cold.floor_id,
+                               f1_cold.x, f1_cold.y,
                                f1_hall2.floor_id, f1_hall2.x,
                                f1_hall2.y, IR_PLAYER_RADIUS,
-                               &lounge_route) == NAV_OK);
-  const uint32_t lounge_door = 15u;
-  g_map.doors[lounge_door].color = DOOR_RED;
-  const NavResult isolated = nav_route_build_single(
-      &g_map, b_processing.floor_id, b_processing.x, b_processing.y,
-      f1_hall2.floor_id, f1_hall2.x, f1_hall2.y, IR_PLAYER_RADIUS,
-      &lounge_route);
-  g_map.doors[lounge_door].color = DOOR_WHITE;
-  CHECK(isolated == NAV_UNREACHABLE);
+                               &cold_route) == NAV_OK);
+  uint32_t cold_door = 0u;
+  bool found_cold_door = false;
+  for (uint32_t di = 0; di < g_map.door_count; ++di) {
+    if (g_map.doors[di].floor_id == 1u && route_crosses_door(&cold_route, di)) {
+      g_map.doors[di].color = DOOR_RED;
+      IrRoute test_r;
+      const NavResult isolated = nav_route_build_single(
+          &g_map, f1_cold.floor_id, f1_cold.x, f1_cold.y,
+          f1_hall2.floor_id, f1_hall2.x, f1_hall2.y, IR_PLAYER_RADIUS,
+          &test_r);
+      g_map.doors[di].color = DOOR_WHITE;
+      if (isolated == NAV_UNREACHABLE) {
+        cold_door = di;
+        found_cold_door = true;
+        break;
+      }
+    }
+  }
+  (void)cold_door;
+  CHECK(found_cold_door);
 }
 
 static void test_invalid_points(void) {
@@ -455,7 +467,7 @@ static void test_pure_pursuit_multifloor(void) {
   CHECK(find_room_point("Central Hall", 1u, &start));
   CHECK(find_room_point("Chairman's Office", 2u, &wps[0]));
   CHECK(find_room_point("Attic Storage", 3u, &wps[1]));
-  CHECK(find_room_point("Collection Pool", 0u, &wps[2]));
+  CHECK(find_room_point("Boiler Room", 0u, &wps[2]));
   IrRoute route;
   CHECK(build_multi_waypoint_route(&start, wps, 3, &route));
   CHECK(route_points_clear(&route, 0.0f, "autonav route"));
@@ -701,7 +713,7 @@ static void test_plan_state_helpers(void) {
 }
 
 static void verify_all_doors_white(void) {
-  CHECK(g_map.door_count == 77u);
+  CHECK(g_map.door_count == 57u);
   for (uint32_t i = 0; i < g_map.door_count; ++i) {
     CHECK(g_map.doors[i].color == DOOR_WHITE);
   }

@@ -6,6 +6,7 @@
 
 #include "sokol_gfx.h"
 #include "sokol_gl.h"
+#include "sokol_time.h"
 #include "fontstash.h"
 #include "sokol_fontstash.h"
 
@@ -13,6 +14,7 @@
 #include "item_atlas.h"
 #include "items.h"
 #include "math2d.h"
+#include "re9_assets.h"
 #include "render_map.h"
 #include "theme.h"
 
@@ -198,9 +200,14 @@ static bool door_inset_endpoints(const MapStroke* stroke, const IrDoor* door,
 
 static void emit_doors(const MapStroke* stroke, uint32_t floor_id) {
   const IrMap* map = stroke->map;
+  const bool has_re9 = re9_assets_has_floor(floor_id);
+  const bool debug_open = stroke->app != NULL && stroke->app->debug_open;
   for (uint32_t i = 0; i < map->door_count; ++i) {
     const IrDoor* door = &map->doors[i];
     if (door->floor_id != floor_id) {
+      continue;
+    }
+    if (has_re9 && door->color == DOOR_WHITE && !debug_open) {
       continue;
     }
     float ax = 0.0f;
@@ -216,7 +223,8 @@ static void emit_doors(const MapStroke* stroke, uint32_t floor_id) {
     } else if (door->color == DOOR_BLUE) {
       col = IR_COLOR_BLUE;
     }
-    emit_world_segment(stroke, ax, ay, bx, by, stroke->door_px, 0.0f, col);
+    const float thick = has_re9 ? ir_minf(stroke->door_px, 4.5f) : stroke->door_px;
+    emit_world_segment(stroke, ax, ay, bx, by, thick, 0.0f, col);
   }
 }
 
@@ -861,8 +869,177 @@ static void emit_screen_triangle(float ax, float ay, float bx, float by,
   sgl_v2f(cx, cy);
 }
 
+static float re9_lerp_key(float frame, float f0, float v0, float f1, float v1) {
+  if (frame <= f0) {
+    return v0;
+  }
+  if (frame >= f1) {
+    return v1;
+  }
+  return v0 + (v1 - v0) * ((frame - f0) / (f1 - f0));
+}
+
+/* Exact RE Engine binary32 Newton-solved cubic Hermite (ui2500.gui.900043 CLIP v90). */
+static float re9_hermite_param(float x0, float x1, float frame,
+                               float out_x, float in_x) {
+  if (frame <= x0) {
+    return 0.0f;
+  }
+  if (frame >= x1) {
+    return 1.0f;
+  }
+  const float t0 = out_x;
+  const float t1 = -in_x;
+  float p = (frame - x0) / (x1 - x0);
+  const float a = (x0 * 2.0f - x1 * 2.0f) + t0 + t1;
+  if (fabsf(a) < 1.0e-7f) {
+    return p;
+  }
+  const float b = (x1 * 3.0f - x0 * 3.0f) - (t0 * 2.0f) - t1;
+  const float b_over_a = b / a;
+  const float c_over_a = t0 / a;
+  const float constant = (x0 - frame) / a;
+  for (int i = 0; i < 64; ++i) {
+    const float prev = p;
+    const float denom = 3.0f * p * p + 2.0f * b_over_a * p + c_over_a;
+    if (fabsf(denom) < 1.0e-7f) {
+      break;
+    }
+    const float num = 2.0f * p * p * p + b_over_a * p * p - constant;
+    p = num / denom;
+    if (fabsf(p - prev) < 1.0e-5f) {
+      break;
+    }
+  }
+  return ir_clampf(p, 0.0f, 1.0f);
+}
+
+static float re9_hermite_eval(float frame, float x0, float y0,
+                              float out_x, float out_y,
+                              float x1, float y1,
+                              float in_x, float in_y) {
+  const float p = re9_hermite_param(x0, x1, frame, out_x, in_x);
+  const float p2 = p * p;
+  const float p3 = p2 * p;
+  const float t0 = out_y;
+  const float t1 = -in_y;
+  const float a = (y0 * 2.0f - y1 * 2.0f) + t0 + t1;
+  const float b = (y1 * 3.0f - y0 * 3.0f) - (t0 * 2.0f) - t1;
+  return a * p3 + b * p2 + t0 * p + y0;
+}
+
+static void emit_re9_floor_map(const MapStroke* stroke, uint32_t floor_id) {
+  if (!re9_assets_has_floor(floor_id)) {
+    return;
+  }
+  float sx0 = 0.0f;
+  float sy0 = 0.0f;
+  float sx1 = 0.0f;
+  float sy1 = 0.0f;
+  camera_world_to_screen(stroke->camera, 0.0f, 0.0f, &sx0, &sy0);
+  camera_world_to_screen(stroke->camera, IR_RE9_MAP_WORLD_W, IR_RE9_MAP_WORLD_H,
+                         &sx1, &sy1);
+
+  sgl_push_pipeline();
+  sgl_load_pipeline(re9_assets_alpha_pipeline());
+  sgl_enable_texture();
+  sgl_texture(re9_assets_floor_view(floor_id), re9_assets_sampler());
+  sgl_begin_triangles();
+  sgl_c4f(1.0f, 1.0f, 1.0f, 1.0f);
+
+  sgl_v2f_t2f(sx0, sy0, 0.0f, 0.0f);
+  sgl_v2f_t2f(sx1, sy0, 1.0f, 0.0f);
+  sgl_v2f_t2f(sx1, sy1, 1.0f, 1.0f);
+
+  sgl_v2f_t2f(sx0, sy0, 0.0f, 0.0f);
+  sgl_v2f_t2f(sx1, sy1, 1.0f, 1.0f);
+  sgl_v2f_t2f(sx0, sy1, 0.0f, 1.0f);
+
+  sgl_end();
+  sgl_disable_texture();
+  sgl_pop_pipeline();
+}
+
+static void emit_textured_rotated_quad(sg_view view, float cx, float cy,
+                                       float half_w, float half_h,
+                                       float angle_rad,
+                                       float r, float g, float b, float a) {
+  const float ca = cosf(angle_rad);
+  const float sa = sinf(angle_rad);
+  const float lx[4] = { -half_w, half_w, half_w, -half_w };
+  const float ly[4] = { -half_h, -half_h, half_h, half_h };
+  const float u[4] = { 0.0f, 1.0f, 1.0f, 0.0f };
+  const float v[4] = { 0.0f, 0.0f, 1.0f, 1.0f };
+  float sx[4];
+  float sy[4];
+  for (int i = 0; i < 4; ++i) {
+    sx[i] = cx + lx[i] * ca - ly[i] * sa;
+    sy[i] = cy + lx[i] * sa + ly[i] * ca;
+  }
+
+  sgl_push_pipeline();
+  sgl_load_pipeline(re9_assets_alpha_pipeline());
+  sgl_enable_texture();
+  sgl_texture(view, re9_assets_sampler());
+  sgl_begin_triangles();
+  sgl_c4f(r, g, b, a);
+
+  sgl_v2f_t2f(sx[0], sy[0], u[0], v[0]);
+  sgl_v2f_t2f(sx[1], sy[1], u[1], v[1]);
+  sgl_v2f_t2f(sx[2], sy[2], u[2], v[2]);
+
+  sgl_v2f_t2f(sx[0], sy[0], u[0], v[0]);
+  sgl_v2f_t2f(sx[2], sy[2], u[2], v[2]);
+  sgl_v2f_t2f(sx[3], sy[3], u[3], v[3]);
+
+  sgl_end();
+  sgl_disable_texture();
+  sgl_pop_pipeline();
+}
+
+static void emit_player_ring(float cx, float cy, float inner_r, float outer_r,
+                             float r, float g, float b, float a) {
+  if (outer_r <= 0.25f || outer_r <= inner_r || a <= 0.001f) {
+    return;
+  }
+  const int segs = 48;
+  sgl_push_pipeline();
+  sgl_load_pipeline(re9_assets_alpha_pipeline());
+  sgl_disable_texture();
+  sgl_begin_triangles();
+  sgl_c4f(r, g, b, a);
+  for (int i = 0; i < segs; ++i) {
+    const float a0 = (float)i * (2.0f * IR_PI / (float)segs);
+    const float a1 = (float)(i + 1) * (2.0f * IR_PI / (float)segs);
+    const float c0 = cosf(a0);
+    const float s0 = sinf(a0);
+    const float c1 = cosf(a1);
+    const float s1 = sinf(a1);
+    const float ix0 = cx + c0 * inner_r;
+    const float iy0 = cy + s0 * inner_r;
+    const float ox0 = cx + c0 * outer_r;
+    const float oy0 = cy + s0 * outer_r;
+    const float ix1 = cx + c1 * inner_r;
+    const float iy1 = cy + s1 * inner_r;
+    const float ox1 = cx + c1 * outer_r;
+    const float oy1 = cy + s1 * outer_r;
+    sgl_v2f(ix0, iy0);
+    sgl_v2f(ox0, oy0);
+    sgl_v2f(ox1, oy1);
+    sgl_v2f(ix0, iy0);
+    sgl_v2f(ox1, oy1);
+    sgl_v2f(ix1, iy1);
+  }
+  sgl_end();
+  sgl_pop_pipeline();
+}
+
 static void emit_player_arrow(const MapStroke* stroke, const AppState* state) {
   if (state->active_floor != state->player.floor_id) {
+    return;
+  }
+  if (re9_assets_has_player_arrow()) {
+    /* Handled in emit_player_glow_and_arrow using the authentic RE9 sprite. */
     return;
   }
   const IrPlayer* player = &state->player;
@@ -877,7 +1054,7 @@ static void emit_player_arrow(const MapStroke* stroke, const AppState* state) {
   const float rx = -fy;
   const float ry = fx;
 
-  /* Authentic RE9 swept directional dart (preserves 2*0.82*size max-zoom span). */
+  /* Fallback vector dart when RE9 sprite assets are unavailable. */
   const float local_x[4] = { 1.05f, -0.58f, -0.22f, -0.58f };
   const float local_y[4] = { 0.0f, -0.82f, 0.0f, 0.82f };
   float sx[4];
@@ -902,20 +1079,88 @@ static void emit_player_arrow(const MapStroke* stroke, const AppState* state) {
   }
 }
 
+/* Authentic RE9 ui2500.gui.900043 layout_player.SELECT animation (140f @ 60fps). */
 static void emit_player_glow(const MapStroke* stroke, const AppState* state) {
-  if (!item_atlas_ready() || state->active_floor != state->player.floor_id) {
+  if (state->active_floor != state->player.floor_id) {
+    return;
+  }
+  float px = 0.0f;
+  float py = 0.0f;
+  camera_world_to_screen(stroke->camera, state->player.x, state->player.y,
+                         &px, &py);
+  const float zoom = stroke->camera->zoom_factor;
+
+  if (re9_assets_has_player_arrow()) {
+    const double t_sec = stm_sec(stm_now());
+    const float frame = (float)fmod(t_sec * 60.0, 140.0);
+    /* Native RE9 tex_player is 80x80 GUI px; scale all tracks proportionally. */
+    const float arrow_px = 46.0f * ir_clampf(0.75f + 0.25f * zoom, 0.78f, 1.35f);
+    const float gui_scale = arrow_px / 80.0f;
+
+    /* Layer 1: point_player (player_point_glow.png, 160x160 radial red halo). */
+    if (re9_assets_has_player_glow()) {
+      const float pt_scale =
+          (frame <= 12.0f) ? 0.25f
+                           : ((frame <= 97.0f)
+                                  ? re9_lerp_key(frame, 12.0f, 0.25f, 97.0f, 1.50f)
+                                  : 1.50f);
+      float pt_alpha = 0.0f;
+      if (frame <= 45.0f) {
+        pt_alpha = re9_lerp_key(frame, 0.0f, 0.0f, 45.0f, 0.22f);
+      } else if (frame <= 95.0f) {
+        pt_alpha = re9_lerp_key(frame, 45.0f, 0.22f, 95.0f, 0.0f);
+      }
+      if (pt_alpha > 0.001f) {
+        const float half = 80.0f * pt_scale * gui_scale;
+        emit_textured_rotated_quad(re9_assets_player_glow_view(), px, py,
+                                   half, half, 0.0f,
+                                   1.0f, 1.0f, 1.0f, pt_alpha);
+      }
+    }
+
+    /* Layer 2: circle_effect (expanding warm-ivory ring, Hermite Size & InnerRatio). */
+    const float circ_size =
+        (frame <= 109.0f)
+            ? re9_hermite_eval(frame, 0.0f, 0.0f, 148.396271f, 0.130199f,
+                               109.0f, 82.0f, -160.120956f, 0.260398f)
+            : 82.0f;
+    const float inner_ratio =
+        (frame <= 40.0f)
+            ? 0.7f
+            : ((frame <= 109.0f)
+                   ? re9_hermite_eval(frame, 40.0f, 0.7f, 0.001f, 0.331667f,
+                                      109.0f, 1.0f, -147.273148f, 0.0f)
+                   : 1.0f);
+    float circ_a255 = 0.0f;
+    if (frame <= 50.0f) {
+      circ_a255 = re9_lerp_key(frame, 0.0f, 98.0f, 50.0f, 97.0f);
+    } else if (frame <= 95.0f) {
+      circ_a255 = re9_lerp_key(frame, 50.0f, 97.0f, 95.0f, 0.0f);
+    }
+    const float outer_r = ir_maxf(0.0f, circ_size * 0.5f * gui_scale);
+    const float inner_r = outer_r * ir_clampf(inner_ratio, 0.0f, 1.0f);
+    const IrRgba tint = IR_COLOR_RE9_PLAYER_TINT;
+    emit_player_ring(px, py, inner_r, outer_r,
+                     (float)tint.r / 255.0f, (float)tint.g / 255.0f,
+                     (float)tint.b / 255.0f, circ_a255 / 255.0f);
+
+    /* Layer 3: tex_player (player_arrow.png, points UP -Y -> rotate heading + PI/2). */
+    const float half_arrow = arrow_px * 0.5f;
+    emit_textured_rotated_quad(re9_assets_player_arrow_view(), px, py,
+                               half_arrow, half_arrow,
+                               state->player.heading + IR_PI * 0.5f,
+                               (float)tint.r / 255.0f, (float)tint.g / 255.0f,
+                               (float)tint.b / 255.0f, 1.0f);
+    return;
+  }
+
+  if (!item_atlas_ready()) {
     return;
   }
   sgl_push_pipeline();
   sgl_load_pipeline(item_atlas_sgl_pipeline());
   sgl_disable_texture();
   sgl_begin_triangles();
-
-  float px = 0.0f;
-  float py = 0.0f;
-  camera_world_to_screen(stroke->camera, state->player.x, state->player.y,
-                         &px, &py);
-  const float zoom = stroke->camera->zoom_factor;
   const float size = 19.0f * ir_clampf(0.75f + 0.25f * zoom, 0.78f, 1.35f);
   const float glow_r = size * 1.65f;
   const int segs = 24;
@@ -932,27 +1177,42 @@ static void emit_player_glow(const MapStroke* stroke, const AppState* state) {
     sgl_v2f(px + cosf(a0) * glow_r, py + sinf(a0) * glow_r);
     sgl_v2f(px + cosf(a1) * glow_r, py + sinf(a1) * glow_r);
   }
-
   sgl_end();
   sgl_pop_pipeline();
 }
 
 static void emit_map_reticle_cursor(const MapStroke* stroke,
                                     const AppState* state) {
-  if (!item_atlas_ready() || !state->map_cursor_active || !state->mouse_seen) {
+  if (!state->map_cursor_active || !state->mouse_seen) {
+    return;
+  }
+  const float mx = state->mouse_x;
+  const float my = state->mouse_y;
+  const bool over_target =
+      state->hovered_item_id >= 0 || state->hovered_door_id >= 0;
+
+  /* Authentic RE9 in-game map cursor sprite (ui2500.gui.900043 texset_cursor). */
+  if (re9_assets_has_map_cursor()) {
+    const float scale = over_target ? 0.78f : 0.88f;
+    const float half_w = 79.0f * scale;
+    const float half_h = 74.0f * scale;
+    const IrRgba col =
+        over_target ? IR_COLOR_RE9_MAP_CURSOR_HI : IR_COLOR_RE9_MAP_CURSOR;
+    emit_textured_rotated_quad(re9_assets_map_cursor_view(), mx, my,
+                               half_w, half_h, 0.0f,
+                               (float)col.r / 255.0f, (float)col.g / 255.0f,
+                               (float)col.b / 255.0f, (float)col.a / 255.0f);
+    return;
+  }
+
+  if (!item_atlas_ready()) {
     return;
   }
   sgl_push_pipeline();
   sgl_load_pipeline(item_atlas_sgl_pipeline());
   sgl_disable_texture();
   sgl_begin_triangles();
-
-  /* Authentic RE9 circular crosshair map cursor at mouse position. */
   {
-    const float mx = state->mouse_x;
-    const float my = state->mouse_y;
-    const bool over_target =
-        state->hovered_item_id >= 0 || state->hovered_door_id >= 0;
     const IrRgba rcol =
         over_target ? IR_COLOR_RE9_CURSOR_FILL : IR_COLOR_RE9_CURSOR_RING;
     const float ring_r = over_target ? 25.0f : 28.0f;
@@ -966,65 +1226,7 @@ static void emit_map_reticle_cursor(const MapStroke* stroke,
                           mx + cosf(a1) * ring_r, my + sinf(a1) * ring_r,
                           ring_thick, 0.35f, rcol);
     }
-
-    /* Four inner cardinal ticks & four fading outward crosshair rays. */
-    static const float dirs[4][2] = {
-      { 1.0f, 0.0f }, { -1.0f, 0.0f }, { 0.0f, 1.0f }, { 0.0f, -1.0f }
-    };
-    const float cr = (float)rcol.r / 255.0f;
-    const float cg = (float)rcol.g / 255.0f;
-    const float cb = (float)rcol.b / 255.0f;
-    const float ca = (float)rcol.a / 255.0f;
-    for (int d = 0; d < 4; ++d) {
-      const float ux = dirs[d][0];
-      const float uy = dirs[d][1];
-      const float nx = -uy * 0.75f;
-      const float ny = ux * 0.75f;
-      /* Inner notch inside circle */
-      emit_screen_segment(stroke,
-                          mx + ux * (ring_r - 5.0f), my + uy * (ring_r - 5.0f),
-                          mx + ux * (ring_r - 1.5f), my + uy * (ring_r - 1.5f),
-                          1.8f, 0.0f, rcol);
-      /* Outward fading crosshair ray */
-      const float r0 = ring_r;
-      const float r1 = ring_r + 28.0f;
-      const float ax = mx + ux * r0 + nx;
-      const float ay = my + uy * r0 + ny;
-      const float bx = mx + ux * r1 + nx * 0.6f;
-      const float by = my + uy * r1 + ny * 0.6f;
-      const float cx = mx + ux * r1 - nx * 0.6f;
-      const float cy = my + uy * r1 - ny * 0.6f;
-      const float dx = mx + ux * r0 - nx;
-      const float dy = my + uy * r0 - ny;
-
-      sgl_c4f(cr, cg, cb, ca * 0.85f);
-      sgl_v2f(ax, ay);
-      sgl_c4f(cr, cg, cb, 0.0f);
-      sgl_v2f(bx, by);
-      sgl_v2f(cx, cy);
-
-      sgl_c4f(cr, cg, cb, ca * 0.85f);
-      sgl_v2f(ax, ay);
-      sgl_c4f(cr, cg, cb, 0.0f);
-      sgl_v2f(cx, cy);
-      sgl_c4f(cr, cg, cb, ca * 0.85f);
-      sgl_v2f(dx, dy);
-    }
-
-    /* Fine center aiming pip when not hovering an item icon */
-    if (!over_target) {
-      const float dot_r = 1.6f;
-      set_color(rcol);
-      for (int i = 0; i < 8; ++i) {
-        const float a0 = (float)i * (2.0f * IR_PI / 8.0f);
-        const float a1 = (float)(i + 1) * (2.0f * IR_PI / 8.0f);
-        sgl_v2f(mx, my);
-        sgl_v2f(mx + cosf(a0) * dot_r, my + sinf(a0) * dot_r);
-        sgl_v2f(mx + cosf(a1) * dot_r, my + sinf(a1) * dot_r);
-      }
-    }
   }
-
   sgl_end();
   sgl_pop_pipeline();
 }
@@ -1595,9 +1797,16 @@ void render_map_draw(const AppState* state, FONScontext* fons, int font_id) {
   stroke.portal_px = ir_maxf(1.25f, stroke.wall_px * 0.75f);
   stroke.tick_px = ir_maxf(1.2f, stroke.wall_px * 0.65f);
 
+  const bool has_re9_floor = re9_assets_has_floor(floor_id);
+  if (has_re9_floor) {
+    emit_re9_floor_map(&stroke, floor_id);
+  }
+
   sgl_begin_triangles();
-  emit_walls(&stroke, floor_id);
-  emit_stairs(&stroke, floor_id);
+  if (!has_re9_floor) {
+    emit_walls(&stroke, floor_id);
+    emit_stairs(&stroke, floor_id);
+  }
   emit_portals(&stroke, floor_id);
   emit_shutters(&stroke, floor_id);
   emit_door_halos(&stroke, floor_id);

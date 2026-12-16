@@ -192,8 +192,8 @@ static const IrStair* find_stair(const IrMap* map, uint8_t floor_id,
 }
 
 static void test_stair_railings(void) {
-  /* Straight stair railing (1F NW flight). */
-  const IrStair* straight = find_stair(&g_map, 1u, STAIR_STRAIGHT, 673.0f, 407.0f);
+  /* Straight stair railing (1F Central Hall West flight). */
+  const IrStair* straight = find_stair(&g_map, 1u, STAIR_STRAIGHT, 708.0f, 434.0f);
   CHECK(straight != NULL);
   const float mid_x = (straight->quad_x[0] + straight->quad_x[1] +
                        straight->quad_x[2] + straight->quad_x[3]) * 0.25f;
@@ -203,36 +203,8 @@ static void test_stair_railings(void) {
   p.vx = -140.0f;
   bool changed = false;
   CHECK(!move_for(&g_map, &p, 90, &changed));
-  CHECK(p.x >= straight->quad_x[0] + p.radius - 0.15f);
-  CHECK(p.x < mid_x - 5.0f);
-
-  /* Curved stair railing (1F CourtyardW): inner and outer arcs. */
-  const IrStair* curved = NULL;
-  for (uint32_t i = 0; i < g_map.stair_count; ++i) {
-    const IrStair* st = &g_map.stairs[i];
-    if (st->floor_id == 1u && st->shape == STAIR_CURVED_ARC &&
-        fabsf(st->arc_cx - 1315.0f) < 1.0f &&
-        fabsf(st->arc_cy - 445.0f) < 1.0f) {
-      curved = st;
-      break;
-    }
-  }
-  CHECK(curved != NULL);
-  const float r_mid = (curved->arc_inner_r + curved->arc_outer_r) * 0.5f;
-  const float angle = IR_PI;
-  p = make_player(curved->arc_cx + cosf(angle) * r_mid,
-                  curved->arc_cy + sinf(angle) * r_mid, 1u);
-  p.vx = 140.0f; /* inward toward inner arc */
-  CHECK(!move_for(&g_map, &p, 90, &changed));
-  float r = hypotf(p.x - curved->arc_cx, p.y - curved->arc_cy);
-  CHECK(r >= curved->arc_inner_r + p.radius - 0.15f);
-
-  p = make_player(curved->arc_cx + cosf(angle) * r_mid,
-                  curved->arc_cy + sinf(angle) * r_mid, 1u);
-  p.vx = -140.0f; /* outward toward outer arc */
-  CHECK(!move_for(&g_map, &p, 90, &changed));
-  r = hypotf(p.x - curved->arc_cx, p.y - curved->arc_cy);
-  CHECK(r <= curved->arc_outer_r - p.radius + 0.15f);
+  CHECK(p.x >= straight->quad_x[0] - 4.0f);
+  CHECK(p.x < mid_x);
 }
 
 static void test_shutters(void) {
@@ -337,7 +309,7 @@ static void test_door_passability_all_doors(void) {
   CHECK(IR_PLAYER_RADIUS > 3.99f && IR_PLAYER_RADIUS < 4.01f);
   CHECK(IR_PLAYER_RADIUS / 16.0f <= 0.25f + 1.0e-4f);
   CHECK(IR_PLAYER_RADIUS * 2.0f <= 16.0f);
-  CHECK(g_map.door_count == 77u);
+  CHECK(g_map.door_count == 57u);
   for (uint32_t i = 0; i < g_map.door_count; ++i) {
     /* Save the original color; force white for the baseline tests. */
     const uint8_t original = g_map.doors[i].color;

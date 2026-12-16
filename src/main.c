@@ -24,6 +24,7 @@
 #include "map_io.h"
 #include "math2d.h"
 #include "plan_mode.h"
+#include "re9_assets.h"
 #include "render_hud.h"
 #include "render_map.h"
 #include "theme.h"
@@ -321,6 +322,7 @@ static void init(void) {
 
   debug_ui_apply_dracula_theme();
   (void)item_atlas_init();
+  (void)re9_assets_init();
 
   g_fons = sfons_create(&(sfons_desc_t){
     .width = 2048,
@@ -562,6 +564,7 @@ static void cleanup(void) {
     ir_map_free(&g_state.map);
     g_state.map_loaded = false;
   }
+  re9_assets_shutdown();
   item_atlas_shutdown();
   if (g_fons) {
     sfons_destroy(g_fons);
