@@ -48,7 +48,7 @@ typedef struct InputState {
   bool plan_press;
   bool plan_drag_wp;
   int plan_drag_idx;
-  bool cursor_hidden_by_move;
+  float mouse_move_timer;
   bool force_cursor_sync;
   bool aim_held;
 } InputState;
@@ -568,6 +568,7 @@ static void reset_input_state(void) {
   g_input.plan_press = false;
   g_input.plan_drag_wp = false;
   g_input.plan_drag_idx = -1;
+  g_input.mouse_move_timer = 0.0f;
   g_input.aim_held = false;
 }
 
@@ -861,16 +862,15 @@ static void frame(void) {
       state->mouse_x >= fx0 && state->mouse_x <= fx1 &&
       state->mouse_y >= fy0 && state->mouse_y <= fy1;
 
-  const bool grace_moving =
-      g_input.move_up || g_input.move_down || g_input.move_left ||
-      g_input.move_right ||
-      (state->player.auto_nav && !state->player.auto_paused) ||
-      (state->player.vx * state->player.vx +
-       state->player.vy * state->player.vy) > 1.0f;
-  if (grace_moving) {
-    g_input.cursor_hidden_by_move = true;
+  if (g_input.mouse_move_timer > 0.0f) {
+    g_input.mouse_move_timer -= frame_dt;
+    if (g_input.mouse_move_timer < 0.0f) {
+      g_input.mouse_move_timer = 0.0f;
+    }
   }
-  const bool cursor_suppressed = grace_moving || g_input.cursor_hidden_by_move;
+  /* Hide the normal circle cursor after 2 seconds of no cursor movement,
+     whether Grace is moving or standing still. Never hide the aiming reticle. */
+  const bool cursor_suppressed = g_input.mouse_move_timer <= 0.0f;
 
   if (state->map_loaded && state->debug_open && in_map_frame &&
       !state->show_quit_modal && !state->inventory_open &&
@@ -1039,12 +1039,11 @@ static void event(const sapp_event* ev) {
   if (mouse_event) {
     const float mdx = mouse_x - g_state.mouse_x;
     const float mdy = mouse_y - g_state.mouse_y;
-    if (ev->type == SAPP_EVENTTYPE_MOUSE_MOVE &&
-        (mdx * mdx + mdy * mdy) > 1.0f) {
-      g_input.cursor_hidden_by_move = false;
-    } else if (ev->type == SAPP_EVENTTYPE_MOUSE_DOWN ||
-               ev->type == SAPP_EVENTTYPE_MOUSE_SCROLL) {
-      g_input.cursor_hidden_by_move = false;
+    if ((ev->type == SAPP_EVENTTYPE_MOUSE_MOVE &&
+         (mdx * mdx + mdy * mdy) >= 0.25f) ||
+        ev->type == SAPP_EVENTTYPE_MOUSE_DOWN ||
+        ev->type == SAPP_EVENTTYPE_MOUSE_SCROLL) {
+      g_input.mouse_move_timer = 2.0f;
     }
     if (ev->type == SAPP_EVENTTYPE_MOUSE_ENTER) {
       g_input.force_cursor_sync = true;
