@@ -11,6 +11,8 @@
 #define SOKOL_FONTSTASH_IMPL
 #define FONTSTASH_IMPLEMENTATION
 #define STB_TRUETYPE_IMPLEMENTATION
+#define STB_IMAGE_IMPLEMENTATION
+#define STBI_ONLY_PNG
 
 #include "sokol_app.h"
 #include "sokol_gfx.h"
@@ -22,4 +24,5 @@
 #include "fontstash.h"
 #include "sokol_fontstash.h"
 #include "sokol_imgui.h"
+#include "stb_image.h"
 

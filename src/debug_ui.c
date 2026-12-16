@@ -316,6 +316,10 @@ static void build_editor_window(AppState* state) {
       app_state_revert_map(state);
     }
     igEndDisabled();
+    igSameLine();
+    if (igButton("Inventory [I]")) {
+      state->inventory_open = !state->inventory_open;
+    }
     if (state->saved_toast_timer > 0.0f) {
       igSameLine();
       igTextColored(IRV4(DRACULA_GREEN), "Saved");

@@ -1,0 +1,4478 @@
+{
+  "floors": {
+    "re9_carecenter1f_map": [
+      {
+        "class": "m576l4481",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/cold-storage",
+        "shape": "rect",
+        "coords": "33,95,98,166",
+        "alt": "Image of Cold Storage",
+        "title": "Cold Storage",
+        "id": "care-center-1f/cold-storage",
+        "ref": "m576l4481",
+        "location": "l4481",
+        "name": "Cold Storage"
+      },
+      {
+        "class": "m576l4537",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/north-west-stairway",
+        "shape": "poly",
+        "coords": "99,142,164,142,164,73,209,73,209,135,233,135,233,170,163,170,163,163,160,163,160,185,135,185,135,163,99,163",
+        "alt": "Image of North West Stairway",
+        "title": "North West Stairway",
+        "id": "care-center-1f/north-west-stairway",
+        "ref": "m576l4537",
+        "location": "l4537",
+        "name": "North West Stairway"
+      },
+      {
+        "class": "m576l4536",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/north-west-corridor",
+        "shape": "poly",
+        "coords": "251,104,363,104,363,95,391,95,391,125,285,125,285,170,233,170,233,135,238,135,238,126,251,126",
+        "alt": "Image of North West Corridor",
+        "title": "North West Corridor",
+        "id": "care-center-1f/north-west-corridor",
+        "ref": "m576l4536",
+        "location": "l4536",
+        "name": "North West Corridor"
+      },
+      {
+        "class": "m576l4482",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/filing-room",
+        "shape": "poly",
+        "coords": "289,125,384,125,384,205,346,205,346,173,289,173",
+        "alt": "Image of Filing Room",
+        "title": "Filing Room",
+        "id": "care-center-1f/filing-room",
+        "ref": "m576l4482",
+        "location": "l4482",
+        "name": "Filing Room"
+      },
+      {
+        "class": "m576l4550",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/filing-storeroom",
+        "shape": "rect",
+        "coords": "307,173,343,220",
+        "alt": "Image of Filing Storeroom",
+        "title": "Filing Storeroom",
+        "id": "care-center-1f/filing-storeroom",
+        "ref": "m576l4550",
+        "location": "l4550",
+        "name": "Filing Storeroom"
+      },
+      {
+        "class": "m576l4498",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/dining-room",
+        "shape": "rect",
+        "coords": "391,95,457,226",
+        "alt": "Image of Dining Room",
+        "title": "Dining Room",
+        "id": "care-center-1f/dining-room",
+        "ref": "m576l4498",
+        "location": "l4498",
+        "name": "Dining Room"
+      },
+      {
+        "class": "m576l4496",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/restroom",
+        "shape": "poly",
+        "coords": "203,180,299,180,299,218,296,218,296,245,274,245,274,218,271,218,271,198,267,198,267,224,203,224",
+        "alt": "Image of Restroom",
+        "title": "Restroom",
+        "id": "care-center-1f/restroom",
+        "ref": "m576l4496",
+        "location": "l4496",
+        "name": "Restroom"
+      },
+      {
+        "class": "m576l4535",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/west-corridor",
+        "shape": "poly",
+        "coords": "198,230,262,230,262,245,347,245,347,267,383,267,383,257,410,257,410,227,438,227,438,257,474,257,474,292,347,292,347,302,317,302,317,273,198,273",
+        "alt": "Image of West Corridor",
+        "title": "West Corridor",
+        "id": "care-center-1f/west-corridor",
+        "ref": "m576l4535",
+        "location": "l4535",
+        "name": "West Corridor"
+      },
+      {
+        "class": "m576l4494",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/kitchen",
+        "shape": "poly",
+        "coords": "241,274,281,274,281,286,317,286,317,302,352,302,352,382,235,382,235,347,241,347",
+        "alt": "Image of Kitchen",
+        "title": "Kitchen",
+        "id": "care-center-1f/kitchen",
+        "ref": "m576l4494",
+        "location": "l4494",
+        "name": "Kitchen"
+      },
+      {
+        "class": "m576l4495",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/pantry",
+        "shape": "poly",
+        "coords": "198,276,229,276,229,347,235,347,235,375,198,375",
+        "alt": "Image of Pantry",
+        "title": "Pantry",
+        "id": "care-center-1f/pantry",
+        "ref": "m576l4495",
+        "location": "l4495",
+        "name": "Pantry"
+      },
+      {
+        "class": "m576l4497",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/parlor",
+        "shape": "poly",
+        "coords": "354,295,438,295,438,411,415,411,415,413,393,413,393,411,354,411",
+        "alt": "Image of Parlor",
+        "title": "Parlor",
+        "id": "care-center-1f/parlor",
+        "ref": "m576l4497",
+        "location": "l4497",
+        "name": "Parlor"
+      },
+      {
+        "class": "m576l4534",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/south-west-corridor",
+        "shape": "poly",
+        "coords": "441,292,464,292,464,361,511,361,511,388,466,388,466,447,353,447,353,421,390,421,390,413,418,413,418,421,441,421",
+        "alt": "Image of South West Corridor",
+        "title": "South West Corridor",
+        "id": "care-center-1f/south-west-corridor",
+        "ref": "m576l4534",
+        "location": "l4534",
+        "name": "South West Corridor"
+      },
+      {
+        "class": "m576l4551",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/garage-entry",
+        "shape": "poly",
+        "coords": "223,383,257,383,257,548,230,548,230,414,223,414",
+        "alt": "Image of Garage Entry",
+        "title": "Garage Entry",
+        "id": "care-center-1f/garage-entry",
+        "ref": "m576l4551",
+        "location": "l4551",
+        "name": "Garage Entry"
+      },
+      {
+        "class": "m576l4492",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/custodians-office",
+        "shape": "poly",
+        "coords": "257,413,302,413,302,448,294,448,294,482,257,482",
+        "alt": "Image of Custodian&#039;s Office",
+        "title": "Custodian&#039;s Office",
+        "id": "care-center-1f/custodians-office",
+        "ref": "m576l4492",
+        "location": "l4492",
+        "name": "Custodian&#039;s Office"
+      },
+      {
+        "class": "m576l4493",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/garage",
+        "shape": "poly",
+        "coords": "36,548,264,548,264,608,293,608,293,663,264,663,264,723,36,723,36,663,0,663,0,608,36,608",
+        "alt": "Image of Garage",
+        "title": "Garage",
+        "id": "care-center-1f/garage",
+        "ref": "m576l4493",
+        "location": "l4493",
+        "name": "Garage"
+      },
+      {
+        "class": "m576l4484",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/central-hall",
+        "shape": "poly",
+        "coords": "498,272,535,272,535,261,558,261,558,247,585,247,585,261,608,261,608,272,645,272,645,302,638,302,638,323,616,323,616,300,606,300,608,302,610,305,614,313,615,317,615,329,614,333,610,341,608,344,603,349,621,349,621,355,635,355,635,389,611,389,611,441,589,441,589,456,597,456,597,450,627,450,627,497,597,497,597,489,589,489,589,535,553,535,553,489,546,489,546,456,553,456,553,441,534,441,534,395,533,395,533,389,511,389,511,355,522,355,522,349,540,349,535,344,533,341,529,333,528,328,528,317,529,313,533,305,535,302,537,300,527,300,527,323,505,323,505,302,498,302",
+        "alt": "Image of Central Hall",
+        "title": "Central Hall",
+        "id": "care-center-1f/central-hall",
+        "ref": "m576l4484",
+        "location": "l4484",
+        "name": "Central Hall"
+      },
+      {
+        "class": "m576l4488",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/guard-office",
+        "shape": "poly",
+        "coords": "472,395,534,395,534,482,472,482,472,470,454,470,454,452,472,452",
+        "alt": "Image of Guard Office",
+        "title": "Guard Office",
+        "id": "care-center-1f/guard-office",
+        "ref": "m576l4488",
+        "location": "l4488",
+        "name": "Guard Office"
+      },
+      {
+        "class": "m576l4489",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/medication-room",
+        "shape": "rect",
+        "coords": "404,452,453,501",
+        "alt": "Image of Medication Room",
+        "title": "Medication Room",
+        "id": "care-center-1f/medication-room",
+        "ref": "m576l4489",
+        "location": "l4489",
+        "name": "Medication Room"
+      },
+      {
+        "class": "m576l4490",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/observation-room-1",
+        "shape": "rect",
+        "coords": "380,452,403,501",
+        "alt": "Image of Observation Room 1",
+        "title": "Observation Room 1",
+        "id": "care-center-1f/observation-room-1",
+        "ref": "m576l4490",
+        "location": "l4490",
+        "name": "Observation Room 1"
+      },
+      {
+        "class": "m576l4491",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/observation-room-2",
+        "shape": "rect",
+        "coords": "404,502,453,525",
+        "alt": "Image of Observation Room 2",
+        "title": "Observation Room 2",
+        "id": "care-center-1f/observation-room-2",
+        "ref": "m576l4491",
+        "location": "l4491",
+        "name": "Observation Room 2"
+      },
+      {
+        "class": "m576l4483",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/courtyard",
+        "shape": "poly",
+        "coords": "485,64,552,64,552,0,591,0,591,64,658,64,658,220,647,220,647,270,618,270,618,257,586,257,586,223,585,223,585,247,558,247,558,223,557,223,557,257,525,257,525,270,496,270,496,220,485,220",
+        "alt": "Image of Courtyard",
+        "title": "Courtyard",
+        "id": "care-center-1f/courtyard",
+        "ref": "m576l4483",
+        "location": "l4483",
+        "name": "Courtyard"
+      },
+      {
+        "class": "m576l4485",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/east-wing-lobby",
+        "shape": "poly",
+        "coords": "635,361,672,361,672,328,683,328,683,221,709,221,709,328,729,328,729,359,736,359,736,389,729,389,729,412,672,412,672,388,635,388",
+        "alt": "Image of East Wing Lobby",
+        "title": "East Wing Lobby",
+        "id": "care-center-1f/east-wing-lobby",
+        "ref": "m576l4485",
+        "location": "l4485",
+        "name": "East Wing Lobby"
+      },
+      {
+        "class": "m576l4499",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/examination-room",
+        "shape": "poly",
+        "coords": "709,246,798,246,798,313,730,313,730,272,709,272",
+        "alt": "Image of Examination Room",
+        "title": "Examination Room",
+        "id": "care-center-1f/examination-room",
+        "ref": "m576l4499",
+        "location": "l4499",
+        "name": "Examination Room"
+      },
+      {
+        "class": "m576l4500",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/treatment-room",
+        "shape": "rect",
+        "coords": "727,186,797,245",
+        "alt": "Image of Treatment Room",
+        "title": "Treatment Room",
+        "id": "care-center-1f/treatment-room",
+        "ref": "m576l4500",
+        "location": "l4500",
+        "name": "Treatment Room"
+      },
+      {
+        "class": "m576l4543",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/north-east-corridor",
+        "shape": "poly",
+        "coords": "727,164,891,164,891,186,848,186,848,268,827,268,827,186,727,186",
+        "alt": "Image of North East Corridor",
+        "title": "North East Corridor",
+        "id": "care-center-1f/north-east-corridor",
+        "ref": "m576l4543",
+        "location": "l4543",
+        "name": "North East Corridor"
+      },
+      {
+        "class": "m576l4544",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/isolation-ward-lobby",
+        "shape": "poly",
+        "coords": "816,268,860,268,860,269,916,269,916,275,937,275,937,311,916,311,916,335,858,335,858,334,816,334",
+        "alt": "Image of Isolation Ward Lobby",
+        "title": "Isolation Ward Lobby",
+        "id": "care-center-1f/isolation-ward-lobby",
+        "ref": "m576l4544",
+        "location": "l4544",
+        "name": "Isolation Ward Lobby"
+      },
+      {
+        "class": "m576l4562",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/connecting-corridor",
+        "shape": "poly",
+        "coords": "878,335,897,335,897,403,934,403,934,426,878,426",
+        "alt": "Image of Connecting Corridor",
+        "title": "Connecting Corridor",
+        "id": "care-center-1f/connecting-corridor",
+        "ref": "m576l4562",
+        "location": "l4562",
+        "name": "Connecting Corridor"
+      },
+      {
+        "class": "m576l4486",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/waiting-room",
+        "shape": "poly",
+        "coords": "736,334,858,334,858,365,878,365,878,401,858,401,858,428,736,428",
+        "alt": "Image of Waiting Room",
+        "title": "Waiting Room",
+        "id": "care-center-1f/waiting-room",
+        "ref": "m576l4486",
+        "location": "l4486",
+        "name": "Waiting Room"
+      },
+      {
+        "class": "m576l4487",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/closet",
+        "shape": "rect",
+        "coords": "774,428,851,457",
+        "alt": "Image of Closet",
+        "title": "Closet",
+        "id": "care-center-1f/closet",
+        "ref": "m576l4487",
+        "location": "l4487",
+        "name": "Closet"
+      },
+      {
+        "class": "m576l4501",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/blood-lab",
+        "shape": "poly",
+        "coords": "860,206,891,206,891,155,929,155,929,206,932,206,932,269,860,269",
+        "alt": "Image of Blood Lab",
+        "title": "Blood Lab",
+        "id": "care-center-1f/blood-lab",
+        "ref": "m576l4501",
+        "location": "l4501",
+        "name": "Blood Lab"
+      },
+      {
+        "class": "m576l4549",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/blood-reports-room",
+        "shape": "rect",
+        "coords": "932,206,970,268",
+        "alt": "Image of Blood Reports Room",
+        "title": "Blood Reports Room",
+        "id": "care-center-1f/blood-reports-room",
+        "ref": "m576l4549",
+        "location": "l4549",
+        "name": "Blood Reports Room"
+      },
+      {
+        "class": "m576l4553",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/isolation-ward-entry",
+        "shape": "poly",
+        "coords": "937,275,1014,275,1014,271,1036,271,1036,311,937,311",
+        "alt": "Image of Isolation Ward Entry",
+        "title": "Isolation Ward Entry",
+        "id": "care-center-1f/isolation-ward-entry",
+        "ref": "m576l4553",
+        "location": "l4553",
+        "name": "Isolation Ward Entry"
+      },
+      {
+        "class": "m576l4502",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/isolation-ward",
+        "shape": "poly",
+        "coords": "1014,135,1065,135,1065,136,1099,136,1099,241,1098,241,1098,263,1036,263,1036,271,1014,271",
+        "alt": "Image of Isolation Ward",
+        "title": "Isolation Ward",
+        "id": "care-center-1f/isolation-ward",
+        "ref": "m576l4502",
+        "location": "l4502",
+        "name": "Isolation Ward"
+      },
+      {
+        "class": "m576l4557",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/isolation-room-3",
+        "shape": "rect",
+        "coords": "982,218,1013,264",
+        "alt": "Image of Isolation Room 3",
+        "title": "Isolation Room 3",
+        "id": "care-center-1f/isolation-room-3",
+        "ref": "m576l4557",
+        "location": "l4557",
+        "name": "Isolation Room 3"
+      },
+      {
+        "class": "m576l4555",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/isolation-room-1",
+        "shape": "rect",
+        "coords": "1018,108,1063,134",
+        "alt": "Image of Isolation Room 1",
+        "title": "Isolation Room 1",
+        "id": "care-center-1f/isolation-room-1",
+        "ref": "m576l4555",
+        "location": "l4555",
+        "name": "Isolation Room 1"
+      },
+      {
+        "class": "m576l4556",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/isolation-room-2",
+        "shape": "rect",
+        "coords": "1065,108,1109,135",
+        "alt": "Image of Isolation Room 2",
+        "title": "Isolation Room 2",
+        "id": "care-center-1f/isolation-room-2",
+        "ref": "m576l4556",
+        "location": "l4556",
+        "name": "Isolation Room 2"
+      },
+      {
+        "class": "m576l4554",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/security-teams-office",
+        "shape": "rect",
+        "coords": "1099,173,1149,240",
+        "alt": "Image of Security Team&#039;s Office",
+        "title": "Security Team&#039;s Office",
+        "id": "care-center-1f/security-teams-office",
+        "ref": "m576l4554",
+        "location": "l4554",
+        "name": "Security Team&#039;s Office"
+      },
+      {
+        "class": "m576l4503",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/security-managers-office",
+        "shape": "rect",
+        "coords": "1098,241,1157,293",
+        "alt": "Image of Security Manager&#039;s Office",
+        "title": "Security Manager&#039;s Office",
+        "id": "care-center-1f/security-managers-office",
+        "ref": "m576l4503",
+        "location": "l4503",
+        "name": "Security Manager&#039;s Office"
+      },
+      {
+        "class": "m576l4558",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/archive-room",
+        "shape": "rect",
+        "coords": "1098,294,1157,339",
+        "alt": "Image of Archive Room",
+        "title": "Archive Room",
+        "id": "care-center-1f/archive-room",
+        "ref": "m576l4558",
+        "location": "l4558",
+        "name": "Archive Room"
+      },
+      {
+        "class": "m576l4528",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/elevator-corridor",
+        "shape": "poly",
+        "coords": "627,450,669,450,669,460,710,460,710,450,745,450,745,460,751,460,751,483,744,483,744,545,766,545,766,534,825,534,825,544,830,544,830,575,825,575,825,584,766,584,766,572,710,572,710,487,669,487,669,497,627,497",
+        "alt": "Image of Elevator Corridor",
+        "title": "Elevator Corridor",
+        "id": "care-center-1f/elevator-corridor",
+        "ref": "m576l4528",
+        "location": "l4528",
+        "name": "Elevator Corridor"
+      },
+      {
+        "class": "m576l4504",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/rehabilitation-ward",
+        "shape": "poly",
+        "coords": "830,544,855,544,855,518,956,518,956,546,961,546,961,572,959,572,959,649,910,649,858,649,858,652,825,652,825,595,830,595",
+        "alt": "Image of Rehabilitation Ward",
+        "title": "Rehabilitation Ward",
+        "id": "care-center-1f/rehabilitation-ward",
+        "ref": "m576l4504",
+        "location": "l4504",
+        "name": "Rehabilitation Ward"
+      },
+      {
+        "class": "m576l4531",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/rehabilitation-overflow-ward",
+        "shape": "poly",
+        "coords": "803,664,870,664,870,659,879,659,879,649,910,649,910,659,915,659,915,702,899,702,899,716,803,716",
+        "alt": "Image of Rehabilitation Overflow Ward",
+        "title": "Rehabilitation Overflow Ward",
+        "id": "care-center-1f/rehabilitation-overflow-ward",
+        "ref": "m576l4531",
+        "location": "l4531",
+        "name": "Rehabilitation Overflow Ward"
+      },
+      {
+        "class": "m576l4532",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/south-east-stairway",
+        "shape": "poly",
+        "coords": "737,599,780,599,780,660,803,660,803,716,743,716,743,620,737,620",
+        "alt": "Image of South East Stairway",
+        "title": "South East Stairway",
+        "id": "care-center-1f/south-east-stairway",
+        "ref": "m576l4532",
+        "location": "l4532",
+        "name": "South East Stairway"
+      },
+      {
+        "class": "m576l4529",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/rehabilitation-ward-main-office",
+        "shape": "poly",
+        "coords": "965,523,1036,523,1036,587,965,587,965,572,961,572,961,546,965,546",
+        "alt": "Image of Rehabilitation Ward Main Office",
+        "title": "Rehabilitation Ward Main Office",
+        "id": "care-center-1f/rehabilitation-ward-main-office",
+        "ref": "m576l4529",
+        "location": "l4529",
+        "name": "Rehabilitation Ward Main Office"
+      },
+      {
+        "class": "m576l4530",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/rehabilitation-ward-storeroom",
+        "shape": "poly",
+        "coords": "959,586,965,586,965,587,1016,587,1016,649,959,649",
+        "alt": "Image of Rehabilitation Ward Storeroom",
+        "title": "Rehabilitation Ward Storeroom",
+        "id": "care-center-1f/rehabilitation-ward-storeroom",
+        "ref": "m576l4530",
+        "location": "l4530",
+        "name": "Rehabilitation Ward Storeroom"
+      },
+      {
+        "class": "m576l4552",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/service-hallway",
+        "shape": "poly",
+        "coords": "257,383,279,383,279,388,316,388,316,382,343,382,343,388,352,388,352,421,353,421,353,447,316,447,316,412,257,412",
+        "alt": "Image of Service Hallway",
+        "title": "Service Hallway",
+        "id": "care-center-1f/service-hallway",
+        "ref": "m576l4552",
+        "location": "l4552",
+        "name": "Service Hallway"
+      },
+      {
+        "class": "m576l4539",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/south-west-stairway",
+        "shape": "rect",
+        "coords": "188,431,229,513",
+        "alt": "Image of South West Stairway",
+        "title": "South West Stairway",
+        "id": "care-center-1f/south-west-stairway",
+        "ref": "m576l4539",
+        "location": "l4539",
+        "name": "South West Stairway"
+      },
+      {
+        "class": "m576l4538",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/east-stairway",
+        "shape": "poly",
+        "coords": "936,361,1026,361,1026,434,1005,434,1005,428,934,428,934,403,936,403",
+        "alt": "Image of East Stairway",
+        "title": "East Stairway",
+        "id": "care-center-1f/east-stairway",
+        "ref": "m576l4538",
+        "location": "l4538",
+        "name": "East Stairway"
+      }
+    ],
+    "re9_carecenter2f_map": [
+      {
+        "class": "m577l4537",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/north-west-stairway",
+        "shape": "poly",
+        "coords": "0,0,45,0,45,87,0,87",
+        "alt": "Image of North West Stairway",
+        "title": "North West Stairway",
+        "id": "care-center-2f/north-west-stairway",
+        "ref": "m577l4537",
+        "location": "l4537",
+        "name": "North West Stairway"
+      },
+      {
+        "class": "m577l4505",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/bar--lounge",
+        "shape": "poly",
+        "coords": "121,26,229,26,229,34,232,40,232,49,229,55,229,62,232,68,232,77,229,83,229,90,232,96,232,105,229,111,229,118,232,124,232,133,229,139,229,147,188,147,188,150,160,150,160,147,133,147,133,114,105,114,105,88,133,88,133,82,121,82",
+        "alt": "Image of Bar &amp; Lounge",
+        "title": "Bar &amp; Lounge",
+        "id": "care-center-2f/bar--lounge",
+        "ref": "m577l4505",
+        "location": "l4505",
+        "name": "Bar &amp; Lounge"
+      },
+      {
+        "class": "m577l4506",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/gallery",
+        "shape": "poly",
+        "coords": "223,201,223,148,235,148,241,145,250,145,256,148,264,148,270,145,279,145,285,148,293,148,293,201",
+        "alt": "Image of Gallery",
+        "title": "Gallery",
+        "id": "care-center-2f/gallery",
+        "ref": "m577l4506",
+        "location": "l4506",
+        "name": "Gallery"
+      },
+      {
+        "class": "m577l4510",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/kitchenette",
+        "shape": "poly",
+        "coords": "45,134,74,134,74,164,98,164,98,194,45,194",
+        "alt": "Image of Kitchenette",
+        "title": "Kitchenette",
+        "id": "care-center-2f/kitchenette",
+        "ref": "m577l4510",
+        "location": "l4510",
+        "name": "Kitchenette"
+      },
+      {
+        "class": "m577l4509",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/office",
+        "shape": "rect",
+        "coords": "38,194,105,307",
+        "alt": "Image of Office",
+        "title": "Office",
+        "id": "care-center-2f/office",
+        "ref": "m577l4509",
+        "location": "l4509",
+        "name": "Office"
+      },
+      {
+        "class": "m577l4539",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/south-west-stairway",
+        "shape": "poly",
+        "coords": "28,307,38,307,38,308,74,308,74,357,67,357,67,411,45,411,45,417,67,417,67,438,24,438,24,355,28,355",
+        "alt": "Image of South West Stairway",
+        "title": "South West Stairway",
+        "id": "care-center-2f/south-west-stairway",
+        "ref": "m577l4539",
+        "location": "l4539",
+        "name": "South West Stairway"
+      },
+      {
+        "class": "m577l4508",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/records-room",
+        "shape": "rect",
+        "coords": "106,229,187,304",
+        "alt": "Image of Records Room",
+        "title": "Records Room",
+        "id": "care-center-2f/records-room",
+        "ref": "m577l4508",
+        "location": "l4508",
+        "name": "Records Room"
+      },
+      {
+        "class": "m577l4507",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/chairmans-office-lounge",
+        "shape": "poly",
+        "coords": "205,236,288,236,288,315,205,315",
+        "alt": "Image of Chairman&#039;s Office Lounge",
+        "title": "Chairman&#039;s Office Lounge",
+        "id": "care-center-2f/chairmans-office-lounge",
+        "ref": "m577l4507",
+        "location": "l4507",
+        "name": "Chairman&#039;s Office Lounge"
+      },
+      {
+        "class": "m577l4484",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/central-hall",
+        "shape": "poly",
+        "coords": "334,198,371,198,371,226,363,226,363,317,452,317,452,226,444,226,444,198,481,198,481,228,474,228,474,283,493,283,493,302,497,302,497,331,494,331,494,353,426,353,426,356,389,356,389,353,334,353,334,283,341,283,341,228,334,228",
+        "alt": "Image of Central Hall",
+        "title": "Central Hall",
+        "id": "care-center-2f/central-hall",
+        "ref": "m577l4484",
+        "location": "l4484",
+        "name": "Central Hall"
+      },
+      {
+        "class": "m577l4477",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/nurses-corridor",
+        "shape": "poly",
+        "coords": "503,176,533,176,533,169,561,169,561,176,613,176,613,167,647,167,647,176,745,176,745,190,793,190,793,160,853,160,853,84,874,84,874,245,846,245,846,217,834,211,744,211,744,212,698,212,698,200,528,200,528,361,503,361,503,331,497,331,497,302,503,302",
+        "alt": "Image of Nurses&#039; Corridor",
+        "title": "Nurses&#039; Corridor",
+        "id": "care-center-2f/nurses-corridor",
+        "ref": "m577l4477",
+        "location": "l4477",
+        "name": "Nurses&#039; Corridor"
+      },
+      {
+        "class": "m577l4474",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/room-201",
+        "shape": "poly",
+        "coords": "475,86,505,86,505,91,558,91,558,140,561,140,561,169,533,169,533,140,523,140,523,143,501,143,501,114,475,114",
+        "alt": "Image of Room 201",
+        "title": "Room 201",
+        "id": "care-center-2f/room-201",
+        "ref": "m577l4474",
+        "location": "l4474",
+        "name": "Room 201"
+      },
+      {
+        "class": "m577l4473",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/room-202",
+        "shape": "poly",
+        "coords": "582,88,647,88,647,160,641,160,641,167,619,167,619,160,582,160,582,116,574,116,574,99,582,99",
+        "alt": "Image of Room 202",
+        "title": "Room 202",
+        "id": "care-center-2f/room-202",
+        "ref": "m577l4473",
+        "location": "l4473",
+        "name": "Room 202"
+      },
+      {
+        "class": "m577l4475",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/nurses-station",
+        "shape": "poly",
+        "coords": "744,211,834,211,846,217,846,258,787,258,787,288,744,288",
+        "alt": "Image of Nurses&#039; Station",
+        "title": "Nurses&#039; Station",
+        "id": "care-center-2f/nurses-station",
+        "ref": "m577l4475",
+        "location": "l4475",
+        "name": "Nurses&#039; Station"
+      },
+      {
+        "class": "m577l4476",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/prep-room",
+        "shape": "poly",
+        "coords": "787,258,846,258,846,245,874,245,874,288,787,288",
+        "alt": "Image of Prep Room",
+        "title": "Prep Room",
+        "id": "care-center-2f/prep-room",
+        "ref": "m577l4476",
+        "location": "l4476",
+        "name": "Prep Room"
+      },
+      {
+        "class": "m577l4472",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/room-203",
+        "shape": "poly",
+        "coords": "812,13,877,13,877,75,874,75,874,84,812,84",
+        "alt": "Image of Room 203",
+        "title": "Room 203",
+        "id": "care-center-2f/room-203",
+        "ref": "m577l4472",
+        "location": "l4472",
+        "name": "Room 203"
+      },
+      {
+        "class": "m577l4533",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/central-lounge",
+        "shape": "poly",
+        "coords": "368,366,389,366,389,356,426,356,426,366,448,366,448,386,457,386,457,424,368,424",
+        "alt": "Image of Central Lounge",
+        "title": "Central Lounge",
+        "id": "care-center-2f/central-lounge",
+        "ref": "m577l4533",
+        "location": "l4533",
+        "name": "Central Lounge"
+      },
+      {
+        "class": "m577l4532",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/south-east-stairway",
+        "shape": "poly",
+        "coords": "457,386,572,386,572,526,597,526,597,547,572,547,572,566,545,566,545,412,457,412",
+        "alt": "Image of South East Stairway",
+        "title": "South East Stairway",
+        "id": "care-center-2f/south-east-stairway",
+        "ref": "m577l4532",
+        "location": "l4532",
+        "name": "South East Stairway"
+      },
+      {
+        "class": "m577l4511",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/conference-room",
+        "shape": "rect",
+        "coords": "622,295,687,378",
+        "alt": "Image of Conference Room",
+        "title": "Conference Room",
+        "id": "care-center-2f/conference-room",
+        "ref": "m577l4511",
+        "location": "l4511",
+        "name": "Conference Room"
+      },
+      {
+        "class": "m577l4548",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/research-lab",
+        "shape": "rect",
+        "coords": "632,379,687,431",
+        "alt": "Image of Research Lab",
+        "title": "Research Lab",
+        "id": "care-center-2f/research-lab",
+        "ref": "m577l4548",
+        "location": "l4548",
+        "name": "Research Lab"
+      },
+      {
+        "class": "m577l4547",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/conference-room-entry",
+        "shape": "poly",
+        "coords": "688,305,712,305,712,352,706,352,706,354,737,354,737,385,688,385",
+        "alt": "Image of Conference Room Entry",
+        "title": "Conference Room Entry",
+        "id": "care-center-2f/conference-room-entry",
+        "ref": "m577l4547",
+        "location": "l4547",
+        "name": "Conference Room Entry"
+      },
+      {
+        "class": "m577l4546",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/locker-room",
+        "shape": "poly",
+        "coords": "737,305,796,305,796,363,763,363,763,398,737,398",
+        "alt": "Image of Locker Room",
+        "title": "Locker Room",
+        "id": "care-center-2f/locker-room",
+        "ref": "m577l4546",
+        "location": "l4546",
+        "name": "Locker Room"
+      },
+      {
+        "class": "m577l4538",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/east-stairway",
+        "shape": "poly",
+        "coords": "763,369,824,369,824,365,840,365,840,299,863,299,863,365,872,365,872,396,831,396,831,397,825,397,825,391,763,391",
+        "alt": "Image of East Stairway",
+        "title": "East Stairway",
+        "id": "care-center-2f/east-stairway",
+        "ref": "m577l4538",
+        "location": "l4538",
+        "name": "East Stairway"
+      },
+      {
+        "class": "m577l4512",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/lead-researchers-office-lounge",
+        "shape": "poly",
+        "coords": "752,402,831,402,831,396,876,396,876,485,830,485,830,443,752,443,750,442,748,440,746,436,744,429,744,416,746,409,748,405,750,403",
+        "alt": "Image of Lead Researcher&#039;s Office Lounge",
+        "title": "Lead Researcher&#039;s Office Lounge",
+        "id": "care-center-2f/lead-researchers-office-lounge",
+        "ref": "m577l4512",
+        "location": "l4512",
+        "name": "Lead Researcher&#039;s Office Lounge"
+      },
+      {
+        "class": "m577l4545",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/lead-researchers-office",
+        "shape": "rect",
+        "coords": "759,443,829,484",
+        "alt": "Image of Lead Researcher&#039;s Office",
+        "title": "Lead Researcher&#039;s Office",
+        "id": "care-center-2f/lead-researchers-office",
+        "ref": "m577l4545",
+        "location": "l4545",
+        "name": "Lead Researcher&#039;s Office"
+      },
+      {
+        "class": "m577l4540",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/landing-2f",
+        "shape": "poly",
+        "coords": "14,122,14,87,45,87,45,88,105,88,105,114,74,114,74,134,45,134,45,122",
+        "alt": "Image of Landing 2F",
+        "title": "Landing 2F",
+        "id": "care-center-2f/landing-2f",
+        "ref": "m577l4540",
+        "location": "l4540",
+        "name": "Landing 2F"
+      },
+      {
+        "class": "m577l4541",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/gallery-corridor",
+        "shape": "poly",
+        "coords": "153,150,188,150,188,201,318,201,318,287,334,287,334,312,293,312,293,228,283,228,283,236,222,236,222,228,161,228,161,191,153,191",
+        "alt": "Image of Gallery Corridor",
+        "title": "Gallery Corridor",
+        "id": "care-center-2f/gallery-corridor",
+        "ref": "m577l4541",
+        "location": "l4541",
+        "name": "Gallery Corridor"
+      },
+      {
+        "class": "m577l4542",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/chairmans-office",
+        "shape": "rect",
+        "coords": "205,315,270,365",
+        "alt": "Image of Chairman&#039;s Office",
+        "title": "Chairman&#039;s Office",
+        "id": "care-center-2f/chairmans-office",
+        "ref": "m577l4542",
+        "location": "l4542",
+        "name": "Chairman&#039;s Office"
+      }
+    ],
+    "re9_carecenter3f_map": [
+      {
+        "class": "m578l4537",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-3f/north-west-stairway",
+        "shape": "poly",
+        "coords": "55,0,77,0,77,123,48,123,48,149,15,149,15,91,44,91,44,69,31,69,31,40,55,40",
+        "alt": "Image of North West Stairway",
+        "title": "North West Stairway",
+        "id": "care-center-3f/north-west-stairway",
+        "ref": "m578l4537",
+        "location": "l4537",
+        "name": "North West Stairway"
+      },
+      {
+        "class": "m578l4515",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-3f/lounge",
+        "shape": "poly",
+        "coords": "0,154,15,154,15,149,48,149,48,154,76,154,76,223,75,223,75,271,56,271,56,282,20,282,20,271,0,271",
+        "alt": "Image of Lounge",
+        "title": "Lounge",
+        "id": "care-center-3f/lounge",
+        "ref": "m578l4515",
+        "location": "l4515",
+        "name": "Lounge"
+      },
+      {
+        "class": "m578l4513",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-3f/directors-office",
+        "shape": "poly",
+        "coords": "76,167,111,167,111,160,149,160,149,167,175,167,175,223,76,223",
+        "alt": "Image of Director&#039;s Office",
+        "title": "Director&#039;s Office",
+        "id": "care-center-3f/directors-office",
+        "ref": "m578l4513",
+        "location": "l4513",
+        "name": "Director&#039;s Office"
+      },
+      {
+        "class": "m578l4480",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-3f/elevator-passage",
+        "shape": "poly",
+        "coords": "186,142,215,142,215,143,233,143,233,167,215,167,215,169,208,169,208,208,175,208,175,183,186,183",
+        "alt": "Image of Elevator Passage",
+        "title": "Elevator Passage",
+        "id": "care-center-3f/elevator-passage",
+        "ref": "m578l4480",
+        "location": "l4480",
+        "name": "Elevator Passage"
+      },
+      {
+        "class": "m578l4563",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-3f/victors-private-office",
+        "shape": "rect",
+        "coords": "233,134,307,172",
+        "alt": "Image of Victor&#039;s Private Office",
+        "title": "Victor&#039;s Private Office",
+        "id": "care-center-3f/victors-private-office",
+        "ref": "m578l4563",
+        "location": "l4563",
+        "name": "Victor&#039;s Private Office"
+      },
+      {
+        "class": "m578l4514",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-3f/meeting-room",
+        "shape": "rect",
+        "coords": "75,223,161,286",
+        "alt": "Image of Meeting Room",
+        "title": "Meeting Room",
+        "id": "care-center-3f/meeting-room",
+        "ref": "m578l4514",
+        "location": "l4514",
+        "name": "Meeting Room"
+      },
+      {
+        "class": "m578l4518",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-3f/attic-storage",
+        "shape": "poly",
+        "coords": "211,233,353,233,353,273,330,273,330,271,314,271,314,340,211,340",
+        "alt": "Image of Attic Storage",
+        "title": "Attic Storage",
+        "id": "care-center-3f/attic-storage",
+        "ref": "m578l4518",
+        "location": "l4518",
+        "name": "Attic Storage"
+      },
+      {
+        "class": "m578l4561",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-3f/attic-stairway",
+        "shape": "poly",
+        "coords": "330,273,353,273,353,290,385,290,385,309,499,309,499,333,330,333",
+        "alt": "Image of Attic Stairway",
+        "title": "Attic Stairway",
+        "id": "care-center-3f/attic-stairway",
+        "ref": "m578l4561",
+        "location": "l4561",
+        "name": "Attic Stairway"
+      },
+      {
+        "class": "m578l4517",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-3f/attic",
+        "shape": "poly",
+        "coords": "499,235,572,235,572,206,658,206,658,341,499,341",
+        "alt": "Image of Attic",
+        "title": "Attic",
+        "id": "care-center-3f/attic",
+        "ref": "m578l4517",
+        "location": "l4517",
+        "name": "Attic"
+      },
+      {
+        "class": "m578l4560",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-3f/attic-lounge",
+        "shape": "poly",
+        "coords": "658,244,689,244,689,235,714,235,714,244,717,244,717,341,658,341",
+        "alt": "Image of Attic Lounge",
+        "title": "Attic Lounge",
+        "id": "care-center-3f/attic-lounge",
+        "ref": "m578l4560",
+        "location": "l4560",
+        "name": "Attic Lounge"
+      },
+      {
+        "class": "m578l4559",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-3f/connecting-passage",
+        "shape": "poly",
+        "coords": "689,181,754,181,754,134,732,134,732,114,779,114,779,204,714,204,714,235,689,235",
+        "alt": "Image of Connecting Passage",
+        "title": "Connecting Passage",
+        "id": "care-center-3f/connecting-passage",
+        "ref": "m578l4559",
+        "location": "l4559",
+        "name": "Connecting Passage"
+      },
+      {
+        "class": "m578l4516",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-3f/medical-supply-room",
+        "shape": "rect",
+        "coords": "639,114,731,176",
+        "alt": "Image of Medical Supply Room",
+        "title": "Medical Supply Room",
+        "id": "care-center-3f/medical-supply-room",
+        "ref": "m578l4516",
+        "location": "l4516",
+        "name": "Medical Supply Room"
+      }
+    ],
+    "re9_carecenterbasement_map": [
+      {
+        "class": "m579l4570",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-basement/construction-storage",
+        "shape": "poly",
+        "coords": "48,50,123,50,123,20,193,20,193,66,228,66,228,96,205,96,205,126,124,126,124,100,48,100",
+        "alt": "Image of Construction Storage",
+        "title": "Construction Storage",
+        "id": "care-center-basement/construction-storage",
+        "ref": "m579l4570",
+        "location": "l4570",
+        "name": "Construction Storage"
+      },
+      {
+        "class": "m579l4519",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-basement/inspection",
+        "shape": "poly",
+        "coords": "41,100,124,100,124,126,125,126,125,228,86,228,86,317,54,317,54,228,23,228,23,203,41,203",
+        "alt": "Image of Inspection",
+        "title": "Inspection",
+        "id": "care-center-basement/inspection",
+        "ref": "m579l4519",
+        "location": "l4519",
+        "name": "Inspection"
+      },
+      {
+        "class": "m579l4520",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-basement/processing",
+        "shape": "poly",
+        "coords": "42,317,114,317,114,307,157,307,157,337,162,337,162,413,87,413,87,422,42,422",
+        "alt": "Image of Processing",
+        "title": "Processing",
+        "id": "care-center-basement/processing",
+        "ref": "m579l4520",
+        "location": "l4520",
+        "name": "Processing"
+      },
+      {
+        "class": "m579l4574",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-basement/processing-office",
+        "shape": "rect",
+        "coords": "0,359,41,408",
+        "alt": "Image of Processing Office",
+        "title": "Processing Office",
+        "id": "care-center-basement/processing-office",
+        "ref": "m579l4574",
+        "location": "l4574",
+        "name": "Processing Office"
+      },
+      {
+        "class": "m579l4575",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-basement/collection-pipe",
+        "shape": "poly",
+        "coords": "157,314,238,314,238,378,277,378,277,285,323,285,323,305,299,305,299,400,218,400,218,334,157,334",
+        "alt": "Image of Collection Pipe",
+        "title": "Collection Pipe",
+        "id": "care-center-basement/collection-pipe",
+        "ref": "m579l4575",
+        "location": "l4575",
+        "name": "Collection Pipe"
+      },
+      {
+        "class": "m579l4572",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-basement/ventilation-passage",
+        "shape": "poly",
+        "coords": "162,385,195,385,195,362,218,362,218,373,265,373,265,312,277,312,277,378,238,378,238,373,218,373,218,400,299,400,299,312,306,312,306,350,307,350,307,417,271,417,271,408,224,408,224,417,187,417,187,407,162,407",
+        "alt": "Image of Ventilation Passage",
+        "title": "Ventilation Passage",
+        "id": "care-center-basement/ventilation-passage",
+        "ref": "m579l4572",
+        "location": "l4572",
+        "name": "Ventilation Passage"
+      },
+      {
+        "class": "m579l4573",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-basement/ventilation-tunnel",
+        "shape": "poly",
+        "coords": "175,450,195,450,195,417,215,417,215,450,280,450,280,417,300,417,300,470,267,470,267,480,246,480,246,470,175,470",
+        "alt": "Image of Ventilation Tunnel",
+        "title": "Ventilation Tunnel",
+        "id": "care-center-basement/ventilation-tunnel",
+        "ref": "m579l4573",
+        "location": "l4573",
+        "name": "Ventilation Tunnel"
+      },
+      {
+        "class": "m579l4521",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-basement/collection-pool",
+        "shape": "poly",
+        "coords": "307,226,337,226,337,234,369,234,369,246,371,247,377,251,387,261,391,267,394,273,397,282,398,288,398,302,397,308,394,317,391,323,387,329,377,339,371,343,365,346,356,349,350,350,306,350,306,305,323,305,323,285,306,285,306,242,307,242",
+        "alt": "Image of Collection Pool",
+        "title": "Collection Pool",
+        "id": "care-center-basement/collection-pool",
+        "ref": "m579l4521",
+        "location": "l4521",
+        "name": "Collection Pool"
+      },
+      {
+        "class": "m579l4569",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-basement/service-passage",
+        "shape": "poly",
+        "coords": "103,50,103,0,221,0,221,30,204,30,204,17,120,17,120,50",
+        "alt": "Image of Service Passage",
+        "title": "Service Passage",
+        "id": "care-center-basement/service-passage",
+        "ref": "m579l4569",
+        "location": "l4569",
+        "name": "Service Passage"
+      },
+      {
+        "class": "m579l4571",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-basement/l-passage",
+        "shape": "poly",
+        "coords": "205,96,228,96,228,169,300,169,300,191,205,191",
+        "alt": "Image of &#039;L&#039; Passage",
+        "title": "&#039;L&#039; Passage",
+        "id": "care-center-basement/l-passage",
+        "ref": "m579l4571",
+        "location": "l4571",
+        "name": "&#039;L&#039; Passage"
+      },
+      {
+        "class": "m579l4526",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-basement/workshop",
+        "shape": "poly",
+        "coords": "200,30,278,30,278,89,228,89,228,66,200,66",
+        "alt": "Image of Workshop",
+        "title": "Workshop",
+        "id": "care-center-basement/workshop",
+        "ref": "m579l4526",
+        "location": "l4526",
+        "name": "Workshop"
+      },
+      {
+        "class": "m579l4523",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-basement/furnace",
+        "shape": "poly",
+        "coords": "300,156,321,156,321,125,384,125,384,235,369,235,369,234,337,234,337,226,321,226,321,203,300,203",
+        "alt": "Image of Furnace",
+        "title": "Furnace",
+        "id": "care-center-basement/furnace",
+        "ref": "m579l4523",
+        "location": "l4523",
+        "name": "Furnace"
+      },
+      {
+        "class": "m579l4525",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-basement/holding-cells",
+        "shape": "poly",
+        "coords": "278,24,305,24,305,64,306,64,306,37,485,37,485,66,491,66,491,49,516,49,516,89,486,89,486,116,379,116,379,125,343,125,343,116,306,116,306,89,278,89",
+        "alt": "Image of Holding Cells",
+        "title": "Holding Cells",
+        "id": "care-center-basement/holding-cells",
+        "ref": "m579l4525",
+        "location": "l4525",
+        "name": "Holding Cells"
+      },
+      {
+        "class": "m579l4522",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-basement/boiler-room",
+        "shape": "poly",
+        "coords": "438,125,478,125,478,116,486,116,486,103,577,103,577,179,561,179,561,189,513,189,513,182,491,182,491,187,438,187",
+        "alt": "Image of Boiler Room",
+        "title": "Boiler Room",
+        "id": "care-center-basement/boiler-room",
+        "ref": "m579l4522",
+        "location": "l4522",
+        "name": "Boiler Room"
+      },
+      {
+        "class": "m579l4524",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-basement/security-room",
+        "shape": "rect",
+        "coords": "384,125,437,186",
+        "alt": "Image of Security Room",
+        "title": "Security Room",
+        "id": "care-center-basement/security-room",
+        "ref": "m579l4524",
+        "location": "l4524",
+        "name": "Security Room"
+      },
+      {
+        "class": "m579l4567",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-basement/central-passage",
+        "shape": "poly",
+        "coords": "384,187,491,187,491,182,513,182,513,189,561,189,561,215,441,215,441,235,384,235",
+        "alt": "Image of Central Passage",
+        "title": "Central Passage",
+        "id": "care-center-basement/central-passage",
+        "ref": "m579l4567",
+        "location": "l4567",
+        "name": "Central Passage"
+      },
+      {
+        "class": "m579l4527",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-basement/bunkroom",
+        "shape": "poly",
+        "coords": "484,215,561,215,561,231,562,231,562,236,595,236,595,287,484,287",
+        "alt": "Image of Bunkroom",
+        "title": "Bunkroom",
+        "id": "care-center-basement/bunkroom",
+        "ref": "m579l4527",
+        "location": "l4527",
+        "name": "Bunkroom"
+      },
+      {
+        "class": "m579l4564",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-basement/elevator-passage",
+        "shape": "poly",
+        "coords": "561,179,577,179,577,182,580,182,580,78,564,78,564,56,563,56,563,47,587,45,602,42,607,42,632,49,650,65,651,68,652,75,653,83,653,96,652,99,676,113,676,115,673,131,672,133,658,136,654,136,638,124,635,121,627,108,627,79,616,70,602,70,602,173,607,173,607,182,619,182,619,191,638,191,638,213,619,213,619,221,607,221,607,231,561,231",
+        "alt": "Image of Elevator Passage",
+        "title": "Elevator Passage",
+        "id": "care-center-basement/elevator-passage",
+        "ref": "m579l4564",
+        "location": "l4564",
+        "name": "Elevator Passage"
+      },
+      {
+        "class": "m579l4568",
+        "href": "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-basement/fuel-storage",
+        "shape": "poly",
+        "coords": "525,56,564,56,564,78,577,78,577,103,525,103",
+        "alt": "Image of Fuel Storage",
+        "title": "Fuel Storage",
+        "id": "care-center-basement/fuel-storage",
+        "ref": "m579l4568",
+        "location": "l4568",
+        "name": "Fuel Storage"
+      }
+    ]
+  },
+  "rooms": {
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/cold-storage": [
+      {
+        "title": "1 \u00d7 Scrap",
+        "desc": "On the bench in the north east corner of the room.",
+        "img": "/images/data/thumbnails/re9/scrap.png",
+        "detail": "/resident-evil-requiem/crafting/scrap",
+        "cat": "crafting"
+      },
+      {
+        "title": "1 Wooden Crate",
+        "desc": "In the north west corner of the room.",
+        "img": "/images/data/thumbnails/re9/wooden-crate.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/wooden-crate",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "Transfusion Bag (1\u00d780)",
+        "desc": "Inside the metal cabinet in the south west corner of the room.",
+        "img": "/images/data/thumbnails/re9/transfusion-bag.png",
+        "detail": "/resident-evil-requiem/crafting/transfusion-bag",
+        "cat": "crafting"
+      },
+      {
+        "title": "Artificial Heart",
+        "desc": "Hanging from the hooks in the middle of the room.",
+        "img": "/images/data/thumbnails/re9/artificial-heart.png",
+        "detail": "/resident-evil-requiem/items/artificial-heart",
+        "cat": "items"
+      },
+      {
+        "title": "2 Ink Ribbon Tins",
+        "desc": "On the bench in the middle of the room.",
+        "img": "/images/data/thumbnails/re9/ink-ribbon-tin.png",
+        "detail": "/resident-evil-requiem/crafting/ink-ribbon-tin",
+        "cat": "crafting"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/north-west-stairway": [
+      {
+        "title": "1 Zombie Staff Member",
+        "desc": "Wandering around on the stairs between the 1F and the 2F.",
+        "img": "/images/data/thumbnails/re9/zombie-staff-member.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-staff-member",
+        "cat": "enemies"
+      },
+      {
+        "title": "1 Wooden Crate",
+        "desc": "Next to the stairs on the 1F.",
+        "img": "/images/data/thumbnails/re9/wooden-crate.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/wooden-crate",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "Infected Blood (1\u00d750)",
+        "desc": "In the bucket on the 2F of the stairwell.",
+        "img": "/images/data/thumbnails/re9/infected-blood.png",
+        "detail": "/resident-evil-requiem/crafting/infected-blood",
+        "cat": "crafting"
+      },
+      {
+        "title": "1 Green Herb",
+        "desc": "Next to the couch on the 3F of the stairwell.",
+        "img": "/images/data/thumbnails/re9/green-herb.png",
+        "detail": "/resident-evil-requiem/items/green-herb",
+        "cat": "items"
+      },
+      {
+        "title": "Handgun Ammo (1\u00d74)",
+        "desc": "On the small cabinet next to the door leading to the Lounge on the 3F.",
+        "img": "/images/data/thumbnails/re9/handgun-ammo.png",
+        "detail": "/resident-evil-requiem/weaponry/handgun-ammo",
+        "cat": "weaponry"
+      },
+      {
+        "title": "1 Zombie Staff Member",
+        "desc": "Appears here for Leon. On the 3F landing area, holding a Red Explosive Canister.",
+        "img": "/images/data/thumbnails/re9/zombie-staff-member.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-staff-member",
+        "cat": "enemies"
+      },
+      {
+        "title": "1 Red Explosive Canister",
+        "desc": "Held by the zombie that appears here for Leon on the 3F landing area.",
+        "img": "/images/data/thumbnails/re9/red-explosive-canister.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/red-explosive-canister",
+        "cat": "miscellaneous-objects"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/north-west-corridor": [
+      {
+        "title": "1 Antique Coin",
+        "desc": "On the cabinet in the north west corner of the corridor.",
+        "img": "/images/data/thumbnails/re9/antique-coin.png",
+        "detail": "/resident-evil-requiem/items/antique-coin",
+        "cat": "items"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/filing-room": [
+      {
+        "title": "Makeshift Knife",
+        "desc": "Inside the left locker on the east side of the room.",
+        "img": "/images/data/thumbnails/re9/makeshift-knife.png",
+        "detail": "/resident-evil-requiem/weaponry/makeshift-knife",
+        "cat": "weaponry"
+      },
+      {
+        "title": "Handgun Ammo (1\u00d72)",
+        "desc": "On the desk in the south east corner of the room.",
+        "img": "/images/data/thumbnails/re9/handgun-ammo.png",
+        "detail": "/resident-evil-requiem/weaponry/handgun-ammo",
+        "cat": "weaponry"
+      },
+      {
+        "title": "1 Zombie Staff Member",
+        "desc": "Appears in here after acquiring the ID Wristband (Level 1).",
+        "img": "/images/data/thumbnails/re9/zombie-staff-member.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-staff-member",
+        "cat": "enemies"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/filing-storeroom": [
+      {
+        "title": "Handgun Ammo (1\u00d710)",
+        "desc": "On the metal cabinet in the south west corner of the room.",
+        "img": "/images/data/thumbnails/re9/handgun-ammo.png",
+        "detail": "/resident-evil-requiem/weaponry/handgun-ammo",
+        "cat": "weaponry"
+      },
+      {
+        "title": "Hip Pouch",
+        "desc": "On the metal cabinet in the south west corner of the room.",
+        "img": "/images/data/thumbnails/re9/hip-pouch.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/hip-pouch",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "Handgun Ammo (1\u00d710)",
+        "desc": "Inside the warped closet on the west side of the room. Only Leon can open this.",
+        "img": "/images/data/thumbnails/re9/handgun-ammo.png",
+        "detail": "/resident-evil-requiem/weaponry/handgun-ammo",
+        "cat": "weaponry"
+      },
+      {
+        "title": "1 Med Injector",
+        "desc": "Inside the warped closet on the west side of the room. Only Leon can open this.",
+        "img": "/images/data/thumbnails/re9/med-injector.png",
+        "detail": "/resident-evil-requiem/items/med-injector",
+        "cat": "items"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/dining-room": [
+      {
+        "title": "3 Zombie Staff Members",
+        "desc": "Two are on the table, the other crawls out from underneath the table.",
+        "img": "/images/data/thumbnails/re9/zombie-staff-member.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-staff-member",
+        "cat": "enemies"
+      },
+      {
+        "title": "B934",
+        "desc": "On the floor on the east side of the room. Comes loaded with no handgun bullets.",
+        "img": "/images/data/thumbnails/re9/b934.png",
+        "detail": "/resident-evil-requiem/weaponry/b934",
+        "cat": "weaponry"
+      },
+      {
+        "title": "Hunting Knife",
+        "desc": "Held by the zombie that crawls out from underneath the table. It will drop this when defeated.",
+        "img": "/images/data/thumbnails/re9/hunting-knife.png",
+        "detail": "/resident-evil-requiem/weaponry/hunting-knife",
+        "cat": "weaponry"
+      },
+      {
+        "title": "1 Empty Bottle",
+        "desc": "On the cabinet on the west side of the room.",
+        "img": "/images/data/thumbnails/re9/empty-bottle.png",
+        "detail": "/resident-evil-requiem/items/empty-bottle",
+        "cat": "items"
+      },
+      {
+        "title": "Infected Blood (1\u00d760)",
+        "desc": "On the floor on the east side of the room.",
+        "img": "/images/data/thumbnails/re9/infected-blood.png",
+        "detail": "/resident-evil-requiem/crafting/infected-blood",
+        "cat": "crafting"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/restroom": [
+      {
+        "title": "Zombie Cleaner",
+        "desc": "In the north east corner of the room.",
+        "img": "/images/data/thumbnails/re9/zombie-cleaner.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-cleaner",
+        "cat": "enemies"
+      },
+      {
+        "title": "1 Green Herb",
+        "desc": "On the sink in the north east corner of the room.",
+        "img": "/images/data/thumbnails/re9/green-herb.png",
+        "detail": "/resident-evil-requiem/items/green-herb",
+        "cat": "items"
+      },
+      {
+        "title": "Infected Blood (1\u00d7100)",
+        "desc": "In the bathtub in the far cubicle.",
+        "img": "/images/data/thumbnails/re9/infected-blood.png",
+        "detail": "/resident-evil-requiem/crafting/infected-blood",
+        "cat": "crafting"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/west-corridor": [
+      {
+        "title": "1 Zombie Staff Member",
+        "desc": "Wandering around the east side of the corridor.",
+        "img": "/images/data/thumbnails/re9/zombie-staff-member.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-staff-member",
+        "cat": "enemies"
+      },
+      {
+        "title": "1 Ink Ribbon",
+        "desc": "On the cabinet in the north east corner of the corridor.",
+        "img": "/images/data/thumbnails/re9/ink-ribbon.png",
+        "detail": "/resident-evil-requiem/items/ink-ribbon",
+        "cat": "items"
+      },
+      {
+        "title": "Makeshift Knife",
+        "desc": "On the cabinet in the south west corner of the corridor.",
+        "img": "/images/data/thumbnails/re9/makeshift-knife.png",
+        "detail": "/resident-evil-requiem/weaponry/makeshift-knife",
+        "cat": "weaponry"
+      },
+      {
+        "title": "1 \u00d7 Rare Metal",
+        "desc": "Inside the locked drawer in the north west area of the corridor. You need a Lockpick to open it.",
+        "img": "/images/data/thumbnails/re9/rare-metal.png",
+        "detail": "/resident-evil-requiem/crafting/rare-metal",
+        "cat": "crafting"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/kitchen": [
+      {
+        "title": "Chef Zombie",
+        "desc": "In the north west area of the kitchen.",
+        "img": "/images/data/thumbnails/re9/chef-zombie.png",
+        "detail": "/resident-evil-requiem/enemies/chef-zombie",
+        "cat": "enemies"
+      },
+      {
+        "title": "Pantry Key",
+        "desc": "Held by the Chef Zombie in the north west area of the room. He will drop this when defeated.",
+        "img": "/images/data/thumbnails/re9/pantry-key.png",
+        "detail": "/resident-evil-requiem/items/pantry-key",
+        "cat": "items"
+      },
+      {
+        "title": "Infected Blood (1\u00d760)",
+        "desc": "In the bucket on the west side of the kitchen.",
+        "img": "/images/data/thumbnails/re9/infected-blood.png",
+        "detail": "/resident-evil-requiem/crafting/infected-blood",
+        "cat": "crafting"
+      },
+      {
+        "title": "Infected Blood (1\u00d7100)",
+        "desc": "The remains of the Chef Zombie after he is defeated.",
+        "img": "/images/data/thumbnails/re9/infected-blood.png",
+        "detail": "/resident-evil-requiem/crafting/infected-blood",
+        "cat": "crafting"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/pantry": [
+      {
+        "title": "1 \u00d7 Scrap",
+        "desc": "On the shelves on the east side of the room.",
+        "img": "/images/data/thumbnails/re9/scrap.png",
+        "detail": "/resident-evil-requiem/crafting/scrap",
+        "cat": "crafting"
+      },
+      {
+        "title": "1 Wooden Crate",
+        "desc": "On the west side of the room.",
+        "img": "/images/data/thumbnails/re9/wooden-crate.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/wooden-crate",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "1 Ink Ribbon",
+        "desc": "On the shelves on the west side of the room.",
+        "img": "/images/data/thumbnails/re9/ink-ribbon.png",
+        "detail": "/resident-evil-requiem/items/ink-ribbon",
+        "cat": "items"
+      },
+      {
+        "title": "Stakeout Takeout Charm",
+        "desc": "On the cardboard box on the shelves in the north east corner of the room. Does not appear if you've already acquired it in a previous playthrough.",
+        "img": "/images/data/thumbnails/re9/stakeout-takeout-charm.png",
+        "detail": "/resident-evil-requiem/charms/stakeout-takeout-charm",
+        "cat": "charms"
+      },
+      {
+        "title": "12.7x55mm Ammo (1\u00d71)",
+        "desc": "Inside the small silver case in the north east corner of the room.",
+        "img": "/images/data/thumbnails/re9/127x55mm-ammo.png",
+        "detail": "/resident-evil-requiem/weaponry/127x55mm-ammo",
+        "cat": "weaponry"
+      },
+      {
+        "title": "Infected Blood (2\u00d750)",
+        "desc": "In the buckets on the east side of the room.",
+        "img": "/images/data/thumbnails/re9/infected-blood.png",
+        "detail": "/resident-evil-requiem/crafting/infected-blood",
+        "cat": "crafting"
+      },
+      {
+        "title": "Connoisseur Charm",
+        "desc": "Inside the warped closet in the south west corner of the room. Only Leon can open this. Does not appear if you've already acquired it in a previous playthrough.",
+        "img": "/images/data/thumbnails/re9/connoisseur-charm.png",
+        "detail": "/resident-evil-requiem/charms/connoisseur-charm",
+        "cat": "charms"
+      },
+      {
+        "title": "Tracking Module (Rare) (1\u00d77,000)",
+        "desc": "Appears here in subsequent playthroughs. Inside the warped closet in the south west corner of the room. Only Leon can open this.",
+        "img": "/images/data/thumbnails/re9/tracking-module-rare.png",
+        "detail": "/resident-evil-requiem/items/tracking-module-rare",
+        "cat": "items"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/parlor": [
+      {
+        "title": "1 Antique Coin",
+        "desc": "On the edge of the roulette table in the middle of the room.",
+        "img": "/images/data/thumbnails/re9/antique-coin.png",
+        "detail": "/resident-evil-requiem/items/antique-coin",
+        "cat": "items"
+      },
+      {
+        "title": "1 Antique Coin",
+        "desc": "If you shoot numbers 7, 15, or 29, and the spin the roulette wheel and the ball lands on one of these numbers, a coin will magically appear on the table. You can only do this trick once to earn one coin.",
+        "img": "/images/data/thumbnails/re9/antique-coin.png",
+        "detail": "/resident-evil-requiem/items/antique-coin",
+        "cat": "items"
+      },
+      {
+        "title": "2 Ink Ribbon Tins",
+        "desc": "On the round table in the south east corner of the room.",
+        "img": "/images/data/thumbnails/re9/ink-ribbon-tin.png",
+        "detail": "/resident-evil-requiem/crafting/ink-ribbon-tin",
+        "cat": "crafting"
+      },
+      {
+        "title": "Hip Pouch",
+        "desc": "In the first coin cabinet on the west side of the room. It requires 3 Antique Coins to open.",
+        "img": "/images/data/thumbnails/re9/hip-pouch.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/hip-pouch",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "1 Stabilizer",
+        "desc": "In the second coin cabinet on the west side of the room. It requires 4 Antique Coins to open.",
+        "img": "/images/data/thumbnails/re9/stabilizer.png",
+        "detail": "/resident-evil-requiem/items/stabilizer",
+        "cat": "items"
+      },
+      {
+        "title": "1 Steroids",
+        "desc": "In the third coin cabinet on the west side of the room. It requires 4 Antique Coins to open.",
+        "img": "/images/data/thumbnails/re9/steroids.png",
+        "detail": "/resident-evil-requiem/items/steroids",
+        "cat": "items"
+      },
+      {
+        "title": "Override Manual",
+        "desc": "In the fourth coin cabinet on the west side of the room. It requires 6 Antique Coins to open.",
+        "img": "/images/data/thumbnails/re9/override-manual.png",
+        "detail": "/resident-evil-requiem/crafting/override-manual",
+        "cat": "crafting"
+      },
+      {
+        "title": "1 Antique Coin",
+        "desc": "On the edge of the bar on the north side of the room.",
+        "img": "/images/data/thumbnails/re9/antique-coin.png",
+        "detail": "/resident-evil-requiem/items/antique-coin",
+        "cat": "items"
+      },
+      {
+        "title": "1 Large Vase",
+        "desc": "Behind the bar in the north east corner of the room.",
+        "img": "/images/data/thumbnails/re9/large-vase.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/large-vase",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "1 Antique Coin",
+        "desc": "Inside the small breakable object on the bar in the north east corner of the room.",
+        "img": "/images/data/thumbnails/re9/antique-coin.png",
+        "detail": "/resident-evil-requiem/items/antique-coin",
+        "cat": "items"
+      },
+      {
+        "title": "1 Green Herb",
+        "desc": "On the shelf in the north west corner of the room.",
+        "img": "/images/data/thumbnails/re9/green-herb.png",
+        "detail": "/resident-evil-requiem/items/green-herb",
+        "cat": "items"
+      },
+      {
+        "title": "East Wing Keycard",
+        "desc": "In the hand of the severed arm on the floor in the north west corner of the room.",
+        "img": "/images/data/thumbnails/re9/east-wing-keycard.png",
+        "detail": "/resident-evil-requiem/items/east-wing-keycard",
+        "cat": "items"
+      },
+      {
+        "title": "1 Zombie Doctor",
+        "desc": "The dead body in the north west corner of the room will come to life after acquiring the ID Wristband (Level 1).",
+        "img": "/images/data/thumbnails/re9/zombie-doctor.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-doctor",
+        "cat": "enemies"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/south-west-corridor": [],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/garage-entry": [
+      {
+        "title": "1 Green Herb",
+        "desc": "On the cabinet in the north west corner of the corridor.",
+        "img": "/images/data/thumbnails/re9/green-herb.png",
+        "detail": "/resident-evil-requiem/items/green-herb",
+        "cat": "items"
+      },
+      {
+        "title": "Construction Notice",
+        "desc": "On the wall on the west side of the corridor.",
+        "img": "/images/data/thumbnails/re9/construction-notice.png",
+        "detail": "/resident-evil-requiem/files/construction-notice",
+        "cat": "files"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/custodians-office": [
+      {
+        "title": "1 \u00d7 Scrap",
+        "desc": "On the edge of the card catalogue cabinet on the south side of the room.",
+        "img": "/images/data/thumbnails/re9/scrap.png",
+        "detail": "/resident-evil-requiem/crafting/scrap",
+        "cat": "crafting"
+      },
+      {
+        "title": "Lockpick",
+        "desc": "Inside the left locker on the east side of the room.",
+        "img": "/images/data/thumbnails/re9/lockpick.png",
+        "detail": "/resident-evil-requiem/items/lockpick",
+        "cat": "items"
+      },
+      {
+        "title": "Item Box",
+        "desc": "On the north side of the room.",
+        "img": "/images/data/thumbnails/re9/item-box.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/item-box",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "Wrench",
+        "desc": "Inside the small green tray on the desk in the north west corner of the room.",
+        "img": "/images/data/thumbnails/re9/wrench.png",
+        "detail": "/resident-evil-requiem/items/wrench",
+        "cat": "items"
+      },
+      {
+        "title": "Save Point (Grace)",
+        "desc": "On the desk in the north west corner of the room.",
+        "img": "/images/data/thumbnails/re9/typewriter.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/save-point-grace",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "1 Ink Ribbon",
+        "desc": "Next to the printer on the small table on the west side of the room.",
+        "img": "/images/data/thumbnails/re9/ink-ribbon.png",
+        "detail": "/resident-evil-requiem/items/ink-ribbon",
+        "cat": "items"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/garage": [
+      {
+        "title": "1 Wooden Crate",
+        "desc": "In the north west corner of the garage.",
+        "img": "/images/data/thumbnails/re9/wooden-crate.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/wooden-crate",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "Organ Transport Box",
+        "desc": "In the back of the van parked in the north west area of the garage.",
+        "img": "/images/data/thumbnails/re9/organ-transport-box.png",
+        "detail": "/resident-evil-requiem/items/organ-transport-box",
+        "cat": "items"
+      },
+      {
+        "title": "Artificial Lungs",
+        "desc": "Inside the Organ Transport Box located in the back of the van parked in the north west area of the garage. The Unlocking the Organ Transport Box file contains the instructions on how to open it.",
+        "img": "/images/data/thumbnails/re9/artificial-lungs.png",
+        "detail": "/resident-evil-requiem/items/artificial-lungs",
+        "cat": "items"
+      },
+      {
+        "title": "1 Zombie Staff Member",
+        "desc": "Appears driving a bulldozer through the east wall after acquiring the Organ Transport Box.",
+        "img": "/images/data/thumbnails/re9/zombie-staff-member.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-staff-member",
+        "cat": "enemies"
+      },
+      {
+        "title": "2 Wooden Crates",
+        "desc": "In the south east parking bay of the garage. This area becomes accessible once the bulldozer has crashed through the eastern wall.",
+        "img": "/images/data/thumbnails/re9/wooden-crate.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/wooden-crate",
+        "cat": "miscellaneous-objects"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/central-hall": [
+      {
+        "title": "Grace Ashcroft",
+        "desc": "Leon and Grace meet each other here for the first time.",
+        "img": "/images/data/thumbnails/re9/grace-ashcroft.png",
+        "detail": "/resident-evil-requiem/characters/grace-ashcroft",
+        "cat": "characters"
+      },
+      {
+        "title": "Leon S. Kennedy",
+        "desc": "Leon and Grace meet each other here for the first time.",
+        "img": "/images/data/thumbnails/re9/leon-s-kennedy.png",
+        "detail": "/resident-evil-requiem/characters/leon-s-kennedy",
+        "cat": "characters"
+      },
+      {
+        "title": "Supply Box",
+        "desc": "Appears here in subsequent playthroughs. In the middle of the stairway in the center of the hall.",
+        "img": "/images/data/thumbnails/re9/supply-box.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/supply-box",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "Requiem",
+        "desc": "Leon gives Grace his gun when she meets him in the hall. Comes loaded with only 1 12.7x55mm round.",
+        "img": "/images/data/thumbnails/re9/requiem.png",
+        "detail": "/resident-evil-requiem/weaponry/requiem",
+        "cat": "weaponry"
+      },
+      {
+        "title": "1 Green Herb",
+        "desc": "Next to the statue in the south west corner of the 2F.",
+        "img": "/images/data/thumbnails/re9/green-herb.png",
+        "detail": "/resident-evil-requiem/items/green-herb",
+        "cat": "items"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/guard-office": [
+      {
+        "title": "Item Box",
+        "desc": "On the north side of the room.",
+        "img": "/images/data/thumbnails/re9/item-box.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/item-box",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "Save Point (Grace)",
+        "desc": "On a small round table on the north side of the room.",
+        "img": "/images/data/thumbnails/re9/typewriter.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/save-point-grace",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "1 Antique Coin",
+        "desc": "On the desk in the north east corner of the room.",
+        "img": "/images/data/thumbnails/re9/antique-coin.png",
+        "detail": "/resident-evil-requiem/items/antique-coin",
+        "cat": "items"
+      },
+      {
+        "title": "Care Center Pamphlet",
+        "desc": "On the coffee table in front of the two couch in the middle of the room.",
+        "img": "/images/data/thumbnails/re9/care-center-pamphlet.png",
+        "detail": "/resident-evil-requiem/files/care-center-pamphlet",
+        "cat": "files"
+      },
+      {
+        "title": "1 Green Herb",
+        "desc": "On the floor next to the fireplace on the west side of the room.",
+        "img": "/images/data/thumbnails/re9/green-herb.png",
+        "detail": "/resident-evil-requiem/items/green-herb",
+        "cat": "items"
+      },
+      {
+        "title": "Whiteboard Scrawl",
+        "desc": "On the wall in the south west corner of the room, next to the steps that lead down to the Medication Room.",
+        "img": "/images/data/thumbnails/re9/whiteboard-scrawl.png",
+        "detail": "/resident-evil-requiem/files/whiteboard-scrawl",
+        "cat": "files"
+      },
+      {
+        "title": "1 Ink Ribbon",
+        "desc": "On the card cabinet in the north west corner of the room.",
+        "img": "/images/data/thumbnails/re9/ink-ribbon.png",
+        "detail": "/resident-evil-requiem/items/ink-ribbon",
+        "cat": "items"
+      },
+      {
+        "title": "2 Ink Ribbon Tins",
+        "desc": "On the card cabinet in the north west corner of the room.",
+        "img": "/images/data/thumbnails/re9/ink-ribbon-tin.png",
+        "detail": "/resident-evil-requiem/crafting/ink-ribbon-tin",
+        "cat": "crafting"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/medication-room": [
+      {
+        "title": "West Wing Keycard",
+        "desc": "Acquired automatically during the cutscene when you first enter this room.",
+        "img": "/images/data/thumbnails/re9/west-wing-keycard.png",
+        "detail": "/resident-evil-requiem/items/west-wing-keycard",
+        "cat": "items"
+      },
+      {
+        "title": "Infected Blood (1\u00d770)",
+        "desc": "On the floor next to the dead body.",
+        "img": "/images/data/thumbnails/re9/infected-blood.png",
+        "detail": "/resident-evil-requiem/crafting/infected-blood",
+        "cat": "crafting"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/observation-room-1": [
+      {
+        "title": "Emily",
+        "desc": "Sitting on the bed.",
+        "img": "/images/data/thumbnails/re9/emily.png",
+        "detail": "/resident-evil-requiem/characters/emily",
+        "cat": "characters"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/observation-room-2": [
+      {
+        "title": "Mr. Raccoon Memoriam",
+        "desc": "On the floor behind the bed.",
+        "img": "/images/data/thumbnails/re9/mr-raccoon-memoriam.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/mr-raccoon-memoriam",
+        "cat": "miscellaneous-objects"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/courtyard": [
+      {
+        "title": "1 Antique Coin",
+        "desc": "On one of the chairs in the south west corner of the lower courtyard area at the bottom of the stairs.",
+        "img": "/images/data/thumbnails/re9/antique-coin.png",
+        "detail": "/resident-evil-requiem/items/antique-coin",
+        "cat": "items"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/east-wing-lobby": [
+      {
+        "title": "Mr. Raccoon Memoriam",
+        "desc": "On the corner edge of the reception desk on the east side of the room.",
+        "img": "/images/data/thumbnails/re9/mr-raccoon-memoriam.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/mr-raccoon-memoriam",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "1 Green Herb",
+        "desc": "On the floor in the north west corner of the northern corridor.",
+        "img": "/images/data/thumbnails/re9/green-herb.png",
+        "detail": "/resident-evil-requiem/items/green-herb",
+        "cat": "items"
+      },
+      {
+        "title": "1 \u00d7 Rare Metal",
+        "desc": "Inside the locked drawer in the south east corner of the room. You need a Lockpick to open it.",
+        "img": "/images/data/thumbnails/re9/rare-metal.png",
+        "detail": "/resident-evil-requiem/crafting/rare-metal",
+        "cat": "crafting"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/examination-room": [
+      {
+        "title": "Hemolytic Injector",
+        "desc": "On the bench on the east side of the room.",
+        "img": "/images/data/thumbnails/re9/hemolytic-injector.png",
+        "detail": "/resident-evil-requiem/items/hemolytic-injector",
+        "cat": "items"
+      },
+      {
+        "title": "3 Antique Coins",
+        "desc": "Inside the safe located in the south east corner of the room. The combination for the safe can be found in the Examination Room Safe Code file.",
+        "img": "/images/data/thumbnails/re9/antique-coin.png",
+        "detail": "/resident-evil-requiem/items/antique-coin",
+        "cat": "items"
+      },
+      {
+        "title": "ID Wristband (Level 2)",
+        "desc": "On the body on the examination table in the room. You need to insert the Artificial Lungs and the Artificial Heart into this body in order to wake it up. It will drop this wristband when defeated.",
+        "img": "/images/data/thumbnails/re9/id-wristband-level-2.png",
+        "detail": "/resident-evil-requiem/items/id-wristband-level-2",
+        "cat": "items"
+      },
+      {
+        "title": "1 Zombie Patient",
+        "desc": "The body on the examination table in the room will come to life as a zombie when you insert the Artificial Lungs and the Artificial Heart into its body.",
+        "img": "/images/data/thumbnails/re9/zombie-patient.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-patient",
+        "cat": "enemies"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/treatment-room": [
+      {
+        "title": "1 Zombie Doctor",
+        "desc": "Standing next to the operating table.",
+        "img": "/images/data/thumbnails/re9/zombie-doctor.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-doctor",
+        "cat": "enemies"
+      },
+      {
+        "title": "1 Zombie Patient",
+        "desc": "Lying on the bed and will spring to life when you get close.",
+        "img": "/images/data/thumbnails/re9/zombie-patient.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-patient",
+        "cat": "enemies"
+      },
+      {
+        "title": "Infected Blood (1\u00d750)",
+        "desc": "In the bucket next to the operating table in the middle of the room.",
+        "img": "/images/data/thumbnails/re9/infected-blood.png",
+        "detail": "/resident-evil-requiem/crafting/infected-blood",
+        "cat": "crafting"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/north-east-corridor": [
+      {
+        "title": "1 Zombie Staff Member",
+        "desc": "Standing in the southern central corridor.",
+        "img": "/images/data/thumbnails/re9/zombie-staff-member.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-staff-member",
+        "cat": "enemies"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/isolation-ward-lobby": [
+      {
+        "title": "1 Ink Ribbon Tin",
+        "desc": "On the bed in the north east corner of the room.",
+        "img": "/images/data/thumbnails/re9/ink-ribbon-tin.png",
+        "detail": "/resident-evil-requiem/crafting/ink-ribbon-tin",
+        "cat": "crafting"
+      },
+      {
+        "title": "2 Blister Heads",
+        "desc": "Appear here after Grace has taken Emily to the Security Manager's Office to solve the puzzle cabinet.",
+        "img": "/images/data/thumbnails/re9/blister-head.png",
+        "detail": "/resident-evil-requiem/enemies/blister-head",
+        "cat": "enemies"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/connecting-corridor": [
+      {
+        "title": "3 Zombie Doctors",
+        "desc": "Wandering around.",
+        "img": "/images/data/thumbnails/re9/zombie-doctor.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-doctor",
+        "cat": "enemies"
+      },
+      {
+        "title": "1 Med Injector",
+        "desc": "Held by one of the zombies that appears here. It will drop this when defeated.",
+        "img": "/images/data/thumbnails/re9/med-injector.png",
+        "detail": "/resident-evil-requiem/items/med-injector",
+        "cat": "items"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/waiting-room": [
+      {
+        "title": "Zombie Cleaner",
+        "desc": "Furiously cleaning the floor on the south side of the room.",
+        "img": "/images/data/thumbnails/re9/zombie-cleaner.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-cleaner",
+        "cat": "enemies"
+      },
+      {
+        "title": "Zombie Blind Patient",
+        "desc": "Wandering around.",
+        "img": "/images/data/thumbnails/re9/zombie-blind-patient.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-blind-patient",
+        "cat": "enemies"
+      },
+      {
+        "title": "Transfusion Bag (1\u00d750)",
+        "desc": "Held by the blind zombie in the room. It will drop this when defeated.",
+        "img": "/images/data/thumbnails/re9/transfusion-bag.png",
+        "detail": "/resident-evil-requiem/crafting/transfusion-bag",
+        "cat": "crafting"
+      },
+      {
+        "title": "Infected Blood (1\u00d730)",
+        "desc": "On the floor next to the spilt bucket on the south side of the room.",
+        "img": "/images/data/thumbnails/re9/infected-blood.png",
+        "detail": "/resident-evil-requiem/crafting/infected-blood",
+        "cat": "crafting"
+      },
+      {
+        "title": "1 Antique Coin",
+        "desc": "On the table opposite the eastern doors.",
+        "img": "/images/data/thumbnails/re9/antique-coin.png",
+        "detail": "/resident-evil-requiem/items/antique-coin",
+        "cat": "items"
+      },
+      {
+        "title": "1 Large Vase",
+        "desc": "On the north side of the room.",
+        "img": "/images/data/thumbnails/re9/large-vase.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/large-vase",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "1 \u00d7 Scrap",
+        "desc": "Inside the small breakable object in the north west corner of the central sitting area.",
+        "img": "/images/data/thumbnails/re9/scrap.png",
+        "detail": "/resident-evil-requiem/crafting/scrap",
+        "cat": "crafting"
+      },
+      {
+        "title": "Safe Replacements",
+        "desc": "On the bench in the south west corner of the room.",
+        "img": "/images/data/thumbnails/re9/safe-replacements.png",
+        "detail": "/resident-evil-requiem/files/safe-replacements",
+        "cat": "files"
+      },
+      {
+        "title": "2 Antique Coins",
+        "desc": "Inside the open safe in the south west corner of the room.",
+        "img": "/images/data/thumbnails/re9/antique-coin.png",
+        "detail": "/resident-evil-requiem/items/antique-coin",
+        "cat": "items"
+      },
+      {
+        "title": "1 \u00d7 Scrap",
+        "desc": "Inside the drawer of the reception desk in the south west corner of the room.",
+        "img": "/images/data/thumbnails/re9/scrap.png",
+        "detail": "/resident-evil-requiem/crafting/scrap",
+        "cat": "crafting"
+      },
+      {
+        "title": "1 Large Vase",
+        "desc": "In the north west corner of the room.",
+        "img": "/images/data/thumbnails/re9/large-vase.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/large-vase",
+        "cat": "miscellaneous-objects"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/closet": [
+      {
+        "title": "1 Ink Ribbon",
+        "desc": "On the small table on the north side of the room.",
+        "img": "/images/data/thumbnails/re9/ink-ribbon.png",
+        "detail": "/resident-evil-requiem/items/ink-ribbon",
+        "cat": "items"
+      },
+      {
+        "title": "Blood Specimen (Converged)",
+        "desc": "On the medical cabinet on the south side of the room.",
+        "img": "/images/data/thumbnails/re9/blood-specimen-converged.png",
+        "detail": "/resident-evil-requiem/crafting/blood-specimen-converged",
+        "cat": "crafting"
+      },
+      {
+        "title": "Handgun Ammo (1\u00d78)",
+        "desc": "On the benches in the south west area of the room.",
+        "img": "/images/data/thumbnails/re9/handgun-ammo.png",
+        "detail": "/resident-evil-requiem/weaponry/handgun-ammo",
+        "cat": "weaponry"
+      },
+      {
+        "title": "1 \u00d7 Scrap",
+        "desc": "On the benches in the south west area of the room.",
+        "img": "/images/data/thumbnails/re9/scrap.png",
+        "detail": "/resident-evil-requiem/crafting/scrap",
+        "cat": "crafting"
+      },
+      {
+        "title": "12.7x55mm Ammo (1\u00d71)",
+        "desc": "Inside the small silver case in the south west corner of the room.",
+        "img": "/images/data/thumbnails/re9/127x55mm-ammo.png",
+        "detail": "/resident-evil-requiem/weaponry/127x55mm-ammo",
+        "cat": "weaponry"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/blood-lab": [
+      {
+        "title": "1 \u00d7 Scrap",
+        "desc": "Inside the locker in the north east area of the room.",
+        "img": "/images/data/thumbnails/re9/scrap.png",
+        "detail": "/resident-evil-requiem/crafting/scrap",
+        "cat": "crafting"
+      },
+      {
+        "title": "Blood Collector",
+        "desc": "On the bench in the middle of the room.",
+        "img": "/images/data/thumbnails/re9/blood-collector.png",
+        "detail": "/resident-evil-requiem/crafting/blood-collector",
+        "cat": "crafting"
+      },
+      {
+        "title": "Blood Compound Synthesis",
+        "desc": "On the bench in the middle of the room.",
+        "img": "/images/data/thumbnails/re9/blood-compound-synthesis.png",
+        "detail": "/resident-evil-requiem/files/blood-compound-synthesis",
+        "cat": "files"
+      },
+      {
+        "title": "Blood Specimen (Denatured)",
+        "desc": "On the bench on the east side of the room.",
+        "img": "/images/data/thumbnails/re9/blood-specimen-denatured.png",
+        "detail": "/resident-evil-requiem/crafting/blood-specimen-denatured",
+        "cat": "crafting"
+      },
+      {
+        "title": "Infected Blood (1\u00d760)",
+        "desc": "In the bucket in the south east corner of the bench in the middle of the room.",
+        "img": "/images/data/thumbnails/re9/infected-blood.png",
+        "detail": "/resident-evil-requiem/crafting/infected-blood",
+        "cat": "crafting"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/blood-reports-room": [
+      {
+        "title": "1 Green Herb",
+        "desc": "On the floor in the south east corner of the room.",
+        "img": "/images/data/thumbnails/re9/green-herb.png",
+        "detail": "/resident-evil-requiem/items/green-herb",
+        "cat": "items"
+      },
+      {
+        "title": "1 \u00d7 Scrap",
+        "desc": "On the middle shelves on the east side of the room.",
+        "img": "/images/data/thumbnails/re9/scrap.png",
+        "detail": "/resident-evil-requiem/crafting/scrap",
+        "cat": "crafting"
+      },
+      {
+        "title": "1 Empty Injector",
+        "desc": "On the bench in the north east corner of the room.",
+        "img": "/images/data/thumbnails/re9/empty-injector.png",
+        "detail": "/resident-evil-requiem/crafting/empty-injector",
+        "cat": "crafting"
+      },
+      {
+        "title": "Victor's Journal Entry",
+        "desc": "On the bench in the north east corner of the room.",
+        "img": "/images/data/thumbnails/re9/victors-journal-entry.png",
+        "detail": "/resident-evil-requiem/files/victors-journal-entry",
+        "cat": "files"
+      },
+      {
+        "title": "Blood Specimen (Reversible)",
+        "desc": "On the small medical trolley in the north east corner of the room.",
+        "img": "/images/data/thumbnails/re9/blood-specimen-reversible.png",
+        "detail": "/resident-evil-requiem/crafting/blood-specimen-reversible",
+        "cat": "crafting"
+      },
+      {
+        "title": "Transfusion Bag (1\u00d750)",
+        "desc": "Inside the cabinet on the north side of the room.",
+        "img": "/images/data/thumbnails/re9/transfusion-bag.png",
+        "detail": "/resident-evil-requiem/crafting/transfusion-bag",
+        "cat": "crafting"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/isolation-ward-entry": [],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/isolation-ward": [
+      {
+        "title": "Infected Blood (1\u00d770)",
+        "desc": "In the bucket in the middle of the room.",
+        "img": "/images/data/thumbnails/re9/infected-blood.png",
+        "detail": "/resident-evil-requiem/crafting/infected-blood",
+        "cat": "crafting"
+      },
+      {
+        "title": "1 Wooden Crate",
+        "desc": "On the south side of the room.",
+        "img": "/images/data/thumbnails/re9/wooden-crate.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/wooden-crate",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "4 Zombie Patients",
+        "desc": "Appear here after acquiring the ID Wristband (Level 3).",
+        "img": "/images/data/thumbnails/re9/zombie-patient.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-patient",
+        "cat": "enemies"
+      },
+      {
+        "title": "Hunting Knife",
+        "desc": "Held by one of the zombies that appears here after acquiring the ID Wristband (Level 3). It will drop this when defeated.",
+        "img": "/images/data/thumbnails/re9/hunting-knife.png",
+        "detail": "/resident-evil-requiem/weaponry/hunting-knife",
+        "cat": "weaponry"
+      },
+      {
+        "title": "1 Zombie Staff Member",
+        "desc": "Appears here when Grace has taken Emily to the Security Manager's Office.",
+        "img": "/images/data/thumbnails/re9/zombie-staff-member.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-staff-member",
+        "cat": "enemies"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/isolation-room-3": [
+      {
+        "title": "1 Zombie Patient",
+        "desc": "Lying on the floor, but will get up after a short amount of time.",
+        "img": "/images/data/thumbnails/re9/zombie-patient.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-patient",
+        "cat": "enemies"
+      },
+      {
+        "title": "Transfusion Bag (1\u00d750)",
+        "desc": "On the bed on the south side of the room.",
+        "img": "/images/data/thumbnails/re9/transfusion-bag.png",
+        "detail": "/resident-evil-requiem/crafting/transfusion-bag",
+        "cat": "crafting"
+      },
+      {
+        "title": "Handgun Ammo (1\u00d79)",
+        "desc": "In the north west corner of the room.",
+        "img": "/images/data/thumbnails/re9/handgun-ammo.png",
+        "detail": "/resident-evil-requiem/weaponry/handgun-ammo",
+        "cat": "weaponry"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/isolation-room-1": [
+      {
+        "title": "1 \u00d7 Scrap",
+        "desc": "On the metal drawers in the south west corner of the room.",
+        "img": "/images/data/thumbnails/re9/scrap.png",
+        "detail": "/resident-evil-requiem/crafting/scrap",
+        "cat": "crafting"
+      },
+      {
+        "title": "1 Wooden Crate",
+        "desc": "On the east side of the room.",
+        "img": "/images/data/thumbnails/re9/wooden-crate.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/wooden-crate",
+        "cat": "miscellaneous-objects"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/isolation-room-2": [
+      {
+        "title": "1 Zombie Patient",
+        "desc": "Sitting on the north side of the room.",
+        "img": "/images/data/thumbnails/re9/zombie-patient.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-patient",
+        "cat": "enemies"
+      },
+      {
+        "title": "Transfusion Bag (1\u00d760)",
+        "desc": "On the north side of the room.",
+        "img": "/images/data/thumbnails/re9/transfusion-bag.png",
+        "detail": "/resident-evil-requiem/crafting/transfusion-bag",
+        "cat": "crafting"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/security-teams-office": [
+      {
+        "title": "Double Mutation",
+        "desc": "On the stack of cardboard boxes on the north side of the room.",
+        "img": "/images/data/thumbnails/re9/double-mutation.png",
+        "detail": "/resident-evil-requiem/files/double-mutation",
+        "cat": "files"
+      },
+      {
+        "title": "Nurse's Log",
+        "desc": "On the desk in the middle of the room.",
+        "img": "/images/data/thumbnails/re9/nurses-log.png",
+        "detail": "/resident-evil-requiem/files/nurses-log",
+        "cat": "files"
+      },
+      {
+        "title": "1 \u00d7 Scrap",
+        "desc": "On the gas administration trolley in the south west corner of the room.",
+        "img": "/images/data/thumbnails/re9/scrap.png",
+        "detail": "/resident-evil-requiem/crafting/scrap",
+        "cat": "crafting"
+      },
+      {
+        "title": "1 Green Herb",
+        "desc": "In the south east corner of the room.",
+        "img": "/images/data/thumbnails/re9/green-herb.png",
+        "detail": "/resident-evil-requiem/items/green-herb",
+        "cat": "items"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/security-managers-office": [
+      {
+        "title": "1 Ink Ribbon",
+        "desc": "On the sofa on the east side of the room.",
+        "img": "/images/data/thumbnails/re9/ink-ribbon.png",
+        "detail": "/resident-evil-requiem/items/ink-ribbon",
+        "cat": "items"
+      },
+      {
+        "title": "Handgun Ammo (1\u00d712)",
+        "desc": "On the whiteboard on the west side of the room.",
+        "img": "/images/data/thumbnails/re9/handgun-ammo.png",
+        "detail": "/resident-evil-requiem/weaponry/handgun-ammo",
+        "cat": "weaponry"
+      },
+      {
+        "title": "ID Wristband (Level 3)",
+        "desc": "Acquired automatically when you examine the note on the desk, and then the puzzle cabinet on the south side of the room.",
+        "img": "/images/data/thumbnails/re9/id-wristband-level-3.png",
+        "detail": "/resident-evil-requiem/items/id-wristband-level-3",
+        "cat": "items"
+      },
+      {
+        "title": "Emily",
+        "desc": "Grace brings her here to solve the braille puzzle cabinet on the south side of the room.",
+        "img": "/images/data/thumbnails/re9/emily.png",
+        "detail": "/resident-evil-requiem/characters/emily",
+        "cat": "characters"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/archive-room": [],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/elevator-corridor": [
+      {
+        "title": "Tracking Module (Common) (1\u00d71,000)",
+        "desc": "Appears here on subsequent playthroughs. On the wheelchair in the north west corner of the corridor.",
+        "img": "/images/data/thumbnails/re9/tracking-module-common.png",
+        "detail": "/resident-evil-requiem/items/tracking-module-common",
+        "cat": "items"
+      },
+      {
+        "title": "Supply Box",
+        "desc": "Appears here in subsequent playthroughs. In the central part of the corridor.",
+        "img": "/images/data/thumbnails/re9/supply-box.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/supply-box",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "Star Quartz",
+        "desc": "Given to you by Emily after exploring the basement.",
+        "img": "/images/data/thumbnails/re9/star-quartz.png",
+        "detail": "/resident-evil-requiem/items/star-quartz",
+        "cat": "items"
+      },
+      {
+        "title": "Severed Hand",
+        "desc": "On the floor next to the elevator after you have explored the basement.",
+        "img": "/images/data/thumbnails/re9/severed-hand.png",
+        "detail": "/resident-evil-requiem/items/severed-hand",
+        "cat": "items"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/rehabilitation-ward": [
+      {
+        "title": "3 Zombie Patients",
+        "desc": "Emerge from the beds lining the room.",
+        "img": "/images/data/thumbnails/re9/zombie-patient.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-patient",
+        "cat": "enemies"
+      },
+      {
+        "title": "1 Wooden Crate",
+        "desc": "In the south east corner of the room.",
+        "img": "/images/data/thumbnails/re9/wooden-crate.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/wooden-crate",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "1 \u00d7 Mixed Herb (G+G)",
+        "desc": "Inside the glass cabinet in the upper area in the south west corner of the room.",
+        "img": "/images/data/thumbnails/re9/mixed-herb-gg.png",
+        "detail": "/resident-evil-requiem/items/mixed-herb-gg",
+        "cat": "items"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/rehabilitation-overflow-ward": [],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/south-east-stairway": [
+      {
+        "title": "Mr. Raccoon Memoriam",
+        "desc": "On the mantelpiece of the fireplace on the west side of the 1F.",
+        "img": "/images/data/thumbnails/re9/mr-raccoon-memoriam.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/mr-raccoon-memoriam",
+        "cat": "miscellaneous-objects"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/rehabilitation-ward-main-office": [
+      {
+        "title": "2 Zombie Doctors",
+        "desc": "Appear during the cutscene when Leon is brought to this room.",
+        "img": "/images/data/thumbnails/re9/zombie-doctor.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-doctor",
+        "cat": "enemies"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/rehabilitation-ward-storeroom": [
+      {
+        "title": "5 Zombie Doctors",
+        "desc": "They burst out of this room once the outbreak occurs.",
+        "img": "/images/data/thumbnails/re9/zombie-doctor.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-doctor",
+        "cat": "enemies"
+      },
+      {
+        "title": "1 Zombie Patient",
+        "desc": "It bursts out of this room once the outbreak occurs.",
+        "img": "/images/data/thumbnails/re9/zombie-patient.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-patient",
+        "cat": "enemies"
+      },
+      {
+        "title": "1 Wooden Crate",
+        "desc": "On the east side of the room.",
+        "img": "/images/data/thumbnails/re9/wooden-crate.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/wooden-crate",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "Handgun Ammo (1\u00d75)",
+        "desc": "Inside the glass cabinet in the south east corner of the room.",
+        "img": "/images/data/thumbnails/re9/handgun-ammo.png",
+        "detail": "/resident-evil-requiem/weaponry/handgun-ammo",
+        "cat": "weaponry"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/service-hallway": [
+      {
+        "title": "1 Zombie Staff Member",
+        "desc": "Appears at the west end of the hallway after acquiring the ID Wristband (Level 1).",
+        "img": "/images/data/thumbnails/re9/zombie-staff-member.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-staff-member",
+        "cat": "enemies"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/south-west-stairway": [
+      {
+        "title": "1 Wooden Crate",
+        "desc": "Next to the stairs on the 1F.",
+        "img": "/images/data/thumbnails/re9/wooden-crate.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/wooden-crate",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "2 Wooden Crates",
+        "desc": "On the 3F.",
+        "img": "/images/data/thumbnails/re9/wooden-crate.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/wooden-crate",
+        "cat": "miscellaneous-objects"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-1f/east-stairway": [
+      {
+        "title": "1 Antique Coin",
+        "desc": "On the coffee table between the two couches of the 1F.",
+        "img": "/images/data/thumbnails/re9/antique-coin.png",
+        "detail": "/resident-evil-requiem/items/antique-coin",
+        "cat": "items"
+      },
+      {
+        "title": "Mr. Raccoon Memoriam",
+        "desc": "On the round table in the south east corner of the 1F.",
+        "img": "/images/data/thumbnails/re9/mr-raccoon-memoriam.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/mr-raccoon-memoriam",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "1 Antique Coin",
+        "desc": "Inside the breakable object on top of the large cabinet on the east side of the 1F.",
+        "img": "/images/data/thumbnails/re9/antique-coin.png",
+        "detail": "/resident-evil-requiem/items/antique-coin",
+        "cat": "items"
+      },
+      {
+        "title": "Tracking Module (Common) (1\u00d72,700)",
+        "desc": "Appears here in subsequent playthroughs. On top of the large cabinet on the east side of the 1F.",
+        "img": "/images/data/thumbnails/re9/tracking-module-common.png",
+        "detail": "/resident-evil-requiem/items/tracking-module-common",
+        "cat": "items"
+      },
+      {
+        "title": "Care Center East Wing Map",
+        "desc": "On the wall next to the door leading to the Lead Researcher's Office Lounge on the 2F.",
+        "img": "/images/data/thumbnails/re9/care-center-east-wing-map.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/care-center-east-wing-map",
+        "cat": "miscellaneous-objects"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/north-west-stairway": [
+      {
+        "title": "1 Zombie Staff Member",
+        "desc": "Wandering around on the stairs between the 1F and the 2F.",
+        "img": "/images/data/thumbnails/re9/zombie-staff-member.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-staff-member",
+        "cat": "enemies"
+      },
+      {
+        "title": "1 Wooden Crate",
+        "desc": "Next to the stairs on the 1F.",
+        "img": "/images/data/thumbnails/re9/wooden-crate.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/wooden-crate",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "Infected Blood (1\u00d750)",
+        "desc": "In the bucket on the 2F of the stairwell.",
+        "img": "/images/data/thumbnails/re9/infected-blood.png",
+        "detail": "/resident-evil-requiem/crafting/infected-blood",
+        "cat": "crafting"
+      },
+      {
+        "title": "1 Green Herb",
+        "desc": "Next to the couch on the 3F of the stairwell.",
+        "img": "/images/data/thumbnails/re9/green-herb.png",
+        "detail": "/resident-evil-requiem/items/green-herb",
+        "cat": "items"
+      },
+      {
+        "title": "Handgun Ammo (1\u00d74)",
+        "desc": "On the small cabinet next to the door leading to the Lounge on the 3F.",
+        "img": "/images/data/thumbnails/re9/handgun-ammo.png",
+        "detail": "/resident-evil-requiem/weaponry/handgun-ammo",
+        "cat": "weaponry"
+      },
+      {
+        "title": "1 Zombie Staff Member",
+        "desc": "Appears here for Leon. On the 3F landing area, holding a Red Explosive Canister.",
+        "img": "/images/data/thumbnails/re9/zombie-staff-member.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-staff-member",
+        "cat": "enemies"
+      },
+      {
+        "title": "1 Red Explosive Canister",
+        "desc": "Held by the zombie that appears here for Leon on the 3F landing area.",
+        "img": "/images/data/thumbnails/re9/red-explosive-canister.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/red-explosive-canister",
+        "cat": "miscellaneous-objects"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/bar--lounge": [
+      {
+        "title": "Zombie Singer",
+        "desc": "Wandering around.",
+        "img": "/images/data/thumbnails/re9/zombie-singer.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-singer",
+        "cat": "enemies"
+      },
+      {
+        "title": "2 Zombie Staff Members",
+        "desc": "Wandering around.",
+        "img": "/images/data/thumbnails/re9/zombie-staff-member.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-staff-member",
+        "cat": "enemies"
+      },
+      {
+        "title": "1 Antique Coin",
+        "desc": "Held by the zombie singer. She will drop this when defeated.",
+        "img": "/images/data/thumbnails/re9/antique-coin.png",
+        "detail": "/resident-evil-requiem/items/antique-coin",
+        "cat": "items"
+      },
+      {
+        "title": "1 Green Herb",
+        "desc": "On the table on the north side of the room.",
+        "img": "/images/data/thumbnails/re9/green-herb.png",
+        "detail": "/resident-evil-requiem/items/green-herb",
+        "cat": "items"
+      },
+      {
+        "title": "S&S M232",
+        "desc": "Behind the bar next to the sink. Comes loaded with 9 handgun bullets.",
+        "img": "/images/data/thumbnails/re9/s-and-s-m232.png",
+        "detail": "/resident-evil-requiem/weaponry/s-and-s-m232",
+        "cat": "weaponry"
+      },
+      {
+        "title": "1 Antique Coin",
+        "desc": "On the keys of the grand piano in the middle of the room.",
+        "img": "/images/data/thumbnails/re9/antique-coin.png",
+        "detail": "/resident-evil-requiem/items/antique-coin",
+        "cat": "items"
+      },
+      {
+        "title": "1 Large Vase",
+        "desc": "In the south east corner of the room.",
+        "img": "/images/data/thumbnails/re9/large-vase.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/large-vase",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "3 Antique Coins",
+        "desc": "Inside the safe located behind the bar in the north west corner of the room. The combination for the safe can be found in the Bar & Lounge Safe Code file.",
+        "img": "/images/data/thumbnails/re9/antique-coin.png",
+        "detail": "/resident-evil-requiem/items/antique-coin",
+        "cat": "items"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/gallery": [
+      {
+        "title": "Handgun Ammo (1\u00d76)",
+        "desc": "On the round table on the south side of the room.",
+        "img": "/images/data/thumbnails/re9/handgun-ammo.png",
+        "detail": "/resident-evil-requiem/weaponry/handgun-ammo",
+        "cat": "weaponry"
+      },
+      {
+        "title": "1 Green Herb",
+        "desc": "On the round table on the east side of the room.",
+        "img": "/images/data/thumbnails/re9/green-herb.png",
+        "detail": "/resident-evil-requiem/items/green-herb",
+        "cat": "items"
+      },
+      {
+        "title": "Folded Note",
+        "desc": "Inside the lab coat hanging on the west side of the room.",
+        "img": "/images/data/thumbnails/re9/folded-note.png",
+        "detail": "/resident-evil-requiem/files/folded-note",
+        "cat": "files"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/kitchenette": [
+      {
+        "title": "Mr. Raccoon Memoriam",
+        "desc": "On the coffee machine in the north east corner of the main kitchen area.",
+        "img": "/images/data/thumbnails/re9/mr-raccoon-memoriam.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/mr-raccoon-memoriam",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "1 Green Herb",
+        "desc": "On the bench on the north side of the main kitchen area.",
+        "img": "/images/data/thumbnails/re9/green-herb.png",
+        "detail": "/resident-evil-requiem/items/green-herb",
+        "cat": "items"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/office": [
+      {
+        "title": "1 Empty Bottle",
+        "desc": "On the desk on the east side of the room.",
+        "img": "/images/data/thumbnails/re9/empty-bottle.png",
+        "detail": "/resident-evil-requiem/items/empty-bottle",
+        "cat": "items"
+      },
+      {
+        "title": "1 Wooden Crate",
+        "desc": "Next to the desks on the east side of the room.",
+        "img": "/images/data/thumbnails/re9/wooden-crate.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/wooden-crate",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "Background Check",
+        "desc": "On the desk in the north east corner of the room.",
+        "img": "/images/data/thumbnails/re9/background-check.png",
+        "detail": "/resident-evil-requiem/files/background-check",
+        "cat": "files"
+      },
+      {
+        "title": "Lockpick",
+        "desc": "On the desk in the north west corner of the room.",
+        "img": "/images/data/thumbnails/re9/lockpick.png",
+        "detail": "/resident-evil-requiem/items/lockpick",
+        "cat": "items"
+      },
+      {
+        "title": "Bar & Lounge Safe Code",
+        "desc": "On the right-most desk on the west side of the room.",
+        "img": "/images/data/thumbnails/re9/bar-and-lounge-safe-code.png",
+        "detail": "/resident-evil-requiem/files/bar-and-lounge-safe-code",
+        "cat": "files"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/south-west-stairway": [
+      {
+        "title": "1 Wooden Crate",
+        "desc": "Next to the stairs on the 1F.",
+        "img": "/images/data/thumbnails/re9/wooden-crate.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/wooden-crate",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "2 Wooden Crates",
+        "desc": "On the 3F.",
+        "img": "/images/data/thumbnails/re9/wooden-crate.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/wooden-crate",
+        "cat": "miscellaneous-objects"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/records-room": [
+      {
+        "title": "1 Zombie Staff Member",
+        "desc": "On the north side of the room. If it hears you in the Office it'll likely enter that room from here.",
+        "img": "/images/data/thumbnails/re9/zombie-staff-member.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-staff-member",
+        "cat": "enemies"
+      },
+      {
+        "title": "Zombie Blind Patient",
+        "desc": "On the north side of the room. If it hears you in the Office it'll likely enter that room from here.",
+        "img": "/images/data/thumbnails/re9/zombie-blind-patient.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-blind-patient",
+        "cat": "enemies"
+      },
+      {
+        "title": "Transfusion Bag (1\u00d750)",
+        "desc": "Held by one of the zombies that appear here. It will drop this when defeated.",
+        "img": "/images/data/thumbnails/re9/transfusion-bag.png",
+        "detail": "/resident-evil-requiem/crafting/transfusion-bag",
+        "cat": "crafting"
+      },
+      {
+        "title": "Makeshift Knife",
+        "desc": "Inside the left locker on the north side of the room.",
+        "img": "/images/data/thumbnails/re9/makeshift-knife.png",
+        "detail": "/resident-evil-requiem/weaponry/makeshift-knife",
+        "cat": "weaponry"
+      },
+      {
+        "title": "1 Empty Injector",
+        "desc": "On the shelves in the north east corner of the room.",
+        "img": "/images/data/thumbnails/re9/empty-injector.png",
+        "detail": "/resident-evil-requiem/crafting/empty-injector",
+        "cat": "crafting"
+      },
+      {
+        "title": "Disposal Team Report",
+        "desc": "On the cardboard box in the north east area of the room.",
+        "img": "/images/data/thumbnails/re9/disposal-team-report.png",
+        "detail": "/resident-evil-requiem/files/disposal-team-report",
+        "cat": "files"
+      },
+      {
+        "title": "1 Ink Ribbon Tin",
+        "desc": "On the filing cabinet in the north east area of the room.",
+        "img": "/images/data/thumbnails/re9/ink-ribbon-tin.png",
+        "detail": "/resident-evil-requiem/crafting/ink-ribbon-tin",
+        "cat": "crafting"
+      },
+      {
+        "title": "1 Wooden Crate",
+        "desc": "In the south east corner of the room.",
+        "img": "/images/data/thumbnails/re9/wooden-crate.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/wooden-crate",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "1 \u00d7 Mixed Herb (G+G)",
+        "desc": "Inside the warped closet in the north west corner of the room. Only Leon can open this.",
+        "img": "/images/data/thumbnails/re9/mixed-herb-gg.png",
+        "detail": "/resident-evil-requiem/items/mixed-herb-gg",
+        "cat": "items"
+      },
+      {
+        "title": "Handgun Ammo (1\u00d715)",
+        "desc": "Inside the warped closet in the north west corner of the room. Only Leon can open this.",
+        "img": "/images/data/thumbnails/re9/handgun-ammo.png",
+        "detail": "/resident-evil-requiem/weaponry/handgun-ammo",
+        "cat": "weaponry"
+      },
+      {
+        "title": "Mr. Raccoon Memoriam",
+        "desc": "Inside the warped closet in the north west corner of the room. Only Leon can open this.",
+        "img": "/images/data/thumbnails/re9/mr-raccoon-memoriam.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/mr-raccoon-memoriam",
+        "cat": "miscellaneous-objects"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/chairmans-office-lounge": [
+      {
+        "title": "Copy of an Email to a Manager",
+        "desc": "On the set of drawers in the south west corner of the room.",
+        "img": "/images/data/thumbnails/re9/copy-of-an-email-to-a-manager.png",
+        "detail": "/resident-evil-requiem/files/copy-of-an-email-to-a-manager",
+        "cat": "files"
+      },
+      {
+        "title": "Unicorn Trinket Box",
+        "desc": "On the set of drawers in the north east corner of the room.",
+        "img": "/images/data/thumbnails/re9/unicorn-trinket-box.png",
+        "detail": "/resident-evil-requiem/items/unicorn-trinket-box",
+        "cat": "items"
+      },
+      {
+        "title": "Red Jewel",
+        "desc": "Inside the Unicorn Trinket Box you find on the set of drawers in the north east corner of the room.",
+        "img": "/images/data/thumbnails/re9/red-jewel.png",
+        "detail": "/resident-evil-requiem/items/red-jewel",
+        "cat": "items"
+      },
+      {
+        "title": "1 \u00d7 Scrap",
+        "desc": "Inside the small breakable object on the coffee table in the middle of the room.",
+        "img": "/images/data/thumbnails/re9/scrap.png",
+        "detail": "/resident-evil-requiem/crafting/scrap",
+        "cat": "crafting"
+      },
+      {
+        "title": "Chairman's Note",
+        "desc": "On the coffee table in the middle of the room. You need to use the Pencil to obtain it.",
+        "img": "/images/data/thumbnails/re9/chairmans-note.png",
+        "detail": "/resident-evil-requiem/files/chairmans-note",
+        "cat": "files"
+      },
+      {
+        "title": "Moon Quartz",
+        "desc": "Inside the puzzle cabinet in the south west corner of the room. You need to read the Chairman's Note to find out the combination to unlock the cabinet.",
+        "img": "/images/data/thumbnails/re9/moon-quartz.png",
+        "detail": "/resident-evil-requiem/items/moon-quartz",
+        "cat": "items"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/central-hall": [
+      {
+        "title": "Grace Ashcroft",
+        "desc": "Leon and Grace meet each other here for the first time.",
+        "img": "/images/data/thumbnails/re9/grace-ashcroft.png",
+        "detail": "/resident-evil-requiem/characters/grace-ashcroft",
+        "cat": "characters"
+      },
+      {
+        "title": "Leon S. Kennedy",
+        "desc": "Leon and Grace meet each other here for the first time.",
+        "img": "/images/data/thumbnails/re9/leon-s-kennedy.png",
+        "detail": "/resident-evil-requiem/characters/leon-s-kennedy",
+        "cat": "characters"
+      },
+      {
+        "title": "Supply Box",
+        "desc": "Appears here in subsequent playthroughs. In the middle of the stairway in the center of the hall.",
+        "img": "/images/data/thumbnails/re9/supply-box.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/supply-box",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "Requiem",
+        "desc": "Leon gives Grace his gun when she meets him in the hall. Comes loaded with only 1 12.7x55mm round.",
+        "img": "/images/data/thumbnails/re9/requiem.png",
+        "detail": "/resident-evil-requiem/weaponry/requiem",
+        "cat": "weaponry"
+      },
+      {
+        "title": "1 Green Herb",
+        "desc": "Next to the statue in the south west corner of the 2F.",
+        "img": "/images/data/thumbnails/re9/green-herb.png",
+        "detail": "/resident-evil-requiem/items/green-herb",
+        "cat": "items"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/nurses-corridor": [
+      {
+        "title": "Cherub Key",
+        "desc": "Inside the set of drawers at the south west end of the corridor.",
+        "img": "/images/data/thumbnails/re9/cherub-key.png",
+        "detail": "/resident-evil-requiem/items/cherub-key",
+        "cat": "items"
+      },
+      {
+        "title": "1 Empty Bottle",
+        "desc": "On the small round table in the central offshoot area. You need to equip the Lighter to see it.",
+        "img": "/images/data/thumbnails/re9/empty-bottle.png",
+        "detail": "/resident-evil-requiem/items/empty-bottle",
+        "cat": "items"
+      },
+      {
+        "title": "The Girl",
+        "desc": "Bursts out of the door that leads to the Nurses' Station once you have acquired the Screwdriver and you start heading towards Room 201.",
+        "img": "/images/data/thumbnails/re9/the-girl.png",
+        "detail": "/resident-evil-requiem/enemies/the-girl",
+        "cat": "enemies"
+      },
+      {
+        "title": "Victor Gideon",
+        "desc": "Leon meets him here during the cutscene after Grace escapes into the Central Hall.",
+        "img": "/images/data/thumbnails/re9/victor-gideon.png",
+        "detail": "/resident-evil-requiem/characters/victor-gideon",
+        "cat": "characters"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/room-201": [
+      {
+        "title": "Save Point (Grace)",
+        "desc": "On the east side of the room.",
+        "img": "/images/data/thumbnails/re9/typewriter.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/save-point-grace",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "1 Ink Ribbon",
+        "desc": "On the round table on the north side of the room.",
+        "img": "/images/data/thumbnails/re9/ink-ribbon.png",
+        "detail": "/resident-evil-requiem/items/ink-ribbon",
+        "cat": "items"
+      },
+      {
+        "title": "1 Empty Bottle",
+        "desc": "Inside the wardrobe in the south west corner of the main room.",
+        "img": "/images/data/thumbnails/re9/empty-bottle.png",
+        "detail": "/resident-evil-requiem/items/empty-bottle",
+        "cat": "items"
+      },
+      {
+        "title": "Lighter",
+        "desc": "On the shelves in the south west corner of the small western storage side room.",
+        "img": "/images/data/thumbnails/re9/lighter.png",
+        "detail": "/resident-evil-requiem/items/lighter",
+        "cat": "items"
+      },
+      {
+        "title": "Fuse",
+        "desc": "In the wall panel in the south west corner of the small western storage side room. You need the Screwdriver to open the panel.",
+        "img": "/images/data/thumbnails/re9/fuse.png",
+        "detail": "/resident-evil-requiem/items/fuse",
+        "cat": "items"
+      },
+      {
+        "title": "The Girl",
+        "desc": "Appears here when you retrieve the Fuse from the wall panel in the south west corner of the small western storage side room.",
+        "img": "/images/data/thumbnails/re9/the-girl.png",
+        "detail": "/resident-evil-requiem/enemies/the-girl",
+        "cat": "enemies"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/room-202": [
+      {
+        "title": "Note on Cardboard Box",
+        "desc": "Inside the wardrobe in the north west corner of the room. You need to equip the Lighter to see it.",
+        "img": "/images/data/thumbnails/re9/note-on-cardboard-box.png",
+        "detail": "/resident-evil-requiem/files/note-on-cardboard-box",
+        "cat": "files"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/nurses-station": [
+      {
+        "title": "1 Med Injector",
+        "desc": "On the floor in the south west corner of the room.",
+        "img": "/images/data/thumbnails/re9/med-injector.png",
+        "detail": "/resident-evil-requiem/items/med-injector",
+        "cat": "items"
+      },
+      {
+        "title": "1 Antique Coin",
+        "desc": "On top of the locker on the north side of the room. You need to climb onto the trolley before you move it to access it.",
+        "img": "/images/data/thumbnails/re9/antique-coin.png",
+        "detail": "/resident-evil-requiem/items/antique-coin",
+        "cat": "items"
+      },
+      {
+        "title": "The Girl",
+        "desc": "Enters the room when you move the trolley and make a noise.",
+        "img": "/images/data/thumbnails/re9/the-girl.png",
+        "detail": "/resident-evil-requiem/enemies/the-girl",
+        "cat": "enemies"
+      },
+      {
+        "title": "1 Green Herb",
+        "desc": "Inside the locker on the north side of the room. You need to move the trolley to access it.",
+        "img": "/images/data/thumbnails/re9/green-herb.png",
+        "detail": "/resident-evil-requiem/items/green-herb",
+        "cat": "items"
+      },
+      {
+        "title": "1 Ink Ribbon",
+        "desc": "Inside the drawer on the north side of the room. You need to drag the dead body out of the way to access it.",
+        "img": "/images/data/thumbnails/re9/ink-ribbon.png",
+        "detail": "/resident-evil-requiem/items/ink-ribbon",
+        "cat": "items"
+      },
+      {
+        "title": "Screwdriver",
+        "desc": "Inside the toolbox on top of the shelves on the south side of the room. You need to move the trolley to climb onto it to reach it.",
+        "img": "/images/data/thumbnails/re9/screwdriver.png",
+        "detail": "/resident-evil-requiem/items/screwdriver",
+        "cat": "items"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/prep-room": [
+      {
+        "title": "1 Empty Bottle",
+        "desc": "If you enter here and switch the light on before acquiring the Lighter, this empty bottle will roll towards you on the ground.",
+        "img": "/images/data/thumbnails/re9/empty-bottle.png",
+        "detail": "/resident-evil-requiem/items/empty-bottle",
+        "cat": "items"
+      },
+      {
+        "title": "The Girl",
+        "desc": "Appears after opening the west door once you have acquired the Lighter.",
+        "img": "/images/data/thumbnails/re9/the-girl.png",
+        "detail": "/resident-evil-requiem/enemies/the-girl",
+        "cat": "enemies"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/room-203": [
+      {
+        "title": "Progress Notes",
+        "desc": "On the small set of drawers next to the armchair in the middle of the room.",
+        "img": "/images/data/thumbnails/re9/progress-notes.png",
+        "detail": "/resident-evil-requiem/files/progress-notes",
+        "cat": "files"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/central-lounge": [],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/south-east-stairway": [
+      {
+        "title": "Mr. Raccoon Memoriam",
+        "desc": "On the mantelpiece of the fireplace on the west side of the 1F.",
+        "img": "/images/data/thumbnails/re9/mr-raccoon-memoriam.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/mr-raccoon-memoriam",
+        "cat": "miscellaneous-objects"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/conference-room": [
+      {
+        "title": "1 Antique Coin",
+        "desc": "On the table on the north side of the northern room.",
+        "img": "/images/data/thumbnails/re9/antique-coin.png",
+        "detail": "/resident-evil-requiem/items/antique-coin",
+        "cat": "items"
+      },
+      {
+        "title": "3 Zombie Doctors",
+        "desc": "Will spring up from the floor when you approach.",
+        "img": "/images/data/thumbnails/re9/zombie-doctor.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-doctor",
+        "cat": "enemies"
+      },
+      {
+        "title": "1 Med Injector",
+        "desc": "Held by one of the zombies that are here. It will drop this when defeated.",
+        "img": "/images/data/thumbnails/re9/med-injector.png",
+        "detail": "/resident-evil-requiem/items/med-injector",
+        "cat": "items"
+      },
+      {
+        "title": "Hunting Knife",
+        "desc": "Held by one of the zombies that are here. It will drop this when defeated.",
+        "img": "/images/data/thumbnails/re9/hunting-knife.png",
+        "detail": "/resident-evil-requiem/weaponry/hunting-knife",
+        "cat": "weaponry"
+      },
+      {
+        "title": "2 Wooden Crates",
+        "desc": "In the south east corner of the room.",
+        "img": "/images/data/thumbnails/re9/wooden-crate.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/wooden-crate",
+        "cat": "miscellaneous-objects"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/research-lab": [
+      {
+        "title": "Zombie Singer",
+        "desc": "Standing in the middle of the room.",
+        "img": "/images/data/thumbnails/re9/zombie-singer.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-singer",
+        "cat": "enemies"
+      },
+      {
+        "title": "1 Antique Coin",
+        "desc": "Held by the zombie singer that appears here. She will drop this when defeated.",
+        "img": "/images/data/thumbnails/re9/antique-coin.png",
+        "detail": "/resident-evil-requiem/items/antique-coin",
+        "cat": "items"
+      },
+      {
+        "title": "Patient Medical Records",
+        "desc": "On the desk next to the computer in the middle of the room.",
+        "img": "/images/data/thumbnails/re9/patient-medical-records.png",
+        "detail": "/resident-evil-requiem/files/patient-medical-records",
+        "cat": "files"
+      },
+      {
+        "title": "Tracking Module (Legendary) (1\u00d78,300)",
+        "desc": "Appears here in subsequent playthroughs. Inside the silver case in the north west corner of the room.",
+        "img": "/images/data/thumbnails/re9/tracking-module-legendary.png",
+        "detail": "/resident-evil-requiem/items/tracking-module-legendary",
+        "cat": "items"
+      },
+      {
+        "title": "Corrosive",
+        "desc": "On the medical cabinet in the north west corner of the room.",
+        "img": "/images/data/thumbnails/re9/corrosive.png",
+        "detail": "/resident-evil-requiem/items/corrosive",
+        "cat": "items"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/conference-room-entry": [],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/locker-room": [
+      {
+        "title": "ID Wristband (Level 1)",
+        "desc": "On the dead body at the floor in the doorway leading to the East Stairway.",
+        "img": "/images/data/thumbnails/re9/id-wristband-level-1.png",
+        "detail": "/resident-evil-requiem/items/id-wristband-level-1",
+        "cat": "items"
+      },
+      {
+        "title": "Chunk",
+        "desc": "Appears as you approach the dead body with the ID Wristband (Level 1) on its arm at the doorway leading to the East Stairway.",
+        "img": "/images/data/thumbnails/re9/chunk.png",
+        "detail": "/resident-evil-requiem/enemies/chunk",
+        "cat": "enemies"
+      },
+      {
+        "title": "Eye Spy Charm",
+        "desc": "Held by the Chunk that appears here. It will drop this when defeated. Does not appear if you've already acquired it in a previous playthrough.",
+        "img": "/images/data/thumbnails/re9/eye-spy-charm.png",
+        "detail": "/resident-evil-requiem/charms/eye-spy-charm",
+        "cat": "charms"
+      },
+      {
+        "title": "4 Antique Coins",
+        "desc": "Held by the Chunk that appears here, but only if you have already acquired the Eye Spy Charm in a previous playthrough. It will drop these when defeated.",
+        "img": "/images/data/thumbnails/re9/antique-coin.png",
+        "detail": "/resident-evil-requiem/items/antique-coin",
+        "cat": "items"
+      },
+      {
+        "title": "Infected Blood (1\u00d780)",
+        "desc": "On the floor in the main locker area.",
+        "img": "/images/data/thumbnails/re9/infected-blood.png",
+        "detail": "/resident-evil-requiem/crafting/infected-blood",
+        "cat": "crafting"
+      },
+      {
+        "title": "Examination Room Safe Code",
+        "desc": "On the collapsed locker on the south side of the main locker area.",
+        "img": "/images/data/thumbnails/re9/examination-room-safe-code.png",
+        "detail": "/resident-evil-requiem/files/examination-room-safe-code",
+        "cat": "files"
+      },
+      {
+        "title": "1 \u00d7 Scrap",
+        "desc": "Inside the right locker on the east side of the main locker area.",
+        "img": "/images/data/thumbnails/re9/scrap.png",
+        "detail": "/resident-evil-requiem/crafting/scrap",
+        "cat": "crafting"
+      },
+      {
+        "title": "1 Wooden Crate",
+        "desc": "On the north side of the main locker area.",
+        "img": "/images/data/thumbnails/re9/wooden-crate.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/wooden-crate",
+        "cat": "miscellaneous-objects"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/east-stairway": [
+      {
+        "title": "1 Antique Coin",
+        "desc": "On the coffee table between the two couches of the 1F.",
+        "img": "/images/data/thumbnails/re9/antique-coin.png",
+        "detail": "/resident-evil-requiem/items/antique-coin",
+        "cat": "items"
+      },
+      {
+        "title": "Mr. Raccoon Memoriam",
+        "desc": "On the round table in the south east corner of the 1F.",
+        "img": "/images/data/thumbnails/re9/mr-raccoon-memoriam.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/mr-raccoon-memoriam",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "1 Antique Coin",
+        "desc": "Inside the breakable object on top of the large cabinet on the east side of the 1F.",
+        "img": "/images/data/thumbnails/re9/antique-coin.png",
+        "detail": "/resident-evil-requiem/items/antique-coin",
+        "cat": "items"
+      },
+      {
+        "title": "Tracking Module (Common) (1\u00d72,700)",
+        "desc": "Appears here in subsequent playthroughs. On top of the large cabinet on the east side of the 1F.",
+        "img": "/images/data/thumbnails/re9/tracking-module-common.png",
+        "detail": "/resident-evil-requiem/items/tracking-module-common",
+        "cat": "items"
+      },
+      {
+        "title": "Care Center East Wing Map",
+        "desc": "On the wall next to the door leading to the Lead Researcher's Office Lounge on the 2F.",
+        "img": "/images/data/thumbnails/re9/care-center-east-wing-map.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/care-center-east-wing-map",
+        "cat": "miscellaneous-objects"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/lead-researchers-office-lounge": [
+      {
+        "title": "1 Large Vase",
+        "desc": "In the north east corner of the room.",
+        "img": "/images/data/thumbnails/re9/large-vase.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/large-vase",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "1 \u00d7 Scrap",
+        "desc": "Inside the large vase in the north east corner of the room.",
+        "img": "/images/data/thumbnails/re9/scrap.png",
+        "detail": "/resident-evil-requiem/crafting/scrap",
+        "cat": "crafting"
+      },
+      {
+        "title": "Lockpick",
+        "desc": "On the small cabinet on the east side of the room.",
+        "img": "/images/data/thumbnails/re9/lockpick.png",
+        "detail": "/resident-evil-requiem/items/lockpick",
+        "cat": "items"
+      },
+      {
+        "title": "Save Point (Grace)",
+        "desc": "On the cabinets lining the south side of the room.",
+        "img": "/images/data/thumbnails/re9/typewriter.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/save-point-grace",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "1 Ink Ribbon Tin",
+        "desc": "On the cabinets lining the south side of the room.",
+        "img": "/images/data/thumbnails/re9/ink-ribbon-tin.png",
+        "detail": "/resident-evil-requiem/crafting/ink-ribbon-tin",
+        "cat": "crafting"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/lead-researchers-office": [
+      {
+        "title": "1 Green Herb",
+        "desc": "On the wall chest of drawers in the south west corner of the room.",
+        "img": "/images/data/thumbnails/re9/green-herb.png",
+        "detail": "/resident-evil-requiem/items/green-herb",
+        "cat": "items"
+      },
+      {
+        "title": "Lead Researcher's Picture 2",
+        "desc": "On the cabinet on the south side of the room.",
+        "img": "/images/data/thumbnails/re9/lead-researchers-picture-2.png",
+        "detail": "/resident-evil-requiem/files/lead-researchers-picture-2",
+        "cat": "files"
+      },
+      {
+        "title": "Lead Researcher's Picture 1",
+        "desc": "On the desk on the east side of the room.",
+        "img": "/images/data/thumbnails/re9/lead-researchers-picture-1.png",
+        "detail": "/resident-evil-requiem/files/lead-researchers-picture-1",
+        "cat": "files"
+      },
+      {
+        "title": "Lead Researcher's Picture 3",
+        "desc": "On the desk on the east side of the room.",
+        "img": "/images/data/thumbnails/re9/lead-researchers-picture-3.png",
+        "detail": "/resident-evil-requiem/files/lead-researchers-picture-3",
+        "cat": "files"
+      },
+      {
+        "title": "Lead Researcher's Message",
+        "desc": "On the cabinet in the north east corner of the room.",
+        "img": "/images/data/thumbnails/re9/lead-researchers-message.png",
+        "detail": "/resident-evil-requiem/files/lead-researchers-message",
+        "cat": "files"
+      },
+      {
+        "title": "Victor Gideon",
+        "desc": "If you come here after acquiring the Corrosive but before exploring the Isolation Ward, he will appear here.",
+        "img": "/images/data/thumbnails/re9/victor-gideon.png",
+        "detail": "/resident-evil-requiem/characters/victor-gideon",
+        "cat": "characters"
+      },
+      {
+        "title": "Sun Quartz",
+        "desc": "Inside the puzzle cabinet in the north west corner of the room. You need to examine both Lead Researcher's Picture 1 and Lead Researcher's Picture 2 to discover the combination to unlock the cabinet.",
+        "img": "/images/data/thumbnails/re9/sun-quartz.png",
+        "detail": "/resident-evil-requiem/items/sun-quartz",
+        "cat": "items"
+      },
+      {
+        "title": "Leatherbound Notebook",
+        "desc": "Inside the puzzle cabinet in the north west corner of the room. You need to examine both Lead Researcher's Picture 1 and Lead Researcher's Picture 2 to discover the combination to unlock the cabinet.",
+        "img": "/images/data/thumbnails/re9/leatherbound-notebook.png",
+        "detail": "/resident-evil-requiem/items/leatherbound-notebook",
+        "cat": "items"
+      },
+      {
+        "title": "Unlocking the Organ Transport Box",
+        "desc": "Inside the leatherbound journal that's inside the puzzle cabinet in the north west corner of the room. You need to examine both Lead Researcher's Picture 1 and Lead Researcher's Picture 2 to discover the combination to unlock the cabinet.",
+        "img": "/images/data/thumbnails/re9/unlocking-the-organ-transport-box.png",
+        "detail": "/resident-evil-requiem/files/unlocking-the-organ-transport-box",
+        "cat": "files"
+      },
+      {
+        "title": "Spencer's Research I",
+        "desc": "Inside the leatherbound journal that's inside the puzzle cabinet in the north west corner of the room. You need to examine both Lead Researcher's Picture 1 and Lead Researcher's Picture 2 to discover the combination to unlock the cabinet.",
+        "img": "/images/data/thumbnails/re9/spencers-research-i.png",
+        "detail": "/resident-evil-requiem/files/spencers-research-i",
+        "cat": "files"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/landing-2f": [
+      {
+        "title": "Care Center West Wing Map",
+        "desc": "On the wall in the south west corner.",
+        "img": "/images/data/thumbnails/re9/care-center-west-wing-map.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/care-center-west-wing-map",
+        "cat": "miscellaneous-objects"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/gallery-corridor": [
+      {
+        "title": "1 Zombie Staff Member",
+        "desc": "Wandering around the south east corridor.",
+        "img": "/images/data/thumbnails/re9/zombie-staff-member.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-staff-member",
+        "cat": "enemies"
+      },
+      {
+        "title": "1 \u00d7 Rare Metal",
+        "desc": "Inside the locked drawer to the right of the door leading to the Chairman's Office Lounge. You need a Lockpick to open it.",
+        "img": "/images/data/thumbnails/re9/rare-metal.png",
+        "detail": "/resident-evil-requiem/crafting/rare-metal",
+        "cat": "crafting"
+      },
+      {
+        "title": "Dishwasher's Note",
+        "desc": "Inside the warped closet in the west corner of the corridor. Only Leon can open this.",
+        "img": "/images/data/thumbnails/re9/dishwashers-note.png",
+        "detail": "/resident-evil-requiem/files/dishwashers-note",
+        "cat": "files"
+      },
+      {
+        "title": "Shotgun Shells (1\u00d74)",
+        "desc": "Inside the warped closet in the west corner of the corridor. Only Leon can open this.",
+        "img": "/images/data/thumbnails/re9/shotgun-shells.png",
+        "detail": "/resident-evil-requiem/weaponry/shotgun-shells",
+        "cat": "weaponry"
+      },
+      {
+        "title": "Tracking Module (Common) (1\u00d73,000)",
+        "desc": "Appears here in subsequent playthroughs. Inside the warped closet in the west corner of the corridor. Only Leon can open this.",
+        "img": "/images/data/thumbnails/re9/tracking-module-common.png",
+        "detail": "/resident-evil-requiem/items/tracking-module-common",
+        "cat": "items"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-2f/chairmans-office": [
+      {
+        "title": "1 Zombie Staff Member",
+        "desc": "On the south side of the room.",
+        "img": "/images/data/thumbnails/re9/zombie-staff-member.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-staff-member",
+        "cat": "enemies"
+      },
+      {
+        "title": "Pencil",
+        "desc": "On the desk in the middle of the room.",
+        "img": "/images/data/thumbnails/re9/pencil.png",
+        "detail": "/resident-evil-requiem/items/pencil",
+        "cat": "items"
+      },
+      {
+        "title": "Note to the Chairman",
+        "desc": "Inside the bin in the north west corner of the room.",
+        "img": "/images/data/thumbnails/re9/note-to-the-chairman.png",
+        "detail": "/resident-evil-requiem/files/note-to-the-chairman",
+        "cat": "files"
+      },
+      {
+        "title": "Infected Blood (1\u00d770)",
+        "desc": "On the floor in the south west corner of the room.",
+        "img": "/images/data/thumbnails/re9/infected-blood.png",
+        "detail": "/resident-evil-requiem/crafting/infected-blood",
+        "cat": "crafting"
+      },
+      {
+        "title": "Handgun Ammo (1\u00d72)",
+        "desc": "Inside the drawer of the desk in the middle of the room.",
+        "img": "/images/data/thumbnails/re9/handgun-ammo.png",
+        "detail": "/resident-evil-requiem/weaponry/handgun-ammo",
+        "cat": "weaponry"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-3f/north-west-stairway": [
+      {
+        "title": "1 Zombie Staff Member",
+        "desc": "Wandering around on the stairs between the 1F and the 2F.",
+        "img": "/images/data/thumbnails/re9/zombie-staff-member.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-staff-member",
+        "cat": "enemies"
+      },
+      {
+        "title": "1 Wooden Crate",
+        "desc": "Next to the stairs on the 1F.",
+        "img": "/images/data/thumbnails/re9/wooden-crate.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/wooden-crate",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "Infected Blood (1\u00d750)",
+        "desc": "In the bucket on the 2F of the stairwell.",
+        "img": "/images/data/thumbnails/re9/infected-blood.png",
+        "detail": "/resident-evil-requiem/crafting/infected-blood",
+        "cat": "crafting"
+      },
+      {
+        "title": "1 Green Herb",
+        "desc": "Next to the couch on the 3F of the stairwell.",
+        "img": "/images/data/thumbnails/re9/green-herb.png",
+        "detail": "/resident-evil-requiem/items/green-herb",
+        "cat": "items"
+      },
+      {
+        "title": "Handgun Ammo (1\u00d74)",
+        "desc": "On the small cabinet next to the door leading to the Lounge on the 3F.",
+        "img": "/images/data/thumbnails/re9/handgun-ammo.png",
+        "detail": "/resident-evil-requiem/weaponry/handgun-ammo",
+        "cat": "weaponry"
+      },
+      {
+        "title": "1 Zombie Staff Member",
+        "desc": "Appears here for Leon. On the 3F landing area, holding a Red Explosive Canister.",
+        "img": "/images/data/thumbnails/re9/zombie-staff-member.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-staff-member",
+        "cat": "enemies"
+      },
+      {
+        "title": "1 Red Explosive Canister",
+        "desc": "Held by the zombie that appears here for Leon on the 3F landing area.",
+        "img": "/images/data/thumbnails/re9/red-explosive-canister.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/red-explosive-canister",
+        "cat": "miscellaneous-objects"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-3f/lounge": [
+      {
+        "title": "1 Blister Head",
+        "desc": "One of the dead bodies on the floor mutates into this when you enter.",
+        "img": "/images/data/thumbnails/re9/blister-head.png",
+        "detail": "/resident-evil-requiem/enemies/blister-head",
+        "cat": "enemies"
+      },
+      {
+        "title": "Shotgun Shells (1\u00d73)",
+        "desc": "In the south east corner of the room.",
+        "img": "/images/data/thumbnails/re9/shotgun-shells.png",
+        "detail": "/resident-evil-requiem/weaponry/shotgun-shells",
+        "cat": "weaponry"
+      },
+      {
+        "title": "1 Large Vase",
+        "desc": "In the south west corner of the room.",
+        "img": "/images/data/thumbnails/re9/large-vase.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/large-vase",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "1 Large Vase",
+        "desc": "On the west side of the room.",
+        "img": "/images/data/thumbnails/re9/large-vase.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/large-vase",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "1 Blister Head",
+        "desc": "One of the dead bodies on the floor mutates into this when you pull the secret lever to open the door on the east side of the Director's Office.",
+        "img": "/images/data/thumbnails/re9/blister-head.png",
+        "detail": "/resident-evil-requiem/enemies/blister-head",
+        "cat": "enemies"
+      },
+      {
+        "title": "1 Zombie Staff Member",
+        "desc": "One of the dead bodies on the floor will rise up when you pull the secret lever to open the door on the east side of the Director's Office.",
+        "img": "/images/data/thumbnails/re9/zombie-staff-member.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-staff-member",
+        "cat": "enemies"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-3f/directors-office": [
+      {
+        "title": "Shotgun Shells (1\u00d73)",
+        "desc": "On the table in the middle of the room.",
+        "img": "/images/data/thumbnails/re9/shotgun-shells.png",
+        "detail": "/resident-evil-requiem/weaponry/shotgun-shells",
+        "cat": "weaponry"
+      },
+      {
+        "title": "Hand Grenade",
+        "desc": "On the desk on the east side of the room.",
+        "img": "/images/data/thumbnails/re9/hand-grenade.png",
+        "detail": "/resident-evil-requiem/weaponry/hand-grenade",
+        "cat": "weaponry"
+      },
+      {
+        "title": "1 Med Injector",
+        "desc": "Inside the medical box on the desk on the east side of the room.",
+        "img": "/images/data/thumbnails/re9/med-injector.png",
+        "detail": "/resident-evil-requiem/items/med-injector",
+        "cat": "items"
+      },
+      {
+        "title": "1 Blister Head",
+        "desc": "One of the dead bodies on the floor mutates into this when you pull the secret lever to open the door on the east side of the room.",
+        "img": "/images/data/thumbnails/re9/blister-head.png",
+        "detail": "/resident-evil-requiem/enemies/blister-head",
+        "cat": "enemies"
+      },
+      {
+        "title": "1 Zombie Staff Member",
+        "desc": "The dead body in the north east corner will rise up when you pull the secret lever to open the door on the east side of the room.",
+        "img": "/images/data/thumbnails/re9/zombie-staff-member.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-staff-member",
+        "cat": "enemies"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-3f/elevator-passage": [],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-3f/victors-private-office": [
+      {
+        "title": "Special Directive for Raccoon City",
+        "desc": "Leon receives this file whilst communicating with Sherry during the cutscene that plays when you enter this location.",
+        "img": "/images/data/thumbnails/re9/special-directive-for-raccoon-city.png",
+        "detail": "/resident-evil-requiem/files/special-directive-for-raccoon-city",
+        "cat": "files"
+      },
+      {
+        "title": "Report on Raccoon City Syndrome",
+        "desc": "Leon receives this file whilst communicating with Sherry during the cutscene that plays when you enter this location.",
+        "img": "/images/data/thumbnails/re9/report-on-raccoon-city-syndrome.png",
+        "detail": "/resident-evil-requiem/files/report-on-raccoon-city-syndrome",
+        "cat": "files"
+      },
+      {
+        "title": "Classic 70",
+        "desc": "Acquired automatically by Leon after Grace finds her way into the Cemetery. This only happens on the first playthrough and not on subsequent playthroughs.",
+        "img": "/images/data/thumbnails/re9/classic-70.png",
+        "detail": "/resident-evil-requiem/weaponry/classic-70",
+        "cat": "weaponry"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-3f/meeting-room": [
+      {
+        "title": "2 Blister Heads",
+        "desc": "Two of the dead bodies on the floor mutate into these when you explore the Lounge.",
+        "img": "/images/data/thumbnails/re9/blister-head.png",
+        "detail": "/resident-evil-requiem/enemies/blister-head",
+        "cat": "enemies"
+      },
+      {
+        "title": "1 Large Vase",
+        "desc": "In the north east corner of the room.",
+        "img": "/images/data/thumbnails/re9/large-vase.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/large-vase",
+        "cat": "miscellaneous-objects"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-3f/attic-storage": [
+      {
+        "title": "1 Wooden Crate",
+        "desc": "On the desk on the west side of the room.",
+        "img": "/images/data/thumbnails/re9/wooden-crate.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/wooden-crate",
+        "cat": "miscellaneous-objects"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-3f/attic-stairway": [
+      {
+        "title": "Compensator",
+        "desc": "Inside the warped closet in the middle of the passage. Does not appear here if you acquired it in a previous playthrough.",
+        "img": "/images/data/thumbnails/re9/compensator.png",
+        "detail": "/resident-evil-requiem/weaponry/compensator",
+        "cat": "weaponry"
+      },
+      {
+        "title": "Basement Safe Code",
+        "desc": "Inside the warped closet in the middle of the passage.",
+        "img": "/images/data/thumbnails/re9/basement-safe-code.png",
+        "detail": "/resident-evil-requiem/files/basement-safe-code",
+        "cat": "files"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-3f/attic": [
+      {
+        "title": "Chunk",
+        "desc": "On the west side of the room.",
+        "img": "/images/data/thumbnails/re9/chunk.png",
+        "detail": "/resident-evil-requiem/enemies/chunk",
+        "cat": "enemies"
+      },
+      {
+        "title": "MSBG 500",
+        "desc": "On the floor next to the dead body on the west side of the room. Comes loaded with 4 Shotgun Shells. Does not appear in subsequent playthroughs.",
+        "img": "/images/data/thumbnails/re9/msbg-500.png",
+        "detail": "/resident-evil-requiem/weaponry/msbg-500",
+        "cat": "weaponry"
+      },
+      {
+        "title": "1 Wooden Crate",
+        "desc": "On the upper level in the south east corner of the room. The Chunk will have to destroy the surroundings to reveal a ladder so you can reach this area.",
+        "img": "/images/data/thumbnails/re9/wooden-crate.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/wooden-crate",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "Shotgun Shells (1\u00d74)",
+        "desc": "On the upper level in the south east corner of the room. The Chunk will have to destroy the surroundings to reveal a ladder so you can reach this area.",
+        "img": "/images/data/thumbnails/re9/shotgun-shells.png",
+        "detail": "/resident-evil-requiem/weaponry/shotgun-shells",
+        "cat": "weaponry"
+      },
+      {
+        "title": "1 Med Injector",
+        "desc": "Behind the wall on the north side of the room. You need to get the Chunk to charge at the wall to destroy it in order to obtain it.",
+        "img": "/images/data/thumbnails/re9/med-injector.png",
+        "detail": "/resident-evil-requiem/items/med-injector",
+        "cat": "items"
+      },
+      {
+        "title": "Shotgun Shells (1\u00d74)",
+        "desc": "Behind the wall in the north east corner of the room. You need to get the Chunk to charge at the wall to destroy it in order to obtain it.",
+        "img": "/images/data/thumbnails/re9/shotgun-shells.png",
+        "detail": "/resident-evil-requiem/weaponry/shotgun-shells",
+        "cat": "weaponry"
+      },
+      {
+        "title": "Shotgun Shells (1\u00d75)",
+        "desc": "In the north west corner of the room.",
+        "img": "/images/data/thumbnails/re9/shotgun-shells.png",
+        "detail": "/resident-evil-requiem/weaponry/shotgun-shells",
+        "cat": "weaponry"
+      },
+      {
+        "title": "2 Wooden Crates",
+        "desc": "In the north west corner of the room.",
+        "img": "/images/data/thumbnails/re9/wooden-crate.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/wooden-crate",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "Handgun Ammo (1\u00d75)",
+        "desc": "In the south west corner of the room.",
+        "img": "/images/data/thumbnails/re9/handgun-ammo.png",
+        "detail": "/resident-evil-requiem/weaponry/handgun-ammo",
+        "cat": "weaponry"
+      },
+      {
+        "title": "Handgun Ammo (1\u00d75)",
+        "desc": "On the cardboard boxes in the middle area of the room.",
+        "img": "/images/data/thumbnails/re9/handgun-ammo.png",
+        "detail": "/resident-evil-requiem/weaponry/handgun-ammo",
+        "cat": "weaponry"
+      },
+      {
+        "title": "Hand Grenade",
+        "desc": "Held by the Chunk. It will drop this when defeated.",
+        "img": "/images/data/thumbnails/re9/hand-grenade.png",
+        "detail": "/resident-evil-requiem/weaponry/hand-grenade",
+        "cat": "weaponry"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-3f/attic-lounge": [
+      {
+        "title": "1 Green Herb",
+        "desc": "On the desk in the north west area of the room.",
+        "img": "/images/data/thumbnails/re9/green-herb.png",
+        "detail": "/resident-evil-requiem/items/green-herb",
+        "cat": "items"
+      },
+      {
+        "title": "Satiety Suppression Medical Records",
+        "desc": "On the desk in the south east area of the room.",
+        "img": "/images/data/thumbnails/re9/satiety-suppression-medical-records.png",
+        "detail": "/resident-evil-requiem/files/satiety-suppression-medical-records",
+        "cat": "files"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-3f/connecting-passage": [
+      {
+        "title": "Supply Box",
+        "desc": "Appears here in subsequent playthroughs. In the south east corner section of the passage.",
+        "img": "/images/data/thumbnails/re9/supply-box.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/supply-box",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "1 Wooden Crate",
+        "desc": "In the south west corner section of the passage.",
+        "img": "/images/data/thumbnails/re9/wooden-crate.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/wooden-crate",
+        "cat": "miscellaneous-objects"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-3f/medical-supply-room": [
+      {
+        "title": "Victor Gideon",
+        "desc": "Is here during the cutscene when you regain control of Leon.",
+        "img": "/images/data/thumbnails/re9/victor-gideon.png",
+        "detail": "/resident-evil-requiem/characters/victor-gideon",
+        "cat": "characters"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-basement/construction-storage": [
+      {
+        "title": "1 Zombie Staff Member",
+        "desc": "Wandering around.",
+        "img": "/images/data/thumbnails/re9/zombie-staff-member.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-staff-member",
+        "cat": "enemies"
+      },
+      {
+        "title": "Infected Blood (1\u00d730)",
+        "desc": "On the floor on the north side of the room.",
+        "img": "/images/data/thumbnails/re9/infected-blood.png",
+        "detail": "/resident-evil-requiem/crafting/infected-blood",
+        "cat": "crafting"
+      },
+      {
+        "title": "Security Guard's Report",
+        "desc": "On the desk inside the north east room.",
+        "img": "/images/data/thumbnails/re9/security-guards-report.png",
+        "detail": "/resident-evil-requiem/files/security-guards-report",
+        "cat": "files"
+      },
+      {
+        "title": "1 \u00d7 Scrap",
+        "desc": "On the shelves in the north east room.",
+        "img": "/images/data/thumbnails/re9/scrap.png",
+        "detail": "/resident-evil-requiem/crafting/scrap",
+        "cat": "crafting"
+      },
+      {
+        "title": "Handgun Ammo (1\u00d710)",
+        "desc": "Inside the safe in the north east room. The combination for the safe can be found in the Basement Safe Code file.",
+        "img": "/images/data/thumbnails/re9/handgun-ammo.png",
+        "detail": "/resident-evil-requiem/weaponry/handgun-ammo",
+        "cat": "weaponry"
+      },
+      {
+        "title": "Raccoon Roundup Map (Rhodes Hill)",
+        "desc": "Inside the safe in the north east room. The combination for the safe can be found in the Basement Safe Code file.",
+        "img": "/images/data/thumbnails/re9/raccoon-roundup-map-rhodes-hill.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/raccoon-roundup-map-rhodes-hill",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "Makeshift Knife",
+        "desc": "Stuck in one of the body bags in one of the cages on the south side of the room.",
+        "img": "/images/data/thumbnails/re9/makeshift-knife.png",
+        "detail": "/resident-evil-requiem/weaponry/makeshift-knife",
+        "cat": "weaponry"
+      },
+      {
+        "title": "1 Empty Bottle",
+        "desc": "On the floor next to the power distributor in the south west area of the room.",
+        "img": "/images/data/thumbnails/re9/empty-bottle.png",
+        "detail": "/resident-evil-requiem/items/empty-bottle",
+        "cat": "items"
+      },
+      {
+        "title": "Joint Plug",
+        "desc": "Inside the power distributor in the south west area of the room.",
+        "img": "/images/data/thumbnails/re9/joint-plug.png",
+        "detail": "/resident-evil-requiem/items/joint-plug",
+        "cat": "items"
+      },
+      {
+        "title": "The Girl",
+        "desc": "Appears here after acquiring the Joint Plug from this room and you go to exit via the 'L' Passage.",
+        "img": "/images/data/thumbnails/re9/the-girl.png",
+        "detail": "/resident-evil-requiem/enemies/the-girl",
+        "cat": "enemies"
+      },
+      {
+        "title": "The Girl",
+        "desc": "Appears here after acquiring the Forklift Key.",
+        "img": "/images/data/thumbnails/re9/the-girl.png",
+        "detail": "/resident-evil-requiem/enemies/the-girl",
+        "cat": "enemies"
+      },
+      {
+        "title": "The Girl",
+        "desc": "Appears here once you've acquired the Joint Plug from the Processing room and you retrieve the Joint Plug from this room.",
+        "img": "/images/data/thumbnails/re9/the-girl.png",
+        "detail": "/resident-evil-requiem/enemies/the-girl",
+        "cat": "enemies"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-basement/inspection": [
+      {
+        "title": "1 \u00d7 Rare Metal",
+        "desc": "Inside the left locker in the north east corner of the room. You need a Lockpick to open it.",
+        "img": "/images/data/thumbnails/re9/rare-metal.png",
+        "detail": "/resident-evil-requiem/crafting/rare-metal",
+        "cat": "crafting"
+      },
+      {
+        "title": "1 \u00d7 Scrap",
+        "desc": "Inside the right locker in the north east corner of the room.",
+        "img": "/images/data/thumbnails/re9/scrap.png",
+        "detail": "/resident-evil-requiem/crafting/scrap",
+        "cat": "crafting"
+      },
+      {
+        "title": "1 Zombie Patient",
+        "desc": "One of the bodies falls off the conveyer belt when you reach the center section of the room.",
+        "img": "/images/data/thumbnails/re9/zombie-patient.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-patient",
+        "cat": "enemies"
+      },
+      {
+        "title": "Infected Blood (1\u00d750)",
+        "desc": "On the floor in the center section of the room.",
+        "img": "/images/data/thumbnails/re9/infected-blood.png",
+        "detail": "/resident-evil-requiem/crafting/infected-blood",
+        "cat": "crafting"
+      },
+      {
+        "title": "Handgun Ammo (1\u00d710)",
+        "desc": "On the shelves in the center section of the room.",
+        "img": "/images/data/thumbnails/re9/handgun-ammo.png",
+        "detail": "/resident-evil-requiem/weaponry/handgun-ammo",
+        "cat": "weaponry"
+      },
+      {
+        "title": "1 Zombie Patient",
+        "desc": "One of the bodies falls off the conveyer belt when you reach the southern section of the room.",
+        "img": "/images/data/thumbnails/re9/zombie-patient.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-patient",
+        "cat": "enemies"
+      },
+      {
+        "title": "Makeshift Knife",
+        "desc": "Stuck in the body bag in the south east corner of the room.",
+        "img": "/images/data/thumbnails/re9/makeshift-knife.png",
+        "detail": "/resident-evil-requiem/weaponry/makeshift-knife",
+        "cat": "weaponry"
+      },
+      {
+        "title": "Infected Blood (1\u00d730)",
+        "desc": "On the floor in the south east corner of the room.",
+        "img": "/images/data/thumbnails/re9/infected-blood.png",
+        "detail": "/resident-evil-requiem/crafting/infected-blood",
+        "cat": "crafting"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-basement/processing": [
+      {
+        "title": "Infected Blood (1\u00d750)",
+        "desc": "In the middle of the south platform.",
+        "img": "/images/data/thumbnails/re9/infected-blood.png",
+        "detail": "/resident-evil-requiem/crafting/infected-blood",
+        "cat": "crafting"
+      },
+      {
+        "title": "Joint Plug",
+        "desc": "Inside the power distributor on the south platform.",
+        "img": "/images/data/thumbnails/re9/joint-plug.png",
+        "detail": "/resident-evil-requiem/items/joint-plug",
+        "cat": "items"
+      },
+      {
+        "title": "Forklift Key",
+        "desc": "On the floor next to the dead body in the north west corner of the south platform.",
+        "img": "/images/data/thumbnails/re9/forklift-key.png",
+        "detail": "/resident-evil-requiem/items/forklift-key",
+        "cat": "items"
+      },
+      {
+        "title": "1 Green Herb",
+        "desc": "On the floor on the north side of the north platform.",
+        "img": "/images/data/thumbnails/re9/green-herb.png",
+        "detail": "/resident-evil-requiem/items/green-herb",
+        "cat": "items"
+      },
+      {
+        "title": "Infected Blood (1\u00d750)",
+        "desc": "In the north east corner of the north platform.",
+        "img": "/images/data/thumbnails/re9/infected-blood.png",
+        "detail": "/resident-evil-requiem/crafting/infected-blood",
+        "cat": "crafting"
+      },
+      {
+        "title": "Save Point (Grace)",
+        "desc": "On the table on the east side of the north platform.",
+        "img": "/images/data/thumbnails/re9/typewriter.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/save-point-grace",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "1 Ink Ribbon",
+        "desc": "Inside the cardboard box on the table on the east side of the north platform.",
+        "img": "/images/data/thumbnails/re9/ink-ribbon.png",
+        "detail": "/resident-evil-requiem/items/ink-ribbon",
+        "cat": "items"
+      },
+      {
+        "title": "Zombie Patients",
+        "desc": "When the conveyor belt in the middle of the room starts moving, multiple bodies will come alive and attack.",
+        "img": "/images/data/thumbnails/re9/zombie-patient.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-patient",
+        "cat": "enemies"
+      },
+      {
+        "title": "Handgun Ammo (1\u00d715)",
+        "desc": "On the ledge in the north west corner of the central conveyor belt area of the room.",
+        "img": "/images/data/thumbnails/re9/handgun-ammo.png",
+        "detail": "/resident-evil-requiem/weaponry/handgun-ammo",
+        "cat": "weaponry"
+      },
+      {
+        "title": "Molotov Cocktail",
+        "desc": "On the ledge on the south side of the central conveyor belt area of the room.",
+        "img": "/images/data/thumbnails/re9/molotov-cocktail.png",
+        "detail": "/resident-evil-requiem/weaponry/molotov-cocktail",
+        "cat": "weaponry"
+      },
+      {
+        "title": "Handgun Ammo (1\u00d78)",
+        "desc": "On the ledge in the south east corner of the central conveyor belt area of the room.",
+        "img": "/images/data/thumbnails/re9/handgun-ammo.png",
+        "detail": "/resident-evil-requiem/weaponry/handgun-ammo",
+        "cat": "weaponry"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-basement/processing-office": [
+      {
+        "title": "Care Center Basement Floor Plan",
+        "desc": "On the bench on the north side of the room.",
+        "img": "/images/data/thumbnails/re9/care-center-basement-floor-plan.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/care-center-basement-floor-plan",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "Hip Pouch",
+        "desc": "On the bench on the north side of the room.",
+        "img": "/images/data/thumbnails/re9/hip-pouch.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/hip-pouch",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "1 Ink Ribbon",
+        "desc": "On the bench on the north side of the room.",
+        "img": "/images/data/thumbnails/re9/ink-ribbon.png",
+        "detail": "/resident-evil-requiem/items/ink-ribbon",
+        "cat": "items"
+      },
+      {
+        "title": "Handgun Ammo (1\u00d76)",
+        "desc": "On the barrels on the west side of the room.",
+        "img": "/images/data/thumbnails/re9/handgun-ammo.png",
+        "detail": "/resident-evil-requiem/weaponry/handgun-ammo",
+        "cat": "weaponry"
+      },
+      {
+        "title": "1 Ink Ribbon Tin",
+        "desc": "On the barrels on the west side of the room.",
+        "img": "/images/data/thumbnails/re9/ink-ribbon-tin.png",
+        "detail": "/resident-evil-requiem/crafting/ink-ribbon-tin",
+        "cat": "crafting"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-basement/collection-pipe": [],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-basement/ventilation-passage": [
+      {
+        "title": "1 Green Herb",
+        "desc": "In the north west corner of the passage, next to the ladder leading to the upper exit area.",
+        "img": "/images/data/thumbnails/re9/green-herb.png",
+        "detail": "/resident-evil-requiem/items/green-herb",
+        "cat": "items"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-basement/ventilation-tunnel": [
+      {
+        "title": "1 \u00d7 Scrap",
+        "desc": "On the floor in the south east corner of the tunnel.",
+        "img": "/images/data/thumbnails/re9/scrap.png",
+        "detail": "/resident-evil-requiem/crafting/scrap",
+        "cat": "crafting"
+      },
+      {
+        "title": "The Girl",
+        "desc": "Appears through the grate in the south west corner of the tunnel after acquiring the Forklift Key.",
+        "img": "/images/data/thumbnails/re9/the-girl.png",
+        "detail": "/resident-evil-requiem/enemies/the-girl",
+        "cat": "enemies"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-basement/collection-pool": [
+      {
+        "title": "Infected Blood (1\u00d730)",
+        "desc": "On the floor next to the dead body on the east side of the main room.",
+        "img": "/images/data/thumbnails/re9/infected-blood.png",
+        "detail": "/resident-evil-requiem/crafting/infected-blood",
+        "cat": "crafting"
+      },
+      {
+        "title": "1 Zombie Staff Member",
+        "desc": "Appears here after acquiring a second Joint Plug.",
+        "img": "/images/data/thumbnails/re9/zombie-staff-member.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-staff-member",
+        "cat": "enemies"
+      },
+      {
+        "title": "Infected Blood (1\u00d780)",
+        "desc": "On the bottom of the collection pool in the lower area of the room. You need to use the switch in the north east corner to drain the pool first.",
+        "img": "/images/data/thumbnails/re9/infected-blood.png",
+        "detail": "/resident-evil-requiem/crafting/infected-blood",
+        "cat": "crafting"
+      },
+      {
+        "title": "Infected Blood (1\u00d710)",
+        "desc": "On the bottom of the collection pool in the lower area of the room. You need to use the switch in the north east corner to drain the pool first.",
+        "img": "/images/data/thumbnails/re9/infected-blood.png",
+        "detail": "/resident-evil-requiem/crafting/infected-blood",
+        "cat": "crafting"
+      },
+      {
+        "title": "Infected Blood (1\u00d720)",
+        "desc": "On the bottom of the collection pool in the lower area of the room. You need to use the switch in the north east corner to drain the pool first.",
+        "img": "/images/data/thumbnails/re9/infected-blood.png",
+        "detail": "/resident-evil-requiem/crafting/infected-blood",
+        "cat": "crafting"
+      },
+      {
+        "title": "Infected Blood (1\u00d730)",
+        "desc": "On the bottom of the collection pool in the lower area of the room. You need to use the switch in the north east corner to drain the pool first.",
+        "img": "/images/data/thumbnails/re9/infected-blood.png",
+        "detail": "/resident-evil-requiem/crafting/infected-blood",
+        "cat": "crafting"
+      },
+      {
+        "title": "Infected Blood (1\u00d760)",
+        "desc": "On the bottom of the collection pool in the lower area of the room. You need to use the switch in the north east corner to drain the pool first.",
+        "img": "/images/data/thumbnails/re9/infected-blood.png",
+        "detail": "/resident-evil-requiem/crafting/infected-blood",
+        "cat": "crafting"
+      },
+      {
+        "title": "Infected Blood (1\u00d740)",
+        "desc": "On the bottom of the collection pool in the lower area of the room. You need to use the switch in the north east corner to drain the pool first.",
+        "img": "/images/data/thumbnails/re9/infected-blood.png",
+        "detail": "/resident-evil-requiem/crafting/infected-blood",
+        "cat": "crafting"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-basement/service-passage": [
+      {
+        "title": "1 Zombie Staff Member",
+        "desc": "Can sometimes appear crawling along here, but if so it will be grabbed by The Girl before it can attack you.",
+        "img": "/images/data/thumbnails/re9/zombie-staff-member.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-staff-member",
+        "cat": "enemies"
+      },
+      {
+        "title": "Lockpick",
+        "desc": "On the ground in the north west corner of the passage.",
+        "img": "/images/data/thumbnails/re9/lockpick.png",
+        "detail": "/resident-evil-requiem/items/lockpick",
+        "cat": "items"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-basement/l-passage": [
+      {
+        "title": "1 Zombie Patient",
+        "desc": "Lying against the wall in the northern area of the passage. Rises up after acquiring the second Joint Plug.",
+        "img": "/images/data/thumbnails/re9/zombie-patient.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-patient",
+        "cat": "enemies"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-basement/workshop": [
+      {
+        "title": "1 \u00d7 Scrap",
+        "desc": "On the workbench in the south east corner of the room.",
+        "img": "/images/data/thumbnails/re9/scrap.png",
+        "detail": "/resident-evil-requiem/crafting/scrap",
+        "cat": "crafting"
+      },
+      {
+        "title": "Mr. Raccoon Memoriam",
+        "desc": "On the workbench in the south west corner of the room.",
+        "img": "/images/data/thumbnails/re9/mr-raccoon-memoriam.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/mr-raccoon-memoriam",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "Technician's Note",
+        "desc": "On the workbench in the south west corner of the room.",
+        "img": "/images/data/thumbnails/re9/technicians-note.png",
+        "detail": "/resident-evil-requiem/files/technicians-note",
+        "cat": "files"
+      },
+      {
+        "title": "The Girl",
+        "desc": "Can sometimes briefly appear here if you encounter a zombie in the Service Passage.",
+        "img": "/images/data/thumbnails/re9/the-girl.png",
+        "detail": "/resident-evil-requiem/enemies/the-girl",
+        "cat": "enemies"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-basement/furnace": [
+      {
+        "title": "1 Zombie Patient",
+        "desc": "Appears here after acquiring a second Joint Plug.",
+        "img": "/images/data/thumbnails/re9/zombie-patient.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-patient",
+        "cat": "enemies"
+      },
+      {
+        "title": "1 Zombie Patient",
+        "desc": "Appears here after acquiring the Forklift Key.",
+        "img": "/images/data/thumbnails/re9/zombie-patient.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-patient",
+        "cat": "enemies"
+      },
+      {
+        "title": "1 Blister Head",
+        "desc": "One of the dead bodies can become a Blister Head once you've acquired the third Joint Plug.",
+        "img": "/images/data/thumbnails/re9/blister-head.png",
+        "detail": "/resident-evil-requiem/enemies/blister-head",
+        "cat": "enemies"
+      },
+      {
+        "title": "1 Zombie Patient",
+        "desc": "One of the dead bodies will rise up once you've acquired the third Joint Plug.",
+        "img": "/images/data/thumbnails/re9/zombie-patient.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-patient",
+        "cat": "enemies"
+      },
+      {
+        "title": "2 Zombie Patients",
+        "desc": "Appear here once you've rescued Emily.",
+        "img": "/images/data/thumbnails/re9/zombie-patient.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-patient",
+        "cat": "enemies"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-basement/holding-cells": [
+      {
+        "title": "1 Zombie Patient",
+        "desc": "Inside the second southern cell.",
+        "img": "/images/data/thumbnails/re9/zombie-patient.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-patient",
+        "cat": "enemies"
+      },
+      {
+        "title": "1 Zombie Patient",
+        "desc": "Inside the third northern cell.",
+        "img": "/images/data/thumbnails/re9/zombie-patient.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-patient",
+        "cat": "enemies"
+      },
+      {
+        "title": "Emily",
+        "desc": "Inside the third southern cell.",
+        "img": "/images/data/thumbnails/re9/emily.png",
+        "detail": "/resident-evil-requiem/characters/emily",
+        "cat": "characters"
+      },
+      {
+        "title": "1 Zombie Patient",
+        "desc": "Inside the fourth northern cell.",
+        "img": "/images/data/thumbnails/re9/zombie-patient.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-patient",
+        "cat": "enemies"
+      },
+      {
+        "title": "1 Zombie Patient",
+        "desc": "Inside the fourth southern cell.",
+        "img": "/images/data/thumbnails/re9/zombie-patient.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-patient",
+        "cat": "enemies"
+      },
+      {
+        "title": "Infected Blood (1\u00d740)",
+        "desc": "On the floor in the north west corner of the west end of the area.",
+        "img": "/images/data/thumbnails/re9/infected-blood.png",
+        "detail": "/resident-evil-requiem/crafting/infected-blood",
+        "cat": "crafting"
+      },
+      {
+        "title": "1 \u00d7 Scrap",
+        "desc": "On the bed inside the fifth northern cell.",
+        "img": "/images/data/thumbnails/re9/scrap.png",
+        "detail": "/resident-evil-requiem/crafting/scrap",
+        "cat": "crafting"
+      },
+      {
+        "title": "Infected Blood (1\u00d750)",
+        "desc": "On the floor inside the fifth northern cell.",
+        "img": "/images/data/thumbnails/re9/infected-blood.png",
+        "detail": "/resident-evil-requiem/crafting/infected-blood",
+        "cat": "crafting"
+      },
+      {
+        "title": "Unlocking the Cells",
+        "desc": "On the wall at the east end of the area.",
+        "img": "/images/data/thumbnails/re9/unlocking-the-cells.png",
+        "detail": "/resident-evil-requiem/files/unlocking-the-cells",
+        "cat": "files"
+      },
+      {
+        "title": "Joint Plug",
+        "desc": "In the power distributor at the east end of the area.",
+        "img": "/images/data/thumbnails/re9/joint-plug.png",
+        "detail": "/resident-evil-requiem/items/joint-plug",
+        "cat": "items"
+      },
+      {
+        "title": "The Girl",
+        "desc": "Appears in the middle of the area after acquiring the Joint Plug from the power distributor in this area.",
+        "img": "/images/data/thumbnails/re9/the-girl.png",
+        "detail": "/resident-evil-requiem/enemies/the-girl",
+        "cat": "enemies"
+      },
+      {
+        "title": "1 Zombie Patient",
+        "desc": "Breaks out of the second northern cell after acquiring the Forklift Key.",
+        "img": "/images/data/thumbnails/re9/zombie-patient.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-patient",
+        "cat": "enemies"
+      },
+      {
+        "title": "Infected Blood (1\u00d770)",
+        "desc": "On the floor of the second northern cell.",
+        "img": "/images/data/thumbnails/re9/infected-blood.png",
+        "detail": "/resident-evil-requiem/crafting/infected-blood",
+        "cat": "crafting"
+      },
+      {
+        "title": "1 Empty Injector",
+        "desc": "On the bed of the second northern cell.",
+        "img": "/images/data/thumbnails/re9/empty-injector.png",
+        "detail": "/resident-evil-requiem/crafting/empty-injector",
+        "cat": "crafting"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-basement/boiler-room": [
+      {
+        "title": "1 Green Herb",
+        "desc": "On the floor on the north side of the room.",
+        "img": "/images/data/thumbnails/re9/green-herb.png",
+        "detail": "/resident-evil-requiem/items/green-herb",
+        "cat": "items"
+      },
+      {
+        "title": "Lockpick",
+        "desc": "On the floor on the east side of the room.",
+        "img": "/images/data/thumbnails/re9/lockpick.png",
+        "detail": "/resident-evil-requiem/items/lockpick",
+        "cat": "items"
+      },
+      {
+        "title": "Infected Blood (1\u00d760)",
+        "desc": "On the floor inside the western fenced area.",
+        "img": "/images/data/thumbnails/re9/infected-blood.png",
+        "detail": "/resident-evil-requiem/crafting/infected-blood",
+        "cat": "crafting"
+      },
+      {
+        "title": "Square Socket Wrench",
+        "desc": "Inside the toolbox on the floor inside the western fenced area.",
+        "img": "/images/data/thumbnails/re9/square-socket-wrench.png",
+        "detail": "/resident-evil-requiem/items/square-socket-wrench",
+        "cat": "items"
+      },
+      {
+        "title": "1 Empty Bottle",
+        "desc": "Inside the toolbox on the floor inside the western fenced area.",
+        "img": "/images/data/thumbnails/re9/empty-bottle.png",
+        "detail": "/resident-evil-requiem/items/empty-bottle",
+        "cat": "items"
+      },
+      {
+        "title": "The Girl",
+        "desc": "Drops into the room after acquiring the Square Socket Wrench.",
+        "img": "/images/data/thumbnails/re9/the-girl.png",
+        "detail": "/resident-evil-requiem/enemies/the-girl",
+        "cat": "enemies"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-basement/security-room": [
+      {
+        "title": "Item Box",
+        "desc": "On the east side of the room.",
+        "img": "/images/data/thumbnails/re9/item-box.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/item-box",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "Save Point (Grace)",
+        "desc": "On the desk on the east side of the room.",
+        "img": "/images/data/thumbnails/re9/typewriter.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/save-point-grace",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "Operation to Eliminate \"The Girl\"",
+        "desc": "On the bench on the west side of the room.",
+        "img": "/images/data/thumbnails/re9/operation-to-eliminate-the-girl.png",
+        "detail": "/resident-evil-requiem/files/operation-to-eliminate-the-girl",
+        "cat": "files"
+      },
+      {
+        "title": "1 Ink Ribbon",
+        "desc": "On the desk on the east side of the room.",
+        "img": "/images/data/thumbnails/re9/ink-ribbon.png",
+        "detail": "/resident-evil-requiem/items/ink-ribbon",
+        "cat": "items"
+      },
+      {
+        "title": "1 Ink Ribbon Tin",
+        "desc": "On the desk on the east side of the room.",
+        "img": "/images/data/thumbnails/re9/ink-ribbon-tin.png",
+        "detail": "/resident-evil-requiem/crafting/ink-ribbon-tin",
+        "cat": "crafting"
+      },
+      {
+        "title": "1 Ink Ribbon Tin",
+        "desc": "On the cardboard boxes in the south west corner of the room.",
+        "img": "/images/data/thumbnails/re9/ink-ribbon-tin.png",
+        "detail": "/resident-evil-requiem/crafting/ink-ribbon-tin",
+        "cat": "crafting"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-basement/central-passage": [
+      {
+        "title": "1 Green Herb",
+        "desc": "On the floor opposite the door leading to the Security Room.",
+        "img": "/images/data/thumbnails/re9/green-herb.png",
+        "detail": "/resident-evil-requiem/items/green-herb",
+        "cat": "items"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-basement/bunkroom": [
+      {
+        "title": "2 Zombie Staff Members",
+        "desc": "Wandering around.",
+        "img": "/images/data/thumbnails/re9/zombie-staff-member.png",
+        "detail": "/resident-evil-requiem/enemies/zombie-staff-member",
+        "cat": "enemies"
+      },
+      {
+        "title": "Crafting Recipes - Molotov Cocktail",
+        "desc": "Inside the silver case on the small table in the middle of the room.",
+        "img": "/images/data/thumbnails/re9/crafting-recipe.png",
+        "detail": "/resident-evil-requiem/crafting/crafting-recipes-molotov-cocktail",
+        "cat": "crafting"
+      },
+      {
+        "title": "Infected Blood (1\u00d750)",
+        "desc": "On the floor next to the dead body in the south west corner of the room.",
+        "img": "/images/data/thumbnails/re9/infected-blood.png",
+        "detail": "/resident-evil-requiem/crafting/infected-blood",
+        "cat": "crafting"
+      },
+      {
+        "title": "Handgun Ammo (1\u00d76)",
+        "desc": "On the bunkbed on the south side of the room.",
+        "img": "/images/data/thumbnails/re9/handgun-ammo.png",
+        "detail": "/resident-evil-requiem/weaponry/handgun-ammo",
+        "cat": "weaponry"
+      },
+      {
+        "title": "Mr. Raccoon Memoriam",
+        "desc": "On the television on the south side of the room.",
+        "img": "/images/data/thumbnails/re9/mr-raccoon-memoriam.png",
+        "detail": "/resident-evil-requiem/miscellaneous-objects/mr-raccoon-memoriam",
+        "cat": "miscellaneous-objects"
+      },
+      {
+        "title": "1 \u00d7 Scrap",
+        "desc": "Inside the right locker on the east side of the room.",
+        "img": "/images/data/thumbnails/re9/scrap.png",
+        "detail": "/resident-evil-requiem/crafting/scrap",
+        "cat": "crafting"
+      },
+      {
+        "title": "1 \u00d7 Rare Metal",
+        "desc": "Inside the left locker on the east side of the room. You need a Lockpick to open it.",
+        "img": "/images/data/thumbnails/re9/rare-metal.png",
+        "detail": "/resident-evil-requiem/crafting/rare-metal",
+        "cat": "crafting"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-basement/elevator-passage": [
+      {
+        "title": "Staff Member's Last Words",
+        "desc": "On the ground next to the dead body in the middle of the north east cavern area.",
+        "img": "/images/data/thumbnails/re9/staff-members-last-words.png",
+        "detail": "/resident-evil-requiem/files/staff-members-last-words",
+        "cat": "files"
+      },
+      {
+        "title": "The Girl",
+        "desc": "Appears once you've rescued Emily and you're clearing the obstruction from inside the elevator.",
+        "img": "/images/data/thumbnails/re9/the-girl.png",
+        "detail": "/resident-evil-requiem/enemies/the-girl",
+        "cat": "enemies"
+      }
+    ],
+    "/resident-evil-requiem/maps/rhodes-hill-care-center/care-center-basement/fuel-storage": []
+  }
+}

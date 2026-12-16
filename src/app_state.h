@@ -5,6 +5,8 @@
 #include <stdint.h>
 
 #include "camera.h"
+#include "inventory.h"
+#include "items.h"
 #include "map_types.h"
 #include "nav.h"
 #include "player.h"
@@ -40,6 +42,11 @@ typedef struct AppState {
   IrPlayer player;
   IrRoute route;
   IrPlanState plan;
+  IrItemWorld item_world;
+  IrInventory inventory;
+  bool inventory_open;
+  int32_t hovered_item_id;
+  int32_t nearby_item_id;
 
   int selected_door_id;
   int hovered_door_id;
@@ -58,6 +65,10 @@ typedef struct AppState {
   float editor_y0;
   float editor_x1;
   float editor_y1;
+  float inv_x0;
+  float inv_y0;
+  float inv_x1;
+  float inv_y1;
 
   bool imgui_wants_mouse;
   bool imgui_wants_keyboard;

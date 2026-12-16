@@ -1,0 +1,75 @@
+#ifndef IR_INVENTORY_H
+#define IR_INVENTORY_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "items.h"
+
+#define IR_INV_COLS 4u
+#define IR_INV_BASE_ROWS 4u
+#define IR_INV_BASE_SLOTS (IR_INV_COLS * IR_INV_BASE_ROWS)
+#define IR_INV_MAX_ROWS 6u
+#define IR_INV_MAX_SLOTS (IR_INV_COLS * IR_INV_MAX_ROWS)
+
+typedef struct IrInvSlot {
+  bool occupied;
+  uint16_t def_id;
+  uint16_t quantity;
+  uint16_t loaded_ammo;
+  bool equipped;
+  bool upgraded;
+} IrInvSlot;
+
+typedef struct IrInventory {
+  IrInvSlot slots[IR_INV_MAX_SLOTS];
+  uint32_t capacity;
+
+  int32_t health;
+  int32_t max_health;
+  uint32_t blood_samples;
+  uint32_t blood_capacity;
+
+  bool has_blood_collector;
+  bool molotov_recipe_unlocked;
+  bool stabilizer_applied;
+  bool chairman_code_revealed;
+  uint32_t ink_ribbons_used;
+  uint32_t items_collected;
+
+  int32_t selected_slot;
+  int32_t combine_source_slot;
+  int32_t move_source_slot;
+  bool examining;
+
+  char status_msg[160];
+  float status_timer;
+} IrInventory;
+
+void inventory_init(IrInventory* inv);
+void inventory_tick(IrInventory* inv, float dt);
+
+/* Add item directly (used by map pickup and tests). Returns true if added/harvested. */
+bool inventory_add_item(IrInventory* inv, uint16_t def_id, uint16_t quantity);
+
+/* Collect a map item instance into the inventory. */
+bool inventory_pickup_map_item(IrInventory* inv, IrItemWorld* world,
+                               int32_t map_item_idx);
+
+/* Count currently occupied slots. */
+uint32_t inventory_used_slots(const IrInventory* inv);
+
+/* Authentic Resident Evil Requiem inventory actions. */
+bool inventory_use_slot(IrInventory* inv, int32_t slot_idx);
+bool inventory_equip_slot(IrInventory* inv, int32_t slot_idx);
+bool inventory_can_combine(const IrInventory* inv, int32_t slot_a,
+                           int32_t slot_b, const char** out_preview);
+bool inventory_combine_slots(IrInventory* inv, int32_t slot_a, int32_t slot_b);
+bool inventory_discard_slot(IrInventory* inv, int32_t slot_idx);
+bool inventory_swap_slots(IrInventory* inv, int32_t slot_a, int32_t slot_b);
+
+/* Health helper (allows testing/simulating damage & healing). */
+void inventory_damage_player(IrInventory* inv, int32_t amount);
+const char* inventory_health_condition(const IrInventory* inv);
+
+#endif

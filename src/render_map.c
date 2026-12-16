@@ -1,6 +1,7 @@
 #include <math.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "sokol_gfx.h"
@@ -9,6 +10,8 @@
 #include "sokol_fontstash.h"
 
 #include "camera.h"
+#include "item_atlas.h"
+#include "items.h"
 #include "math2d.h"
 #include "render_map.h"
 #include "theme.h"
@@ -1239,6 +1242,225 @@ static void emit_route_text(const MapStroke* stroke, const AppState* state,
   }
 }
 
+static float map_item_icon_px(const IrCamera* camera) {
+  const float ppw = camera_pixels_per_world(camera);
+  return ir_clampf(11.5f * ppw, 16.0f, 44.0f);
+}
+
+int32_t render_map_pick_item(const AppState* state, float logical_x,
+                             float logical_y) {
+  if (state == NULL || !state->map_loaded) {
+    return -1;
+  }
+  const float icon_px = map_item_icon_px(&state->camera);
+  const float hit_r = ir_maxf(12.0f, icon_px * 0.62f);
+  const float hit_r2 = hit_r * hit_r;
+  int32_t best = -1;
+  float best_d2 = hit_r2;
+  for (uint32_t i = 0; i < state->item_world.count; ++i) {
+    const IrMapItem* it = &state->item_world.items[i];
+    if (it->collected || (uint32_t)it->floor_id != state->active_floor) {
+      continue;
+    }
+    float sx = 0.0f;
+    float sy = 0.0f;
+    camera_world_to_screen(&state->camera, it->x, it->y, &sx, &sy);
+    const float dx = logical_x - sx;
+    const float dy = logical_y - sy;
+    const float d2 = dx * dx + dy * dy;
+    if (d2 <= best_d2) {
+      best_d2 = d2;
+      best = (int32_t)i;
+    }
+  }
+  return best;
+}
+
+static void emit_item_backings(const MapStroke* stroke, const AppState* state,
+                               uint32_t floor_id) {
+  const float icon_px = map_item_icon_px(stroke->camera);
+  const float half = icon_px * 0.5f;
+  const float ring_r = half * 0.96f;
+  const float vw = stroke->camera->viewport_w;
+  const float vh = stroke->camera->viewport_h;
+  const IrRgba backing = { 16, 18, 24, 210 };
+
+  for (uint32_t i = 0; i < state->item_world.count; ++i) {
+    const IrMapItem* it = &state->item_world.items[i];
+    if (it->collected || (uint32_t)it->floor_id != floor_id) {
+      continue;
+    }
+    float sx = 0.0f;
+    float sy = 0.0f;
+    camera_world_to_screen(stroke->camera, it->x, it->y, &sx, &sy);
+    if (sx < -48.0f || sy < -48.0f || sx > vw + 48.0f || sy > vh + 48.0f) {
+      continue;
+    }
+    const bool hovered = (int32_t)i == state->hovered_item_id;
+    const bool nearby = (int32_t)i == state->nearby_item_id;
+    const float disc_r = hovered ? ring_r * 1.18f : ring_r;
+    const int segs = 14;
+    set_color(backing);
+    for (int s = 0; s < segs; ++s) {
+      const float a0 = (float)s * (2.0f * IR_PI / (float)segs);
+      const float a1 = (float)(s + 1) * (2.0f * IR_PI / (float)segs);
+      sgl_v2f(sx, sy);
+      sgl_v2f(sx + cosf(a0) * disc_r, sy + sinf(a0) * disc_r);
+      sgl_v2f(sx + cosf(a1) * disc_r, sy + sinf(a1) * disc_r);
+    }
+    if (hovered || nearby) {
+      const IrRgba rcol = hovered ? DRACULA_CYAN : DRACULA_GREEN;
+      const float rr = hovered ? disc_r + 1.8f : disc_r + 1.2f;
+      const float thick = hovered ? 2.0f : 1.6f;
+      for (int s = 0; s < segs; ++s) {
+        const float a0 = (float)s * (2.0f * IR_PI / (float)segs);
+        const float a1 = (float)(s + 1) * (2.0f * IR_PI / (float)segs);
+        emit_screen_segment(stroke,
+                            sx + cosf(a0) * rr, sy + sinf(a0) * rr,
+                            sx + cosf(a1) * rr, sy + sinf(a1) * rr,
+                            thick, 0.3f, rcol);
+      }
+    }
+  }
+}
+
+static void emit_item_icons(const MapStroke* stroke, const AppState* state,
+                            uint32_t floor_id) {
+  if (!item_atlas_ready()) {
+    return;
+  }
+  const float icon_px = map_item_icon_px(stroke->camera);
+  const float vw = stroke->camera->viewport_w;
+  const float vh = stroke->camera->viewport_h;
+
+  sgl_push_pipeline();
+  sgl_load_pipeline(item_atlas_sgl_pipeline());
+  sgl_enable_texture();
+  sgl_texture(item_atlas_view(), item_atlas_sampler());
+  sgl_begin_triangles();
+  sgl_c4f(1.0f, 1.0f, 1.0f, 1.0f);
+
+  for (uint32_t i = 0; i < state->item_world.count; ++i) {
+    const IrMapItem* it = &state->item_world.items[i];
+    if (it->collected || (uint32_t)it->floor_id != floor_id) {
+      continue;
+    }
+    const IrItemDef* def = items_get_def(it->def_id);
+    if (def == NULL) {
+      continue;
+    }
+    float sx = 0.0f;
+    float sy = 0.0f;
+    camera_world_to_screen(stroke->camera, it->x, it->y, &sx, &sy);
+    if (sx < -48.0f || sy < -48.0f || sx > vw + 48.0f || sy > vh + 48.0f) {
+      continue;
+    }
+    const bool hovered = (int32_t)i == state->hovered_item_id;
+    const float half = hovered ? icon_px * 0.58f : icon_px * 0.50f;
+    const float x0 = sx - half;
+    const float y0 = sy - half;
+    const float x1 = sx + half;
+    const float y1 = sy + half;
+
+    sgl_v2f_t2f(x0, y0, def->u0, def->v0);
+    sgl_v2f_t2f(x1, y0, def->u1, def->v0);
+    sgl_v2f_t2f(x1, y1, def->u1, def->v1);
+
+    sgl_v2f_t2f(x0, y0, def->u0, def->v0);
+    sgl_v2f_t2f(x1, y1, def->u1, def->v1);
+    sgl_v2f_t2f(x0, y1, def->u0, def->v1);
+  }
+
+  sgl_end();
+  sgl_disable_texture();
+  sgl_pop_pipeline();
+}
+
+static void emit_item_hover_tooltip(const MapStroke* stroke,
+                                    const AppState* state, FONScontext* fons,
+                                    int font_id) {
+  if (state->inventory_open || state->show_quit_modal ||
+      state->hovered_item_id < 0 ||
+      (uint32_t)state->hovered_item_id >= state->item_world.count) {
+    return;
+  }
+  const IrMapItem* it = &state->item_world.items[state->hovered_item_id];
+  if (it->collected || (uint32_t)it->floor_id != state->active_floor) {
+    return;
+  }
+  const IrItemDef* def = items_get_def(it->def_id);
+  if (def == NULL) {
+    return;
+  }
+
+  char title[96];
+  if (it->quantity > 1u) {
+    snprintf(title, sizeof(title), "%s (x%u)", def->name,
+             (unsigned)it->quantity);
+  } else {
+    snprintf(title, sizeof(title), "%s", def->name);
+  }
+
+  const bool can_pick =
+      state->player.floor_id == it->floor_id &&
+      hypotf(state->player.x - it->x, state->player.y - it->y) <=
+          IR_ITEM_PICKUP_RADIUS + 8.0f;
+  const char* sub = can_pick ? "[E] or Click to Pick Up" : it->room_name;
+
+  float title_w = (float)strlen(title) * 8.5f;
+  float sub_w = sub != NULL ? (float)strlen(sub) * 7.0f : 0.0f;
+  if (fons != NULL && font_id != FONS_INVALID) {
+    fonsSetFont(fons, font_id);
+    fonsSetSize(fons, 14.0f);
+    title_w = fonsTextBounds(fons, 0.0f, 0.0f, title, NULL, NULL);
+    if (sub != NULL && sub[0] != '\0') {
+      fonsSetSize(fons, 12.0f);
+      sub_w = fonsTextBounds(fons, 0.0f, 0.0f, sub, NULL, NULL);
+    }
+  }
+  const float box_w = ir_maxf(title_w, sub_w) + 20.0f;
+  const float box_h = (sub != NULL && sub[0] != '\0') ? 44.0f : 28.0f;
+
+  float bx = state->mouse_x + 16.0f;
+  float by = state->mouse_y - box_h - 10.0f;
+  if (bx + box_w > stroke->camera->viewport_w - 10.0f) {
+    bx = state->mouse_x - box_w - 16.0f;
+  }
+  if (bx < 10.0f) {
+    bx = 10.0f;
+  }
+  if (by < 10.0f) {
+    by = state->mouse_y + 18.0f;
+  }
+
+  sgl_begin_triangles();
+  emit_quad_xy(bx, by, bx + box_w, by, bx + box_w, by + box_h, bx, by + box_h,
+               DRACULA_BG);
+  const IrRgba bcol = can_pick ? DRACULA_GREEN : DRACULA_PURPLE;
+  emit_screen_segment(stroke, bx, by, bx + box_w, by, 1.4f, 0.5f, bcol);
+  emit_screen_segment(stroke, bx + box_w, by, bx + box_w, by + box_h, 1.4f,
+                      0.5f, bcol);
+  emit_screen_segment(stroke, bx + box_w, by + box_h, bx, by + box_h, 1.4f,
+                      0.5f, bcol);
+  emit_screen_segment(stroke, bx, by + box_h, bx, by, 1.4f, 0.5f, bcol);
+  sgl_end();
+
+  if (fons != NULL && font_id != FONS_INVALID) {
+    fonsSetFont(fons, font_id);
+    fonsSetAlign(fons, FONS_ALIGN_LEFT | FONS_ALIGN_MIDDLE);
+    fonsSetSize(fons, 14.0f);
+    fonsSetColor(fons, sfons_rgba(DRACULA_FG.r, DRACULA_FG.g, DRACULA_FG.b,
+                                  DRACULA_FG.a));
+    fonsDrawText(fons, bx + 10.0f, by + 14.0f, title, NULL);
+    if (sub != NULL && sub[0] != '\0') {
+      const IrRgba scol = can_pick ? DRACULA_GREEN : DRACULA_COMMENT;
+      fonsSetSize(fons, 12.0f);
+      fonsSetColor(fons, sfons_rgba(scol.r, scol.g, scol.b, scol.a));
+      fonsDrawText(fons, bx + 10.0f, by + 31.0f, sub, NULL);
+    }
+  }
+}
+
 void render_map_draw(const AppState* state, FONScontext* fons, int font_id) {
   if (state == NULL || !state->map_loaded) {
     return;
@@ -1270,7 +1492,10 @@ void render_map_draw(const AppState* state, FONScontext* fons, int font_id) {
   emit_door_brackets(&stroke, floor_id);
   emit_debug_overlays(&stroke, floor_id);
   emit_route_curves(&stroke, state, floor_id);
+  emit_item_backings(&stroke, state, floor_id);
   sgl_end();
+
+  emit_item_icons(&stroke, state, floor_id);
 
   emit_labels(&stroke, floor_id, fons, font_id);
 
@@ -1284,4 +1509,6 @@ void render_map_draw(const AppState* state, FONScontext* fons, int font_id) {
   emit_player_arrow(&stroke, state);
   emit_player_debug_overlay(&stroke, state);
   sgl_end();
+
+  emit_item_hover_tooltip(&stroke, state, fons, font_id);
 }

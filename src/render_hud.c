@@ -1,6 +1,7 @@
 #include <math.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdio.h>
 
 #include "sokol_gfx.h"
 #include "sokol_gl.h"
@@ -8,12 +9,15 @@
 #include "sokol_fontstash.h"
 
 #include "camera.h"
+#include "inventory.h"
+#include "items.h"
 #include "math2d.h"
 #include "render_hud.h"
 #include "theme.h"
 
 #define IR_HUD_BUTTON_W 64.0f
 #define IR_HUD_BUTTON_H 32.0f
+#define IR_HUD_INV_BUTTON_W 122.0f
 #define IR_HUD_BUTTON_GAP 8.0f
 #define IR_HUD_PAD 8.0f
 #define IR_HUD_MARGIN_X 16.0f
@@ -34,17 +38,20 @@ typedef struct HudLayout {
   float panel_h;
   float button_y;
   float button_x0;
+  float inv_x;
 } HudLayout;
 
 static HudLayout hud_layout(const IrCamera* camera) {
   HudLayout l;
   const float viewport_h = camera != NULL ? camera->viewport_h : 900.0f;
-  l.panel_w = IR_HUD_PAD * 2.0f + IR_HUD_BUTTON_W * 4.0f + IR_HUD_BUTTON_GAP * 3.0f;
+  l.panel_w = IR_HUD_PAD * 2.0f + IR_HUD_BUTTON_W * 4.0f +
+              IR_HUD_BUTTON_GAP * 4.0f + IR_HUD_INV_BUTTON_W;
   l.panel_h = IR_HUD_PAD * 2.0f + IR_HUD_BUTTON_H;
   l.panel_x = IR_HUD_MARGIN_X;
   l.panel_y = viewport_h - IR_HUD_MARGIN_BOTTOM - l.panel_h;
   l.button_y = l.panel_y + IR_HUD_PAD;
   l.button_x0 = l.panel_x + IR_HUD_PAD;
+  l.inv_x = l.button_x0 + 4.0f * (IR_HUD_BUTTON_W + IR_HUD_BUTTON_GAP);
   return l;
 }
 
@@ -157,6 +164,10 @@ int render_hud_hit_test(const IrCamera* camera, float logical_x, float logical_y
       return i;
     }
   }
+  if (logical_x >= l.inv_x && logical_x <= l.inv_x + IR_HUD_INV_BUTTON_W &&
+      logical_y >= l.button_y && logical_y <= l.button_y + IR_HUD_BUTTON_H) {
+    return IR_HUD_HIT_INV;
+  }
   return IR_HUD_HIT_BAR;
 }
 
@@ -237,6 +248,63 @@ void render_hud_draw(const AppState* state, FONScontext* fons, int font_id) {
                DRACULA_YELLOW);
     }
   }
+
+  /* Inventory toggle button in bottom-left HUD bar */
+  if (state->inventory_open) {
+    hud_quad(l.inv_x, l.button_y, IR_HUD_INV_BUTTON_W, IR_HUD_BUTTON_H,
+             DRACULA_CURRENT);
+    hud_rect_outline(l.inv_x, l.button_y, IR_HUD_INV_BUTTON_W, IR_HUD_BUTTON_H,
+                     1.6f, DRACULA_GREEN);
+  } else {
+    hud_quad(l.inv_x, l.button_y, IR_HUD_INV_BUTTON_W, IR_HUD_BUTTON_H,
+             DRACULA_BG);
+    hud_rect_outline(l.inv_x, l.button_y, IR_HUD_INV_BUTTON_W, IR_HUD_BUTTON_H,
+                     1.0f, DRACULA_COMMENT);
+  }
+
+  /* Optional bottom-center pickup / inventory toast pill */
+  char toast_buf[180];
+  toast_buf[0] = '\0';
+  bool toast_is_pickup = false;
+  if (!state->inventory_open && !plan_mode) {
+    if (state->inventory.status_timer > 0.0f &&
+        state->inventory.status_msg[0] != '\0') {
+      snprintf(toast_buf, sizeof(toast_buf), "%s", state->inventory.status_msg);
+    } else if (state->nearby_item_id >= 0 &&
+               (uint32_t)state->nearby_item_id < state->item_world.count) {
+      const IrMapItem* nit = &state->item_world.items[state->nearby_item_id];
+      const IrItemDef* ndef = items_get_def(nit->def_id);
+      if (ndef != NULL) {
+        toast_is_pickup = true;
+        if (nit->quantity > 1u) {
+          snprintf(toast_buf, sizeof(toast_buf), "[E] Pick Up %s (x%u)",
+                   ndef->name, (unsigned)nit->quantity);
+        } else {
+          snprintf(toast_buf, sizeof(toast_buf), "[E] Pick Up %s", ndef->name);
+        }
+      }
+    }
+  }
+  float toast_x = 0.0f;
+  float toast_y = l.panel_y + 8.0f;
+  float toast_w = 0.0f;
+  const float toast_h = 32.0f;
+  if (toast_buf[0] != '\0') {
+    float tw = 240.0f;
+    if (fons != NULL && font_id != FONS_INVALID) {
+      fonsSetFont(fons, font_id);
+      fonsSetSize(fons, 14.0f);
+      tw = fonsTextBounds(fons, 0.0f, 0.0f, toast_buf, NULL, NULL);
+    }
+    toast_w = tw + 28.0f;
+    toast_x = (state->camera.viewport_w - toast_w) * 0.5f;
+    if (toast_x < l.panel_x + l.panel_w + 16.0f) {
+      toast_x = l.panel_x + l.panel_w + 16.0f;
+    }
+    hud_quad(toast_x, toast_y, toast_w, toast_h, DRACULA_BG);
+    hud_rect_outline(toast_x, toast_y, toast_w, toast_h, 1.4f,
+                     toast_is_pickup ? DRACULA_GREEN : DRACULA_CYAN);
+  }
   sgl_end();
 
   if (fons != NULL && font_id != FONS_INVALID) {
@@ -273,6 +341,22 @@ void render_hud_draw(const AppState* state, FONScontext* fons, int font_id) {
       fonsSetColor(fons, sfons_rgba(lcol.r, lcol.g, lcol.b, lcol.a));
       fonsDrawText(fons, bx + IR_HUD_BUTTON_W * 0.5f,
                    l.button_y + IR_HUD_BUTTON_H * 0.5f, label, NULL);
+    }
+    char inv_label[32];
+    snprintf(inv_label, sizeof(inv_label), "INV %u/%u [I]",
+             (unsigned)inventory_used_slots(&state->inventory),
+             (unsigned)state->inventory.capacity);
+    const IrRgba icol = state->inventory_open ? DRACULA_GREEN : DRACULA_FG;
+    fonsSetSize(fons, 13.0f);
+    fonsSetColor(fons, sfons_rgba(icol.r, icol.g, icol.b, icol.a));
+    fonsDrawText(fons, l.inv_x + IR_HUD_INV_BUTTON_W * 0.5f,
+                 l.button_y + IR_HUD_BUTTON_H * 0.5f, inv_label, NULL);
+    if (toast_buf[0] != '\0') {
+      const IrRgba tcol = toast_is_pickup ? DRACULA_GREEN : DRACULA_FG;
+      fonsSetSize(fons, 14.0f);
+      fonsSetColor(fons, sfons_rgba(tcol.r, tcol.g, tcol.b, tcol.a));
+      fonsDrawText(fons, toast_x + toast_w * 0.5f, toast_y + toast_h * 0.5f,
+                   toast_buf, NULL);
     }
     if (plan_mode) {
       fonsSetFont(fons, font_id);

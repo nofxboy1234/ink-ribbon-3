@@ -17,6 +17,10 @@
 #include "camera.h"
 #include "collision.h"
 #include "debug_ui.h"
+#include "inventory.h"
+#include "inventory_ui.h"
+#include "item_atlas.h"
+#include "items.h"
 #include "map_io.h"
 #include "math2d.h"
 #include "plan_mode.h"
@@ -282,6 +286,7 @@ static void init(void) {
   });
 
   debug_ui_apply_dracula_theme();
+  (void)item_atlas_init();
 
   g_fons = sfons_create(&(sfons_desc_t){
     .width = 2048,
@@ -324,6 +329,15 @@ static void init(void) {
   g_state.editor_y0 = 0.0f;
   g_state.editor_x1 = 0.0f;
   g_state.editor_y1 = 0.0f;
+  g_state.inv_x0 = 0.0f;
+  g_state.inv_y0 = 0.0f;
+  g_state.inv_x1 = 0.0f;
+  g_state.inv_y1 = 0.0f;
+  g_state.inventory_open = false;
+  g_state.hovered_item_id = -1;
+  g_state.nearby_item_id = -1;
+  items_world_init(&g_state.item_world);
+  inventory_init(&g_state.inventory);
   g_state.dpi_scale = sapp_dpi_scale();
   if (!(g_state.dpi_scale > 0.0f)) {
     g_state.dpi_scale = 1.0f;
@@ -387,10 +401,12 @@ static void frame(void) {
   if (state->debug_open && igGetIO()->WantTextInput) {
     clear_move_keys();
   }
-  if (state->mode == IR_MODE_PLAN || state->show_quit_modal) {
+  if (state->mode == IR_MODE_PLAN || state->show_quit_modal ||
+      state->inventory_open) {
     clear_move_keys();
   }
-  if (state->mode != IR_MODE_PLAN && !state->show_quit_modal) {
+  if (state->mode != IR_MODE_PLAN && !state->show_quit_modal &&
+      !state->inventory_open) {
     state->sim_accumulator += frame_dt;
     int steps = 0;
     while (state->sim_accumulator >= IR_FIXED_DT && steps < IR_MAX_SIM_STEPS) {
@@ -405,6 +421,8 @@ static void frame(void) {
     state->sim_accumulator = 0.0f;
   }
 
+  inventory_tick(&state->inventory, frame_dt);
+
   if (state->saved_toast_timer > 0.0f) {
     state->saved_toast_timer -= frame_dt;
     if (state->saved_toast_timer < 0.0f) {
@@ -414,12 +432,27 @@ static void frame(void) {
 
   camera_set_viewport(&state->camera, sapp_widthf(), sapp_heightf(),
                       state->dpi_scale);
+  if (state->map_loaded) {
+    state->nearby_item_id = items_find_nearest_uncollected(
+        &state->item_world, state->player.floor_id, state->player.x,
+        state->player.y, IR_ITEM_PICKUP_RADIUS);
+  } else {
+    state->nearby_item_id = -1;
+  }
   if (state->map_loaded && state->debug_open &&
-      !state->show_quit_modal && !state->imgui_wants_mouse) {
+      !state->show_quit_modal && !state->inventory_open &&
+      !state->imgui_wants_mouse) {
     state->hovered_door_id =
         render_map_pick_door(state, state->mouse_x, state->mouse_y);
   } else {
     state->hovered_door_id = -1;
+  }
+  if (state->map_loaded && !state->show_quit_modal && !state->inventory_open &&
+      !state->imgui_wants_mouse) {
+    state->hovered_item_id =
+        render_map_pick_item(state, state->mouse_x, state->mouse_y);
+  } else {
+    state->hovered_item_id = -1;
   }
   const float logical_w = state->camera.viewport_w;
   const float logical_h = state->camera.viewport_h;
@@ -447,6 +480,7 @@ static void frame(void) {
     .dpi_scale = state->dpi_scale,
   });
   debug_ui_build(state);
+  inventory_ui_build(state);
   simgui_flush();
 
   sg_begin_pass(&(sg_pass){
@@ -469,6 +503,7 @@ static void cleanup(void) {
     ir_map_free(&g_state.map);
     g_state.map_loaded = false;
   }
+  item_atlas_shutdown();
   if (g_fons) {
     sfons_destroy(g_fons);
     g_fons = NULL;
@@ -517,22 +552,28 @@ static void event(const sapp_event* ev) {
       g_state.editor_x1 > g_state.editor_x0 &&
       mouse_x >= g_state.editor_x0 && mouse_x <= g_state.editor_x1 &&
       mouse_y >= g_state.editor_y0 && mouse_y <= g_state.editor_y1;
+  const bool over_inventory =
+      g_state.inventory_open &&
+      g_state.inv_x1 > g_state.inv_x0 &&
+      mouse_x >= g_state.inv_x0 && mouse_x <= g_state.inv_x1 &&
+      mouse_y >= g_state.inv_y0 && mouse_y <= g_state.inv_y1;
   if (ev->type == SAPP_EVENTTYPE_MOUSE_MOVE &&
-      g_state.debug_open && !over_editor) {
+      g_state.debug_open && !over_editor && !over_inventory) {
     /* Clear the previous frame's ImGui hover flag when leaving the editor so
        an immediate click on the map is not dropped by the one-frame lag. */
     g_state.imgui_wants_mouse = false;
   }
   const bool imgui_blocks_mouse =
-      modal_open ||
+      modal_open || g_state.inventory_open ||
       (g_state.debug_open &&
        (over_editor || g_state.imgui_wants_mouse));
   const bool imgui_blocks_keys =
       modal_open || want_text_input;
   const bool play_controls_allowed =
       g_state.mode == IR_MODE_PLAY && !modal_open && !want_text_input &&
-      !imgui_blocks_keys;
-  if (g_state.mode == IR_MODE_PLAN || modal_open || want_text_input) {
+      !g_state.inventory_open && !imgui_blocks_keys;
+  if (g_state.mode == IR_MODE_PLAN || modal_open || want_text_input ||
+      g_state.inventory_open) {
     clear_move_keys();
   }
   if (ev->type == SAPP_EVENTTYPE_KEY_DOWN && !ev->key_repeat &&
@@ -566,7 +607,38 @@ static void event(const sapp_event* ev) {
       (void)app_state_save_map(&g_state);
     } else if (!imgui_blocks_keys) {
       switch (ev->key_code) {
+        case SAPP_KEYCODE_I:
+        case SAPP_KEYCODE_TAB:
+          g_state.inventory_open = !g_state.inventory_open;
+          if (!g_state.inventory_open) {
+            g_state.inventory.combine_source_slot = -1;
+            g_state.inventory.move_source_slot = -1;
+          }
+          reset_input_state();
+          break;
+        case SAPP_KEYCODE_E:
+        case SAPP_KEYCODE_F:
+          if (!g_state.inventory_open && g_state.mode == IR_MODE_PLAY) {
+            int32_t pick = g_state.nearby_item_id;
+            if (pick < 0 && g_state.hovered_item_id >= 0 &&
+                (uint32_t)g_state.hovered_item_id < g_state.item_world.count) {
+              const IrMapItem* hit = &g_state.item_world.items[g_state.hovered_item_id];
+              if (!hit->collected && hit->floor_id == g_state.player.floor_id &&
+                  hypotf(hit->x - g_state.player.x, hit->y - g_state.player.y) <=
+                      IR_ITEM_PICKUP_RADIUS + 8.0f) {
+                pick = g_state.hovered_item_id;
+              }
+            }
+            if (pick >= 0) {
+              (void)inventory_pickup_map_item(&g_state.inventory,
+                                              &g_state.item_world, pick);
+            }
+          }
+          break;
         case SAPP_KEYCODE_P:
+          if (g_state.inventory_open) {
+            break;
+          }
           if (g_state.mode == IR_MODE_PLAY) {
             player_auto_cancel(&g_state.player);
             g_state.mode = IR_MODE_PLAN;
@@ -581,7 +653,12 @@ static void event(const sapp_event* ev) {
           }
           break;
         case SAPP_KEYCODE_ESCAPE:
-          if (g_state.mode == IR_MODE_PLAN) {
+          if (g_state.inventory_open) {
+            g_state.inventory_open = false;
+            g_state.inventory.combine_source_slot = -1;
+            g_state.inventory.move_source_slot = -1;
+            reset_input_state();
+          } else if (g_state.mode == IR_MODE_PLAN) {
             g_state.mode = IR_MODE_PLAY;
             g_state.plan.dragging = false;
             g_state.plan.drag_index = -1;
@@ -657,6 +734,8 @@ static void event(const sapp_event* ev) {
           g_input.panning = false;
           if (hit >= 0) {
             app_state_select_floor(&g_state, (uint32_t)hit);
+          } else if (hit == IR_HUD_HIT_INV) {
+            g_state.inventory_open = !g_state.inventory_open;
           }
           consumed = true;
         }
@@ -727,14 +806,29 @@ static void event(const sapp_event* ev) {
       g_input.panning = false;
       g_input.hud_capture = false;
     } else {
-    if (!modal_open && g_state.debug_open &&
+    if (!modal_open && !g_state.inventory_open &&
         g_state.mode == IR_MODE_PLAY &&
         g_input.pan_pressed && !g_input.panning && !g_input.hud_capture) {
       const float tdx = mouse_x - g_input.press_x;
       const float tdy = mouse_y - g_input.press_y;
       if (tdx * tdx + tdy * tdy <= 25.0f) {
-        g_state.selected_door_id =
-            render_map_pick_door(&g_state, mouse_x, mouse_y);
+        bool picked_item = false;
+        const int32_t item_hit =
+            render_map_pick_item(&g_state, mouse_x, mouse_y);
+        if (item_hit >= 0 && (uint32_t)item_hit < g_state.item_world.count) {
+          const IrMapItem* it = &g_state.item_world.items[item_hit];
+          if (!it->collected && it->floor_id == g_state.player.floor_id &&
+              hypotf(it->x - g_state.player.x, it->y - g_state.player.y) <=
+                  IR_ITEM_PICKUP_RADIUS + 8.0f) {
+            (void)inventory_pickup_map_item(&g_state.inventory,
+                                            &g_state.item_world, item_hit);
+            picked_item = true;
+          }
+        }
+        if (!picked_item && g_state.debug_open) {
+          g_state.selected_door_id =
+              render_map_pick_door(&g_state, mouse_x, mouse_y);
+        }
       }
     }
     if (g_state.mode == IR_MODE_PLAN && g_input.plan_press &&
@@ -796,7 +890,7 @@ static void event(const sapp_event* ev) {
                         (float)ev->framebuffer_height, g_state.dpi_scale);
   }
 
-  if (g_state.debug_open || g_state.show_quit_modal) {
+  if (g_state.debug_open || g_state.show_quit_modal || g_state.inventory_open) {
     simgui_handle_event(ev);
   }
 }

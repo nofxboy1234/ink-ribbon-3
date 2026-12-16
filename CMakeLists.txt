@@ -55,6 +55,7 @@ target_include_directories(sokol_impl SYSTEM PUBLIC
   ${IR_THIRD_PARTY_DIR}/sokol
   ${IR_THIRD_PARTY_DIR}/sokol/util
   ${IR_THIRD_PARTY_DIR}/fontstash
+  ${IR_THIRD_PARTY_DIR}/stb
   ${IR_THIRD_PARTY_DIR}/dcimgui/src
 )
 target_compile_definitions(sokol_impl PRIVATE _POSIX_C_SOURCE=200809L)
@@ -66,12 +67,14 @@ add_library(map_io STATIC src/map_io.c)
 target_include_directories(map_io PUBLIC src)
 target_compile_options(map_io PRIVATE ${IR_STRICT_C_FLAGS})
 
-# Player movement, swept circle-vs-segment collision, and floor transitions.
+# Player movement, swept circle-vs-segment collision, items, inventory, and floor transitions.
 add_library(ir_sim STATIC
   src/collision.c
   src/player.c
   src/nav.c
   src/plan_mode.c
+  src/items.c
+  src/inventory.c
 )
 target_include_directories(ir_sim PUBLIC src)
 target_compile_options(ir_sim PRIVATE ${IR_STRICT_C_FLAGS})
@@ -80,6 +83,8 @@ target_link_libraries(ir_sim PUBLIC m)
 add_executable(ink_ribbon
   src/main.c
   src/camera.c
+  src/item_atlas.c
+  src/inventory_ui.c
   src/render_map.c
   src/render_hud.c
   src/debug_ui.c
@@ -127,3 +132,8 @@ target_link_libraries(test_nav PRIVATE ir_sim map_io)
 target_include_directories(test_nav PRIVATE ${IR_THIRD_PARTY_DIR}/sokol)
 target_compile_options(test_nav PRIVATE ${IR_STRICT_C_FLAGS})
 add_test(NAME test_nav COMMAND test_nav)
+
+add_executable(test_inventory tests/test_inventory.c)
+target_link_libraries(test_inventory PRIVATE ir_sim map_io)
+target_compile_options(test_inventory PRIVATE ${IR_STRICT_C_FLAGS})
+add_test(NAME test_inventory COMMAND test_inventory)

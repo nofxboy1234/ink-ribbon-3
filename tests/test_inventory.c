@@ -1,0 +1,173 @@
+#include <math.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "inventory.h"
+#include "items.h"
+#include "items_data.h"
+#include "map_io.h"
+#include "nav.h"
+
+static int g_failures = 0;
+
+#define CHECK(expr)                                                      \
+  do {                                                                   \
+    if (!(expr)) {                                                       \
+      printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #expr);             \
+      g_failures += 1;                                                   \
+    }                                                                    \
+  } while (0)
+
+static void test_world_spawns_valid(void) {
+  IrMap map;
+  CHECK(ir_map_load(&map, "data/care_center.irmap") ||
+        ir_map_load(&map, "../data/care_center.irmap"));
+
+  IrItemWorld world;
+  items_world_init(&world);
+  CHECK(world.count == IR_MAP_ITEM_COUNT);
+  CHECK(world.count >= 200u);
+
+  uint32_t per_floor[4] = { 0, 0, 0, 0 };
+  for (uint32_t i = 0; i < world.count; ++i) {
+    const IrMapItem* it = &world.items[i];
+    CHECK(it->floor_id < 4u);
+    CHECK(items_get_def(it->def_id) != NULL);
+    CHECK(it->quantity >= 1u);
+    CHECK(!it->collected);
+    CHECK(isfinite(it->x) && isfinite(it->y));
+    int32_t tri = -1;
+    float cx = 0.0f;
+    float cy = 0.0f;
+    CHECK(nav_find_triangle(&map, it->floor_id, it->x, it->y, 0.0f,
+                            &tri, &cx, &cy));
+    CHECK(tri >= 0);
+    if (it->floor_id < 4u) {
+      per_floor[it->floor_id] += 1u;
+    }
+  }
+  CHECK(per_floor[0] > 0u);
+  CHECK(per_floor[1] > 0u);
+  CHECK(per_floor[2] > 0u);
+  CHECK(per_floor[3] > 0u);
+
+  ir_map_free(&map);
+}
+
+static void test_4x4_capacity_and_hip_pouch(void) {
+  IrInventory inv;
+  inventory_init(&inv);
+  CHECK(inv.capacity == 16u);
+  CHECK(inventory_used_slots(&inv) == 0u);
+
+  /* Fill all 16 slots with non-stacking Green Herbs. */
+  for (uint32_t i = 0; i < 16u; ++i) {
+    CHECK(inventory_add_item(&inv, IR_ITEM_GREEN_HERB, 1u));
+  }
+  CHECK(inventory_used_slots(&inv) == 16u);
+  /* 17th non-stacking item must fail when 4x4 grid is full. */
+  CHECK(!inventory_add_item(&inv, IR_ITEM_GREEN_HERB, 1u));
+
+  /* Discard one slot, add Hip Pouch, use Hip Pouch -> expands 16 -> 18 slots! */
+  CHECK(inventory_discard_slot(&inv, 15));
+  CHECK(inventory_used_slots(&inv) == 15u);
+  CHECK(inventory_add_item(&inv, IR_ITEM_HIP_POUCH, 1u));
+  CHECK(inventory_use_slot(&inv, 15));
+  CHECK(inv.capacity == 18u);
+  CHECK(inventory_used_slots(&inv) == 15u);
+}
+
+static void test_actions_and_recipes(void) {
+  IrInventory inv;
+  inventory_init(&inv);
+
+  /* Healing & Herb combination: G + G -> G+G; G+G + G -> G+G+G */
+  CHECK(inventory_add_item(&inv, IR_ITEM_GREEN_HERB, 1u));
+  CHECK(inventory_add_item(&inv, IR_ITEM_GREEN_HERB, 1u));
+  CHECK(inventory_add_item(&inv, IR_ITEM_GREEN_HERB, 1u));
+  const char* preview = NULL;
+  CHECK(inventory_can_combine(&inv, 0, 1, &preview));
+  CHECK(inventory_combine_slots(&inv, 0, 1));
+  CHECK(inv.slots[0].def_id == IR_ITEM_MIXED_HERB_GG);
+  CHECK(!inv.slots[1].occupied);
+
+  CHECK(inventory_combine_slots(&inv, 0, 2));
+  CHECK(inv.slots[0].def_id == IR_ITEM_MIXED_HERB_GGG);
+
+  /* Cannot use healing when already full HP. */
+  CHECK(!inventory_use_slot(&inv, 0));
+  inventory_damage_player(&inv, 65);
+  CHECK(inv.health == 35);
+  CHECK(strcmp(inventory_health_condition(&inv), "CAUTION") == 0);
+  CHECK(inventory_use_slot(&inv, 0));
+  CHECK(inv.health == 100);
+  CHECK(strcmp(inventory_health_condition(&inv), "FINE") == 0);
+  CHECK(!inv.slots[0].occupied);
+
+  /* Blood Collector crafting: Scrap + 40 Blood -> Handgun Ammo x8 */
+  CHECK(inventory_add_item(&inv, IR_ITEM_BLOOD_COLLECTOR, 1u));
+  CHECK(inv.has_blood_collector);
+  CHECK(inventory_add_item(&inv, IR_ITEM_INFECTED_BLOOD, 60u));
+  CHECK(inv.blood_samples == 60u);
+  CHECK(inventory_add_item(&inv, IR_ITEM_SCRAP, 1u));
+  CHECK(inventory_combine_slots(&inv, 0, 1));
+  CHECK(inv.blood_samples == 20u);
+  CHECK(inv.slots[1].def_id == IR_ITEM_HANDGUN_AMMO);
+  CHECK(inv.slots[1].quantity == 8u);
+
+  /* Equip, Reload & Compensator */
+  CHECK(inventory_add_item(&inv, IR_ITEM_B934, 1u));
+  CHECK(inventory_equip_slot(&inv, 2));
+  CHECK(inv.slots[2].equipped);
+  inv.slots[2].loaded_ammo = 4u;
+  CHECK(inventory_combine_slots(&inv, 1, 2));
+  CHECK(inv.slots[2].loaded_ammo == 12u);
+  CHECK(!inv.slots[1].occupied);
+
+  CHECK(inventory_add_item(&inv, IR_ITEM_COMPENSATOR, 1u));
+  CHECK(inventory_combine_slots(&inv, 1, 2));
+  CHECK(inv.slots[2].upgraded);
+
+  /* Key item discard protection + Unicorn Trinket Box -> Red Jewel */
+  CHECK(inventory_add_item(&inv, IR_ITEM_UNICORN_TRINKET_BOX, 1u));
+  CHECK(!inventory_discard_slot(&inv, 1));
+  CHECK(inventory_use_slot(&inv, 1));
+  CHECK(inv.slots[1].def_id == IR_ITEM_RED_JEWEL);
+
+  /* Pencil + Leatherbound Notebook puzzle combine */
+  CHECK(inventory_add_item(&inv, IR_ITEM_LEATHERBOUND_NOTEBOOK, 1u));
+  CHECK(inventory_add_item(&inv, IR_ITEM_PENCIL, 1u));
+  CHECK(inventory_combine_slots(&inv, 3, 4));
+  CHECK(inv.chairman_code_revealed);
+}
+
+static void test_map_pickup(void) {
+  IrItemWorld world;
+  items_world_init(&world);
+  IrInventory inv;
+  inventory_init(&inv);
+
+  const IrMapItem* first = &world.items[0];
+  const int32_t nearest = items_find_nearest_uncollected(
+      &world, first->floor_id, first->x, first->y, IR_ITEM_PICKUP_RADIUS);
+  CHECK(nearest >= 0);
+  CHECK(inventory_pickup_map_item(&inv, &world, nearest));
+  CHECK(world.items[nearest].collected);
+  CHECK(inv.items_collected == 1u);
+}
+
+int main(void) {
+  test_world_spawns_valid();
+  test_4x4_capacity_and_hip_pouch();
+  test_actions_and_recipes();
+  test_map_pickup();
+  if (g_failures != 0) {
+    printf("test_inventory: %d check(s) failed\n", g_failures);
+    return 1;
+  }
+  printf("test_inventory: OK (%u items verified)\n",
+         (unsigned)IR_MAP_ITEM_COUNT);
+  return 0;
+}
