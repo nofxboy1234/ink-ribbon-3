@@ -343,16 +343,60 @@ void player_update_auto(IrPlayer* player, const IrMap* map,
     return;
   }
 
-  /* Find nearest sample along the current leg. */
-  int32_t nearest = 0;
+  /* Find nearest visible sample along the current leg without jumping across
+     internal walls. Search a local window around auto_sample first. */
+  int32_t cur_sample = player->auto_sample;
+  if (cur_sample < 0 || cur_sample >= leg_count) {
+    cur_sample = 0;
+  }
+  int32_t win_start = cur_sample - 6;
+  if (win_start < 0) {
+    win_start = 0;
+  }
+  int32_t win_end = cur_sample + 24;
+  if (win_end >= leg_count) {
+    win_end = leg_count - 1;
+  }
+  int32_t nearest = cur_sample;
   float best_d2 = 1.0e30f;
-  for (int32_t i = 0; i < leg_count; ++i) {
+  bool found_vis = false;
+  for (int32_t i = win_start; i <= win_end; ++i) {
     const float dx = pts[i].x - player->x;
     const float dy = pts[i].y - player->y;
     const float d2 = dx * dx + dy * dy;
-    if (d2 < best_d2) {
+    if (d2 < best_d2 &&
+        collision_segment_clear(map, player->floor_id,
+                                player->x, player->y, pts[i].x, pts[i].y)) {
       best_d2 = d2;
       nearest = i;
+      found_vis = true;
+    }
+  }
+  if (!found_vis) {
+    /* Fallback: search whole leg for closest visible sample, else closest raw. */
+    for (int32_t i = 0; i < leg_count; ++i) {
+      const float dx = pts[i].x - player->x;
+      const float dy = pts[i].y - player->y;
+      const float d2 = dx * dx + dy * dy;
+      if (d2 < best_d2 &&
+          collision_segment_clear(map, player->floor_id,
+                                  player->x, player->y, pts[i].x, pts[i].y)) {
+        best_d2 = d2;
+        nearest = i;
+        found_vis = true;
+      }
+    }
+  }
+  if (!found_vis) {
+    best_d2 = 1.0e30f;
+    for (int32_t i = win_start; i <= win_end; ++i) {
+      const float dx = pts[i].x - player->x;
+      const float dy = pts[i].y - player->y;
+      const float d2 = dx * dx + dy * dy;
+      if (d2 < best_d2) {
+        best_d2 = d2;
+        nearest = i;
+      }
     }
   }
   player->auto_sample = nearest;
@@ -366,7 +410,10 @@ void player_update_auto(IrPlayer* player, const IrMap* map,
   float target_x = endp.x;
   float target_y = endp.y;
   int32_t target_idx = leg_count - 1;
-  if (is_transition && dist_end <= 3.5f * radius) {
+  if (is_transition && dist_end <= 3.5f * radius &&
+      collision_segment_clear(map, player->floor_id,
+                              player->x, player->y,
+                              leg->trigger_x, leg->trigger_y)) {
     target_x = leg->trigger_x;
     target_y = leg->trigger_y;
   } else {
@@ -400,9 +447,27 @@ void player_update_auto(IrPlayer* player, const IrMap* map,
       target_idx = leg_count - 1;
     }
   }
-  if (dist_end <= lookahead && !is_transition) {
+  if (dist_end <= lookahead && !is_transition &&
+      collision_segment_clear(map, player->floor_id,
+                              player->x, player->y, endp.x, endp.y)) {
     target_x = endp.x;
     target_y = endp.y;
+  }
+  /* Never cut corners through a solid wall or doorway jamb: pull target_idx
+     back toward nearest until the player has clear line-of-sight. */
+  if (!collision_segment_clear(map, player->floor_id,
+                               player->x, player->y, target_x, target_y)) {
+    int32_t k = target_idx;
+    while (k > nearest) {
+      if (collision_segment_clear(map, player->floor_id,
+                                  player->x, player->y, pts[k].x, pts[k].y)) {
+        break;
+      }
+      k -= 1;
+    }
+    target_x = pts[k].x;
+    target_y = pts[k].y;
+    target_idx = k;
   }
   player->lookahead_x = target_x;
   player->lookahead_y = target_y;

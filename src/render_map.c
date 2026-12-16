@@ -1254,7 +1254,7 @@ void render_map_draw(const AppState* state, FONScontext* fons, int font_id) {
   stroke.floor_id = floor_id;
   stroke.pixels_per_world = ppw;
   stroke.wall_px = ir_clampf(2.2f * sqrtf(camera->zoom_factor), 1.5f, 3.5f);
-  stroke.door_px = stroke.wall_px * 1.6f;
+  stroke.door_px = ir_clampf(3.6f * ppw, stroke.wall_px * 2.0f, 18.0f);
   stroke.stair_rail_px = stroke.wall_px * 0.92f;
   stroke.stair_tread_px = stroke.wall_px * 0.72f;
   stroke.portal_px = ir_maxf(1.25f, stroke.wall_px * 0.75f);

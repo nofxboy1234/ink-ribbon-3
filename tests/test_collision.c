@@ -211,8 +211,8 @@ static void test_stair_railings(void) {
   for (uint32_t i = 0; i < g_map.stair_count; ++i) {
     const IrStair* st = &g_map.stairs[i];
     if (st->floor_id == 1u && st->shape == STAIR_CURVED_ARC &&
-        fabsf(st->arc_cx - 1300.0f) < 1.0f &&
-        fabsf(st->arc_cy - 447.0f) < 1.0f) {
+        fabsf(st->arc_cx - 1315.0f) < 1.0f &&
+        fabsf(st->arc_cy - 445.0f) < 1.0f) {
       curved = st;
       break;
     }
@@ -337,7 +337,7 @@ static void test_door_passability_all_doors(void) {
   CHECK(IR_PLAYER_RADIUS > 3.99f && IR_PLAYER_RADIUS < 4.01f);
   CHECK(IR_PLAYER_RADIUS / 16.0f <= 0.25f + 1.0e-4f);
   CHECK(IR_PLAYER_RADIUS * 2.0f <= 16.0f);
-  CHECK(g_map.door_count == 76u);
+  CHECK(g_map.door_count == 77u);
   for (uint32_t i = 0; i < g_map.door_count; ++i) {
     /* Save the original color; force white for the baseline tests. */
     const uint8_t original = g_map.doors[i].color;

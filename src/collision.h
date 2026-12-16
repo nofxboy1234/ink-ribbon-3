@@ -11,6 +11,11 @@
 bool collision_circle_clear(const IrMap* map, uint8_t floor_id,
                             float x, float y, float radius, float margin);
 
+/* True when the line segment (x0,y0)->(x1,y1) does not cross any solid wall,
+   railing, shutter, or Red door on floor_id. */
+bool collision_segment_clear(const IrMap* map, uint8_t floor_id,
+                             float x0, float y0, float x1, float y1);
+
 /*
   Resolve a circle at *x,*y against solid walls/railings, shutters and Red
   doors on floor_id using four iterative solver passes. If vx/vy are non-null,

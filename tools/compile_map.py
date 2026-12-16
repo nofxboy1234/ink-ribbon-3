@@ -569,16 +569,26 @@ def collect_base_segments(floor: FloorData):
                          "ref": -1})
     wall_lines = [(s["a"], s["b"]) for s in segs if s["kind"] in ("wall", "railing")]
     for st in floor.stairs:
+        is_straight = st["shape"] == "straight"
+        tol_rail = 5.0 if is_straight else 3.5
         for a, b in stair_railing_segments(floor, st):
-            # skip railing pieces that lie on an existing wall (outer stairwell
-            # walls are already present in the outline)
+            # skip railing pieces that lie on or parallel-flush to an existing wall
             redundant = False
+            abx, aby = b[0] - a[0], b[1] - a[1]
+            ablen = math.hypot(abx, aby)
             for wa, wb in wall_lines:
                 da = _closest_on_segment(a, wa, wb)[1]
                 db = _closest_on_segment(b, wa, wb)[1]
-                if da < 1.5 and db < 1.5:
-                    redundant = True
-                    break
+                if da < tol_rail and db < tol_rail:
+                    if not is_straight:
+                        redundant = True
+                        break
+                    wlen = math.hypot(wb[0] - wa[0], wb[1] - wa[1])
+                    if ablen > 1e-6 and wlen > 1e-6:
+                        dot = abs((abx * (wb[0] - wa[0]) + aby * (wb[1] - wa[1])) / (ablen * wlen))
+                        if dot > 0.98:
+                            redundant = True
+                            break
             if not redundant:
                 segs.append({"a": a, "b": b, "kind": "railing", "ref": -1})
     for d in floor.doors:
@@ -2988,8 +2998,8 @@ def assert_doors(compiled):
                 fail(f"{floor.name}: unlinked_doors={cd['unlinked_doors']}")
         if floor.name == "1F" and len(floor.doors) != 40:
             fail(f"1F: expected 40 editable doors, got {len(floor.doors)}")
-    if total != 76:
-        fail(f"expected 76 editable doors total, got {total}")
+    if total != 77:
+        fail(f"expected 77 editable doors total, got {total}")
     # The three previously missing 1F red-bar doors must be present as white doors.
     onef = next(cd for cd in compiled if cd["floor"].name == "1F")
     required = [

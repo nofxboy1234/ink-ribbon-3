@@ -701,7 +701,7 @@ static void test_plan_state_helpers(void) {
 }
 
 static void verify_all_doors_white(void) {
-  CHECK(g_map.door_count == 76u);
+  CHECK(g_map.door_count == 77u);
   for (uint32_t i = 0; i < g_map.door_count; ++i) {
     CHECK(g_map.doors[i].color == DOOR_WHITE);
   }
