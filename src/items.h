@@ -5,7 +5,8 @@
 #include <stdint.h>
 
 #define IR_MAP_ITEM_MAX 320u
-#define IR_ITEM_PICKUP_RADIUS 28.0f
+#define IR_ITEM_PICKUP_RADIUS 14.0f
+#define IR_ITEM_REVEAL_RADIUS 25.2f
 
 typedef enum IrItemCategory {
   IR_ITEM_CAT_RECOVERY = 0,
@@ -55,6 +56,7 @@ typedef struct IrMapItem {
   uint16_t def_id;
   uint8_t floor_id;
   bool collected;
+  bool revealed;
   float x;
   float y;
   uint16_t quantity;
@@ -71,6 +73,8 @@ const IrItemDef* items_get_def(uint16_t def_id);
 const char* items_category_name(IrItemCategory cat);
 
 void items_world_init(IrItemWorld* world);
+void items_reveal_near(IrItemWorld* world, uint8_t floor_id,
+                       float x, float y, float reveal_dist);
 int32_t items_find_nearest_uncollected(const IrItemWorld* world,
                                        uint8_t floor_id, float x, float y,
                                        float max_dist);

@@ -52,10 +52,30 @@ void items_world_init(IrItemWorld* world) {
     world->items[i].def_id = src->def_id;
     world->items[i].floor_id = src->floor_id;
     world->items[i].collected = false;
+    world->items[i].revealed = false;
     world->items[i].x = src->x;
     world->items[i].y = src->y;
     world->items[i].quantity = src->quantity;
     world->items[i].room_name = src->room_name;
+  }
+}
+
+void items_reveal_near(IrItemWorld* world, uint8_t floor_id,
+                       float x, float y, float reveal_dist) {
+  if (world == NULL || reveal_dist <= 0.0f) {
+    return;
+  }
+  const float max_d2 = reveal_dist * reveal_dist;
+  for (uint32_t i = 0; i < world->count; ++i) {
+    IrMapItem* it = &world->items[i];
+    if (it->revealed || it->collected || it->floor_id != floor_id) {
+      continue;
+    }
+    const float dx = it->x - x;
+    const float dy = it->y - y;
+    if (dx * dx + dy * dy <= max_d2) {
+      it->revealed = true;
+    }
   }
 }
 

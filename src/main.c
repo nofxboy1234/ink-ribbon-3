@@ -489,6 +489,8 @@ static void frame(void) {
                   state->player.x, state->player.y);
   }
   if (state->map_loaded) {
+    items_reveal_near(&state->item_world, state->player.floor_id,
+                      state->player.x, state->player.y, IR_ITEM_REVEAL_RADIUS);
     state->nearby_item_id = items_find_nearest_uncollected(
         &state->item_world, state->player.floor_id, state->player.x,
         state->player.y, IR_ITEM_PICKUP_RADIUS);
@@ -504,6 +506,13 @@ static void frame(void) {
       state->mouse_x >= fx0 && state->mouse_x <= fx1 &&
       state->mouse_y >= fy0 && state->mouse_y <= fy1;
 
+  const bool grace_moving =
+      g_input.move_up || g_input.move_down || g_input.move_left ||
+      g_input.move_right ||
+      (state->player.auto_nav && !state->player.auto_paused) ||
+      (state->player.vx * state->player.vx +
+       state->player.vy * state->player.vy) > 1.0f;
+
   if (state->map_loaded && state->debug_open && in_map_frame &&
       !state->show_quit_modal && !state->inventory_open &&
       !state->imgui_wants_mouse) {
@@ -512,7 +521,7 @@ static void frame(void) {
   } else {
     state->hovered_door_id = -1;
   }
-  if (state->map_loaded && in_map_frame &&
+  if (state->map_loaded && in_map_frame && !grace_moving &&
       !state->show_quit_modal && !state->inventory_open &&
       !state->imgui_wants_mouse) {
     state->hovered_item_id =
@@ -547,11 +556,12 @@ static void frame(void) {
       state->debug_open && state->editor_x1 > state->editor_x0 &&
       state->mouse_x >= state->editor_x0 && state->mouse_x <= state->editor_x1 &&
       state->mouse_y >= state->editor_y0 && state->mouse_y <= state->editor_y1;
-  state->map_cursor_active =
+  const bool in_map_pointer_zone =
       state->map_loaded && state->mouse_seen && in_map_frame &&
       !state->show_quit_modal && !state->inventory_open && !over_hud &&
       !over_editor_box && !state->imgui_wants_mouse;
-  sapp_show_mouse(!state->map_cursor_active);
+  state->map_cursor_active = in_map_pointer_zone && !grace_moving;
+  sapp_show_mouse(!in_map_pointer_zone);
   const float logical_w = state->camera.viewport_w;
   const float logical_h = state->camera.viewport_h;
 
@@ -737,14 +747,16 @@ static void event(const sapp_event* ev) {
           break;
         case SAPP_KEYCODE_E:
         case SAPP_KEYCODE_F:
+        case SAPP_KEYCODE_X:
           if (!g_state.inventory_open && g_state.mode == IR_MODE_PLAY) {
             int32_t pick = g_state.nearby_item_id;
             if (pick < 0 && g_state.hovered_item_id >= 0 &&
                 (uint32_t)g_state.hovered_item_id < g_state.item_world.count) {
               const IrMapItem* hit = &g_state.item_world.items[g_state.hovered_item_id];
-              if (!hit->collected && hit->floor_id == g_state.player.floor_id &&
+              if (!hit->collected && hit->revealed &&
+                  hit->floor_id == g_state.player.floor_id &&
                   hypotf(hit->x - g_state.player.x, hit->y - g_state.player.y) <=
-                      IR_ITEM_PICKUP_RADIUS + 8.0f) {
+                      IR_ITEM_PICKUP_RADIUS) {
                 pick = g_state.hovered_item_id;
               }
             }
@@ -995,9 +1007,10 @@ static void event(const sapp_event* ev) {
             render_map_pick_item(&g_state, mouse_x, mouse_y);
         if (item_hit >= 0 && (uint32_t)item_hit < g_state.item_world.count) {
           const IrMapItem* it = &g_state.item_world.items[item_hit];
-          if (!it->collected && it->floor_id == g_state.player.floor_id &&
+          if (!it->collected && it->revealed &&
+              it->floor_id == g_state.player.floor_id &&
               hypotf(it->x - g_state.player.x, it->y - g_state.player.y) <=
-                  IR_ITEM_PICKUP_RADIUS + 8.0f) {
+                  IR_ITEM_PICKUP_RADIUS) {
             (void)inventory_pickup_map_item(&g_state.inventory,
                                             &g_state.item_world, item_hit);
             picked_item = true;

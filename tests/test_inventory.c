@@ -150,6 +150,15 @@ static void test_map_pickup(void) {
   inventory_init(&inv);
 
   const IrMapItem* first = &world.items[0];
+  CHECK(!first->revealed);
+  items_reveal_near(&world, first->floor_id,
+                    first->x + IR_ITEM_REVEAL_RADIUS + 5.0f, first->y,
+                    IR_ITEM_REVEAL_RADIUS);
+  CHECK(!first->revealed);
+  items_reveal_near(&world, first->floor_id,
+                    first->x + IR_ITEM_REVEAL_RADIUS - 1.0f, first->y,
+                    IR_ITEM_REVEAL_RADIUS);
+  CHECK(first->revealed);
   const int32_t nearest = items_find_nearest_uncollected(
       &world, first->floor_id, first->x, first->y, IR_ITEM_PICKUP_RADIUS);
   CHECK(nearest >= 0);

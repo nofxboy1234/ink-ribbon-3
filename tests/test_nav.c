@@ -738,9 +738,9 @@ static void test_camera_unified_floor_scale(void) {
   camera_init(&cam);
   camera_set_viewport(&cam, 1920.0f, 1080.0f, 1.0f);
   CHECK(fabsf(cam.base_zoom - IR_UNIFIED_BASE_ZOOM) < 2.0e-3f);
-  CHECK(fabsf(IR_UNIFIED_BASE_ZOOM - 3.069f) < 1.0e-5f);
-  CHECK(fabsf(IR_MIN_ZOOM - 0.326f) < 1.0e-5f);
-  CHECK(fabsf(IR_MAX_ZOOM - 1.303f) < 1.0e-5f);
+  CHECK(fabsf(IR_UNIFIED_BASE_ZOOM - 3.550f) < 1.0e-5f);
+  CHECK(fabsf(IR_MIN_ZOOM - 0.282f) < 1.0e-5f);
+  CHECK(fabsf(IR_MAX_ZOOM - 1.220f) < 1.0e-5f);
   float first_ppw = 0.0f;
   for (uint32_t i = 0; i < g_map.floor_count; ++i) {
     camera_set_floor(&cam, &g_map.floors[i], true);

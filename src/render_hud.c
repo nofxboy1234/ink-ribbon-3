@@ -238,21 +238,28 @@ static void hud_faded_hline(float x0, float x1, float y, float thickness,
   sgl_c4f(r, g, b, a);    sgl_v2f(xm1, y + half);
 }
 
-/* Full-screen subtle RE9 dotted grid behind the entire UI (17px period at 1080p),
-   smoothly fading opacity on the left and right edges of the screen. */
+/* Full-screen subtle RE9 dotted grid behind the entire UI (17px period at 1080p,
+   every 2nd intersection dot brighter matching sec_050.png), smoothly fading
+   opacity on the left and right edges of the screen. */
 void render_hud_draw_background(const AppState* state) {
   if (state == NULL) {
     return;
   }
   const Re9HudLayout l = hud_compute_layout(&state->camera);
   const float step = 17.0f * l.s;
-  const float dot_half = ir_maxf(0.85f * l.s, 0.65f);
+  const float dot_half_lo = ir_maxf(0.85f * l.s, 0.65f);
+  const float dot_half_hi = ir_maxf(1.10f * l.s, 0.85f);
   const float edge_w = l.vw * 0.16f;
-  const IrRgba dc = IR_COLOR_RE9_GRID_DOT;
-  const float dr = (float)dc.r / 255.0f;
-  const float dg = (float)dc.g / 255.0f;
-  const float db = (float)dc.b / 255.0f;
-  const float base_a = (float)dc.a / 255.0f;
+  const IrRgba dc_lo = IR_COLOR_RE9_GRID_DOT;
+  const IrRgba dc_hi = IR_COLOR_RE9_GRID_DOT_HI;
+  const float lr = (float)dc_lo.r / 255.0f;
+  const float lg = (float)dc_lo.g / 255.0f;
+  const float lb = (float)dc_lo.b / 255.0f;
+  const float la = (float)dc_lo.a / 255.0f;
+  const float hr = (float)dc_hi.r / 255.0f;
+  const float hg = (float)dc_hi.g / 255.0f;
+  const float hb = (float)dc_hi.b / 255.0f;
+  const float ha = (float)dc_hi.a / 255.0f;
 
   sgl_push_pipeline();
   sgl_load_pipeline(re9_assets_alpha_pipeline());
@@ -271,17 +278,23 @@ void render_hud_draw_background(const AppState* state) {
       const float t = ir_clampf((l.vw - x) / edge_w, 0.0f, 1.0f);
       fx = t * t * (3.0f - 2.0f * t);
     }
-    const float a = base_a * fx;
-    if (a < 0.008f) {
+    if (ha * fx < 0.008f) {
       continue;
     }
-    sgl_c4f(dr, dg, db, a);
+    const bool even_col = (ix & 1) == 0;
     for (int iy = 0; iy < rows; ++iy) {
       const float y = ((float)iy + 0.5f) * step;
-      const float x0 = x - dot_half;
-      const float y0 = y - dot_half;
-      const float x1 = x + dot_half;
-      const float y1 = y + dot_half;
+      const bool major = even_col && ((iy & 1) == 0);
+      const float h = major ? dot_half_hi : dot_half_lo;
+      if (major) {
+        sgl_c4f(hr, hg, hb, ha * fx);
+      } else {
+        sgl_c4f(lr, lg, lb, la * fx);
+      }
+      const float x0 = x - h;
+      const float y0 = y - h;
+      const float x1 = x + h;
+      const float y1 = y + h;
       sgl_v2f(x0, y0); sgl_v2f(x1, y0); sgl_v2f(x1, y1);
       sgl_v2f(x0, y0); sgl_v2f(x1, y1); sgl_v2f(x0, y1);
     }
@@ -413,27 +426,14 @@ void render_hud_draw(const AppState* state, FONScontext* fons, int font_id) {
   const bool plan_mode = state->mode == IR_MODE_PLAN;
   const bool blocked = plan_mode && plan_mode_route_blocked(state);
 
-  /* Optional floating pickup / status toast inside bottom of frame. */
+  /* Optional floating inventory action status toast inside bottom of frame.
+     (Nearby item pickup prompts are rendered in-world above the item.) */
   char toast_buf[180];
   toast_buf[0] = '\0';
-  bool toast_is_pickup = false;
   if (!state->inventory_open && !plan_mode) {
     if (state->inventory.status_timer > 0.0f &&
         state->inventory.status_msg[0] != '\0') {
       snprintf(toast_buf, sizeof(toast_buf), "%s", state->inventory.status_msg);
-    } else if (state->nearby_item_id >= 0 &&
-               (uint32_t)state->nearby_item_id < state->item_world.count) {
-      const IrMapItem* nit = &state->item_world.items[state->nearby_item_id];
-      const IrItemDef* ndef = items_get_def(nit->def_id);
-      if (ndef != NULL) {
-        toast_is_pickup = true;
-        if (nit->quantity > 1u) {
-          snprintf(toast_buf, sizeof(toast_buf), "[E] Pick Up %s (x%u)",
-                   ndef->name, (unsigned)nit->quantity);
-        } else {
-          snprintf(toast_buf, sizeof(toast_buf), "[E] Pick Up %s", ndef->name);
-        }
-      }
     }
   }
 
@@ -653,11 +653,11 @@ void render_hud_draw(const AppState* state, FONScontext* fons, int font_id) {
     }
   }
 
-  /* Optional pickup / status toast pill inside bottom of map frame. */
+  /* Optional inventory action status toast pill inside bottom of map frame. */
   if (toast_buf[0] != '\0') {
     hud_quad(toast_x, toast_y, toast_w, toast_h, IR_COLOR_RE9_TOOLTIP_BG);
     hud_rect_outline(toast_x, toast_y, toast_w, toast_h, 1.3f,
-                     toast_is_pickup ? IR_COLOR_RE9_GOLD : IR_COLOR_RE9_DOOR_OPEN);
+                     IR_COLOR_RE9_DOOR_OPEN);
   }
 
   sgl_end();
@@ -688,14 +688,6 @@ void render_hud_draw(const AppState* state, FONScontext* fons, int font_id) {
                                 IR_COLOR_RE9_MENU_WHITE.b,
                                 IR_COLOR_RE9_MENU_WHITE.a));
   fonsDrawText(fons, hdr_x + 22.0f * s, hdr_y, hdr_buf, NULL);
-
-  /* Subtle Walk / Run stance indicator just under the top-left underline. */
-  const char* gait = state->player.running ? "RUNNING  [Shift]" : "WALKING  [Shift: Run]";
-  const IrRgba gait_col =
-      state->player.running ? IR_COLOR_RE9_MENU_WHITE : IR_COLOR_RE9_MENU_DIM;
-  fonsSetSize(fons, 12.5f * s);
-  fonsSetColor(fons, sfons_rgba(gait_col.r, gait_col.g, gait_col.b, gait_col.a));
-  fonsDrawText(fons, hdr_x + 22.0f * s, hdr_y + 33.0f * s, gait, NULL);
 
   /* Top-right tab labels (crisp white active + dim white inactive, matching video). */
   fonsSetAlign(fons, FONS_ALIGN_CENTER | FONS_ALIGN_MIDDLE);
@@ -788,12 +780,12 @@ void render_hud_draw(const AppState* state, FONScontext* fons, int font_id) {
     }
   }
 
-  /* Optional pickup / status toast text. */
+  /* Optional inventory action status toast text. */
   if (toast_buf[0] != '\0') {
-    const IrRgba tcol = toast_is_pickup ? IR_COLOR_RE9_GOLD : IR_COLOR_RE9_TEXT;
     fonsSetAlign(fons, FONS_ALIGN_CENTER | FONS_ALIGN_MIDDLE);
     fonsSetSize(fons, 14.0f * s);
-    fonsSetColor(fons, sfons_rgba(tcol.r, tcol.g, tcol.b, 255));
+    fonsSetColor(fons, sfons_rgba(IR_COLOR_RE9_TEXT.r, IR_COLOR_RE9_TEXT.g,
+                                  IR_COLOR_RE9_TEXT.b, 255));
     fonsDrawText(fons, toast_x + toast_w * 0.5f, toast_y + toast_h * 0.5f,
                  toast_buf, NULL);
   }
