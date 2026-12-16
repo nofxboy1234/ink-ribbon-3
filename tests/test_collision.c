@@ -334,9 +334,9 @@ static bool try_cross_door(const IrMap* map, uint32_t door_index, uint8_t color,
 }
 
 static void test_door_passability_all_doors(void) {
-  const float min_width = 14.714f;
-  CHECK(ir_clampf(IR_PLAYER_RADIUS / min_width, 0.0f, 1.0f) >= 0.35f);
-  CHECK(ir_clampf(IR_PLAYER_RADIUS / min_width, 0.0f, 1.0f) <= 0.40f);
+  CHECK(IR_PLAYER_RADIUS > 3.99f && IR_PLAYER_RADIUS < 4.01f);
+  CHECK(IR_PLAYER_RADIUS / 16.0f <= 0.25f + 1.0e-4f);
+  CHECK(IR_PLAYER_RADIUS * 2.0f <= 16.0f);
   CHECK(g_map.door_count == 76u);
   for (uint32_t i = 0; i < g_map.door_count; ++i) {
     /* Save the original color; force white for the baseline tests. */
@@ -470,7 +470,7 @@ static void test_real_stair_transitions(void) {
     }
     tested += 1;
   }
-  CHECK(tested == 16);
+  CHECK(tested == 14);
 }
 
 static void test_real_portal_transitions(void) {

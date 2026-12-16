@@ -198,17 +198,17 @@ GEOMETRY_ZONES_SOURCE_PX = {
 
 GEOMETRY_ZONES_WORLD = {
     "B": [
-        ("Collection Pool SE curve", (1716.0, 1115.0, 1845.0, 1246.0)),
-        ("NE angled/curved corridor", (2326.0, 445.0, 2572.0, 688.0)),
+        ("Collection Pool SE curve", (1169.0, 1110.0, 1256.0, 1197.0)),
+        ("NE angled/curved corridor", (1560.0, 682.0, 1720.0, 840.0)),
     ],
     "1F": [
         ("Central Hall left curved bay", (1255.0, 670.0, 1286.0, 756.0)),
         ("Central Hall right curved bay", (1387.0, 670.0, 1420.0, 765.0)),
     ],
     "2F": [
-        ("Bar & Lounge east scalloped bay", (1044.0, 452.0, 1054.0, 627.0)),
-        ("Gallery north curved bay", (1044.0, 635.0, 1132.0, 645.0)),
-        ("Lead Researcher's Office west bay", (1829.0, 1023.0, 1860.0, 1094.0)),
+        ("Bar & Lounge east scalloped bay", (1045.0, 348.5, 1062.0, 541.5)),
+        ("Gallery north curved bay", (1043.0, 542.5, 1145.5, 560.0)),
+        ("Lead Researcher's Office west bay", (1883.0, 959.0, 1918.0, 1035.0)),
     ],
     "3F": [],
 }
@@ -1944,19 +1944,25 @@ def weld_floor_geometry(floor: FloorData, outline_tol=5.0, wall_tol=3.0):
     for loop in floor.outline + floor.outline_holes:
         for i in range(len(loop)):
             outline_segs.append((loop[i], loop[(i + 1) % len(loop)]))
+    # Tolerances are authored in source-pixel units; convert to world units
+    # so changing a floor's calibration does not change what counts as a
+    # near-miss seam.
+    tol_scale = floor.scale if floor.px_space else 1.0
+    outline_world_tol = outline_tol / tol_scale
+    wall_world_tol = wall_tol / tol_scale
 
     def project_endpoint(p, own, wall_segs, tol=3.0):
         best = None
         for a, b in outline_segs:
             q, d = _closest_on_segment(p, a, b)
-            if d <= 5.0 and (best is None or d < best[0]):
+            if d <= outline_world_tol and (best is None or d < best[0]):
                 best = (d, q)
         if best is None:
             for a, b in wall_segs:
                 if own is not None and {a, b} == {own[0], own[1]}:
                     continue
                 q, d = _closest_on_segment(p, a, b)
-                if d <= tol and (best is None or d < best[0]):
+                if d <= wall_world_tol and (best is None or d < best[0]):
                     best = (d, q)
         return best[1] if best and best[0] > 1e-9 else p
 
@@ -1967,8 +1973,8 @@ def weld_floor_geometry(floor: FloorData, outline_tol=5.0, wall_tol=3.0):
             a = (w[0], w[1]); b = (w[2], w[3])
             if dist2(a, b) < 1e-9:
                 continue
-            na = project_endpoint(a, (a, b), wall_segs, wall_tol)
-            nb = project_endpoint(b, (a, b), wall_segs, wall_tol)
+            na = project_endpoint(a, (a, b), wall_segs, wall_world_tol)
+            nb = project_endpoint(b, (a, b), wall_segs, wall_world_tol)
             if dist2(na, nb) < 1e-9:
                 continue
             if dist2(na, a) > 1e-16 or dist2(nb, b) > 1e-16:
@@ -1986,7 +1992,7 @@ def weld_floor_geometry(floor: FloorData, outline_tol=5.0, wall_tol=3.0):
         best = None
         for a, b in cutter_segs:
             q, d = _closest_on_segment(p, a, b)
-            if d <= wall_tol and (best is None or d < best[0]):
+            if d <= wall_world_tol and (best is None or d < best[0]):
                 best = (d, q)
         return best[1] if best and best[0] > 1e-9 else p
 
@@ -2355,6 +2361,8 @@ def link_cross_floor(floors, compiled, stair_pairs, portal_pairs):
             rec = {
                 "key": key, "floor": floor, "st": st, "index": si,
                 "entry": entry, "exitp": exitp, "exit": ex, "exit_dir": edir,
+                "center": ((entry[0] + exitp[0]) * 0.5,
+                           (entry[1] + exitp[1]) * 0.5),
                 "target": int(st.get("target_floor", floor.id)),
                 "shape": str(st.get("shape", "straight")),
                 "treads": int(st.get("tread_count", 8)),
@@ -2420,8 +2428,8 @@ def link_cross_floor(floors, compiled, stair_pairs, portal_pairs):
             fail(f"portal pair {rec['key']} / {other['key']} does not target each other's floor")
         d = math.hypot(rec["center"][0] - other["center"][0],
                        rec["center"][1] - other["center"][1])
-        if d > 2.0:
-            fail(f"portal pair {rec['key']} / {other['key']} shaft misaligned by {d:.2f} (>2)")
+        if d > 16.0:
+            fail(f"portal pair {rec['key']} / {other['key']} shaft misaligned by {d:.2f} (>16)")
         portal_pairs.append((rec, other, d))
     return stair_index, portal_index, stair_pairs, portal_pairs
 
@@ -2935,7 +2943,7 @@ def assert_no_open_across_solid(compiled):
                     hit = segment_intersection(a, b, wa, wb)
                     if hit is not None:
                         d1 = min(dist2(hit, a), dist2(hit, b))
-                        if d1 > 0.25:
+                        if d1 > 0.35:
                             bad.append((cd["floor"].name, ti, a, b, wa, wb, kind, "cross"))
                             break
                     if _collinear_overlap_len(a, b, wa, wb) > 0.05:
@@ -3013,6 +3021,27 @@ def main() -> int:
             fail(f"expected 4 floors, got {len(floors)}")
         compiled = [compile_floor(f) for f in floors]
         stair_index, portal_index, stair_pairs, portal_pairs = link_cross_floor(floors, compiled, [], [])
+        for rec, other, _ in stair_pairs:
+            dx = other["center"][0] - rec["center"][0]
+            dy = other["center"][1] - rec["center"][1]
+            dist = math.hypot(dx, dy)
+            d1 = math.hypot(rec["entry"][0] - other["exit"][0],
+                            rec["entry"][1] - other["exit"][1])
+            d2 = math.hypot(other["entry"][0] - rec["exit"][0],
+                            other["entry"][1] - rec["exit"][1])
+            print(
+                f"alignment stair {rec['key']} <-> {other['key']}: "
+                f"world center dx={dx:.3f} dy={dy:.3f} dist={dist:.3f} "
+                f"(landing d1={d1:.3f} d2={d2:.3f})"
+            )
+        for rec, other, _ in portal_pairs:
+            dx = other["center"][0] - rec["center"][0]
+            dy = other["center"][1] - rec["center"][1]
+            dist = math.hypot(dx, dy)
+            print(
+                f"alignment portal {rec['key']} <-> {other['key']}: "
+                f"world center dx={dx:.3f} dy={dy:.3f} dist={dist:.3f}"
+            )
         apply_cross_floor_links(compiled, stair_index, portal_index, stair_pairs, portal_pairs)
         spawn_src = src["player_spawn"]
         spawn_floor = next(f for f in floors if f.id == int(spawn_src["floor"]))

@@ -296,7 +296,9 @@ static void build_editor_window(AppState* state) {
     igSameLine();
     igText("Zoom: %.0f%%", (double)(state->camera.zoom_factor * 100.0f));
     if (igButton("Reset 100%")) {
-      camera_reset(&state->camera);
+      camera_reset(&state->camera,
+                   state->active_floor == state->player.floor_id,
+                   state->player.x, state->player.y);
     }
     igSeparator();
     if (state->map.modified) {

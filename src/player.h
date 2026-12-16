@@ -8,11 +8,10 @@
 #include "nav.h"
 
 /*
-  Player radius: 5.7 world units. The narrowest editable Care Center doorway in
-  data/care_center.irmap is ~14.71 world units wide, so this is ~38.7% of the
-  narrowest doorway and ~35.6% of a standard 16-unit doorway.
+  Player radius: 4.0 world units (diameter 8.0 = half of a standard 16-unit
+  doorway, matching the visual arrow half-width at maximum zoom).
 */
-#define IR_PLAYER_RADIUS 5.7f
+#define IR_PLAYER_RADIUS 4.0f
 
 typedef struct IrPlayer {
   float x;

@@ -5,21 +5,6 @@
 #include "math2d.h"
 #include "sokol_app.h"
 
-static void camera_recompute_base_zoom(IrCamera* camera) {
-  if (!camera->has_floor || !camera->has_viewport) {
-    return;
-  }
-  const float span_x = ir_maxf(camera->floor_max_x - camera->floor_min_x, 1.0f);
-  const float span_y = ir_maxf(camera->floor_max_y - camera->floor_min_y, 1.0f);
-  const float usable_w = camera->viewport_w * 0.88f;
-  const float usable_h = camera->viewport_h * 0.84f;
-  float bz = ir_minf(usable_w / span_x, usable_h / span_y);
-  if (!(bz > 0.0f)) {
-    bz = 1.0f;
-  }
-  camera->base_zoom = bz;
-}
-
 static void camera_center_on_floor(IrCamera* camera) {
   if (!camera->has_floor) {
     return;
@@ -35,7 +20,7 @@ void camera_init(IrCamera* camera) {
   camera->center_x = 0.0f;
   camera->center_y = 0.0f;
   camera->zoom_factor = 1.0f;
-  camera->base_zoom = 1.0f;
+  camera->base_zoom = IR_UNIFIED_BASE_ZOOM;
   camera->floor_min_x = 0.0f;
   camera->floor_min_y = 0.0f;
   camera->floor_max_x = 1.0f;
@@ -65,8 +50,8 @@ void camera_set_viewport(IrCamera* camera, float framebuffer_w, float framebuffe
   camera->viewport_w = lw;
   camera->viewport_h = lh;
   camera->has_viewport = true;
-  camera->zoom_factor = ir_clampf(camera->zoom_factor, 0.50f, 2.00f);
-  camera_recompute_base_zoom(camera);
+  camera->zoom_factor = ir_clampf(camera->zoom_factor, IR_MIN_ZOOM, IR_MAX_ZOOM);
+  camera->base_zoom = IR_UNIFIED_BASE_ZOOM;
 }
 
 void camera_set_floor(IrCamera* camera, const IrFloor* floor, bool reset_zoom) {
@@ -82,17 +67,53 @@ void camera_set_floor(IrCamera* camera, const IrFloor* floor, bool reset_zoom) {
   if (reset_zoom) {
     camera->zoom_factor = 1.0f;
   }
-  camera->zoom_factor = ir_clampf(camera->zoom_factor, 0.50f, 2.00f);
-  camera_recompute_base_zoom(camera);
-  camera_center_on_floor(camera);
+  camera->zoom_factor = ir_clampf(camera->zoom_factor, IR_MIN_ZOOM, IR_MAX_ZOOM);
+  camera->base_zoom = IR_UNIFIED_BASE_ZOOM;
 }
 
-void camera_reset(IrCamera* camera) {
+void camera_reset(IrCamera* camera, bool center_on_player,
+                  float player_x, float player_y) {
   if (camera == NULL) {
     return;
   }
   camera->zoom_factor = 1.0f;
-  camera_center_on_floor(camera);
+  camera->base_zoom = IR_UNIFIED_BASE_ZOOM;
+  if (center_on_player) {
+    camera->center_x = player_x;
+    camera->center_y = player_y;
+  } else {
+    camera_center_on_floor(camera);
+  }
+}
+
+void camera_center_on(IrCamera* camera, float world_x, float world_y) {
+  if (camera == NULL) {
+    return;
+  }
+  camera->center_x = world_x;
+  camera->center_y = world_y;
+}
+
+void camera_ensure_point_visible(IrCamera* camera, float world_x,
+                                 float world_y, float margin_world) {
+  if (camera == NULL || !camera->has_viewport) {
+    return;
+  }
+  const float ppw = camera_pixels_per_world(camera);
+  if (!(ppw > 1e-6f)) {
+    return;
+  }
+  const float half_w = camera->viewport_w * 0.5f / ppw;
+  const float half_h = camera->viewport_h * 0.5f / ppw;
+  const float m = ir_maxf(margin_world, 0.0f);
+  const float left = camera->center_x - half_w + m;
+  const float right = camera->center_x + half_w - m;
+  const float top = camera->center_y - half_h + m;
+  const float bottom = camera->center_y + half_h - m;
+  if (world_x < left || world_x > right || world_y < top || world_y > bottom) {
+    camera->center_x = world_x;
+    camera->center_y = world_y;
+  }
 }
 
 float camera_pixels_per_world(const IrCamera* camera) {

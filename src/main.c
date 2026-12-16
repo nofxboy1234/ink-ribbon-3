@@ -185,6 +185,8 @@ static void fixed_step(AppState* state) {
     state->active_floor = state->player.floor_id;
     camera_set_floor(&state->camera, &state->map.floors[state->active_floor],
                      false);
+    camera_ensure_point_visible(&state->camera, state->player.x,
+                                state->player.y, state->player.radius);
     state->selected_door_id = -1;
     state->hovered_door_id = -1;
   }
@@ -359,6 +361,7 @@ static void init(void) {
   if (g_state.map_loaded) {
     camera_set_floor(&g_state.camera,
                      &g_state.map.floors[g_state.active_floor], true);
+    camera_center_on(&g_state.camera, g_state.player.x, g_state.player.y);
   }
   app_state_update_window_title(&g_state);
   reset_input_state();
@@ -622,7 +625,9 @@ static void event(const sapp_event* ev) {
           break;
         case SAPP_KEYCODE_R:
         case SAPP_KEYCODE_HOME:
-          camera_reset(&g_state.camera);
+          camera_reset(&g_state.camera,
+                       g_state.active_floor == g_state.player.floor_id,
+                       g_state.player.x, g_state.player.y);
           break;
         case SAPP_KEYCODE_1:
           app_state_select_floor(&g_state, 0);

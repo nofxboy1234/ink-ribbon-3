@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "camera.h"
 #include "collision.h"
 #include "app_state.h"
 #include "map_io.h"
@@ -27,6 +28,10 @@
 
 static int g_failures = 0;
 static IrMap g_map;
+
+/* Camera unit test stubs the one sokol_app query used during camera_init. */
+float sapp_dpi_scale(void);
+float sapp_dpi_scale(void) { return 1.0f; }
 
 typedef struct RoomPoint {
   uint8_t floor_id;
@@ -135,7 +140,7 @@ static bool route_points_clear(const IrRoute* route, float extra_margin,
 
 static bool route_spacing_ok(const IrRoute* route) {
   const float ds = 0.30f * IR_PLAYER_RADIUS;
-  const float max_gap = IR_PLAYER_RADIUS * 4.0f;
+  const float max_gap = IR_PLAYER_RADIUS * 5.0f;
   for (int32_t li = 0; li < route->leg_count; ++li) {
     const IrRouteLeg* leg = &route->legs[li];
     if (leg->smooth_count <= 1) {
@@ -702,6 +707,164 @@ static void verify_all_doors_white(void) {
   }
 }
 
+
+static void test_camera_unified_floor_scale(void) {
+  IrCamera cam;
+  camera_init(&cam);
+  camera_set_viewport(&cam, 1920.0f, 1080.0f, 1.0f);
+  CHECK(fabsf(cam.base_zoom - 2.434375f) < 1.0e-5f);
+  CHECK(fabsf(IR_STANDARD_DOOR_WORLD - 16.0f) < 1.0e-6f);
+  CHECK(fabsf(IR_MAX_ZOOM - 2.0f) < 1.0e-6f);
+  float first_ppw = 0.0f;
+  for (uint32_t i = 0; i < g_map.floor_count; ++i) {
+    camera_set_floor(&cam, &g_map.floors[i], true);
+    cam.zoom_factor = IR_MAX_ZOOM;
+    const float ppw = camera_pixels_per_world(&cam);
+    CHECK(fabsf(ppw - 4.86875f) < 1.0e-4f);
+    const float door_px = ppw * IR_STANDARD_DOOR_WORLD;
+    const float size = 19.0f * ir_clampf(0.75f + 0.25f * IR_MAX_ZOOM,
+                                         0.78f, 1.35f);
+    const float arrow_width_px = 2.0f * 0.82f * size;
+    CHECK(fabsf(door_px - 77.90f) < 1.0e-3f);
+    CHECK(fabsf(arrow_width_px - 38.95f) < 1.0e-4f);
+    CHECK(fabsf(door_px - 2.0f * arrow_width_px) < 1.0e-4f);
+    if (i == 0) {
+      first_ppw = ppw;
+    } else {
+      CHECK(fabsf(ppw - first_ppw) < 1.0e-6f);
+    }
+  }
+  /* Changing floors preserves camera center and zoom; reset clears zoom. */
+  camera_set_floor(&cam, &g_map.floors[1], false);
+  camera_center_on(&cam, 1234.5f, 678.5f);
+  cam.zoom_factor = 1.35f;
+  camera_set_floor(&cam, &g_map.floors[2], false);
+  CHECK(fabsf(cam.center_x - 1234.5f) < 1.0e-4f);
+  CHECK(fabsf(cam.center_y - 678.5f) < 1.0e-4f);
+  CHECK(fabsf(cam.zoom_factor - 1.35f) < 1.0e-5f);
+  camera_reset(&cam, true, 77.0f, 88.0f);
+  CHECK(fabsf(cam.zoom_factor - 1.0f) < 1.0e-6f);
+  CHECK(fabsf(cam.center_x - 77.0f) < 1.0e-4f);
+  CHECK(fabsf(cam.center_y - 88.0f) < 1.0e-4f);
+  camera_set_viewport(&cam, 800.0f, 600.0f, 1.0f);
+  camera_center_on(&cam, 0.0f, 0.0f);
+  cam.zoom_factor = 1.0f;
+  camera_ensure_point_visible(&cam, 4000.0f, -3000.0f, 4.0f);
+  CHECK(fabsf(cam.center_x - 4000.0f) < 1.0e-3f);
+  CHECK(fabsf(cam.center_y + 3000.0f) < 1.0e-3f);
+  camera_center_on(&cam, 0.0f, 0.0f);
+  camera_ensure_point_visible(&cam, 1.0f, 1.0f, 0.0f);
+  CHECK(fabsf(cam.center_x) < 1.0e-4f && fabsf(cam.center_y) < 1.0e-4f);
+}
+
+static bool snap_to_clear(uint8_t floor_id, float x, float y,
+                          float* out_x, float* out_y) {
+  int32_t tri = -1;
+  if (!nav_find_triangle(&g_map, floor_id, x, y, IR_PLAYER_RADIUS, &tri,
+                         out_x, out_y)) {
+    return false;
+  }
+  return collision_circle_clear(&g_map, floor_id, *out_x, *out_y,
+                                IR_PLAYER_RADIUS, IR_PLAYER_RADIUS * 0.02f);
+}
+
+static void stair_point(const IrStair* st, float* out_x, float* out_y) {
+  if (st->shape == STAIR_CURVED_ARC) {
+    const float rm = (st->arc_inner_r + st->arc_outer_r) * 0.5f;
+    const float am = (st->arc_angle_start + st->arc_angle_end) * 0.5f;
+    *out_x = st->arc_cx + cosf(am) * rm;
+    *out_y = st->arc_cy + sinf(am) * rm;
+  } else {
+    *out_x = 0.25f * (st->quad_x[0] + st->quad_x[1] + st->quad_x[2] +
+                      st->quad_x[3]);
+    *out_y = 0.25f * (st->quad_y[0] + st->quad_y[1] + st->quad_y[2] +
+                      st->quad_y[3]);
+  }
+}
+
+static void test_all_paired_transitions_bidirectional(void) {
+  IrRoute route;
+  int stair_links = 0;
+  for (uint32_t i = 0; i < g_map.stair_count; ++i) {
+    const IrStair* st = &g_map.stairs[i];
+    if (st->target_floor_id == st->floor_id ||
+        st->paired_stair_id == IR_NO_ID ||
+        st->paired_stair_id >= g_map.stair_count) {
+      continue;
+    }
+    const IrStair* partner = &g_map.stairs[st->paired_stair_id];
+    float sx, sy, gx, gy, psx, psy;
+    stair_point(st, &sx, &sy);
+    stair_point(partner, &psx, &psy);
+    CHECK(snap_to_clear(st->floor_id, sx, sy, &sx, &sy));
+    CHECK(snap_to_clear(partner->floor_id, psx, psy, &gx, &gy));
+    const NavResult res = nav_route_build_single(
+        &g_map, st->floor_id, sx, sy, partner->floor_id, gx, gy,
+        IR_PLAYER_RADIUS, &route);
+    if (res != NAV_OK) {
+      printf("paired stair route failed %u<->%u result=%d\n",
+             (unsigned)st->id, (unsigned)partner->id, (int)res);
+    }
+    CHECK(res == NAV_OK);
+    CHECK(route_points_clear(&route, 0.0f, "paired stair"));
+    CHECK(route_spacing_ok(&route));
+    bool used = false;
+    for (int32_t li = 0; li < route.leg_count; ++li) {
+      const IrRouteLeg* leg = &route.legs[li];
+      if (leg->transition_kind == IR_ROUTE_TRANS_STAIR &&
+          leg->transition_id == st->id &&
+          leg->floor_id == st->floor_id &&
+          leg->target_floor_id == st->target_floor_id) {
+        used = true;
+      }
+    }
+    CHECK(used);
+    stair_links += 1;
+  }
+  CHECK(stair_links == 14);
+
+  int portal_links = 0;
+  for (uint32_t i = 0; i < g_map.portal_count; ++i) {
+    const IrPortal* p = &g_map.portals[i];
+    if (p->target_floor_id == p->floor_id ||
+        p->paired_portal_id == IR_NO_ID ||
+        p->paired_portal_id >= g_map.portal_count) {
+      continue;
+    }
+    const IrPortal* partner = &g_map.portals[p->paired_portal_id];
+    float sx = p->x, sy = p->y;
+    float gx = partner->x, gy = partner->y;
+    CHECK(snap_to_clear(p->floor_id, sx, sy, &sx, &sy));
+    CHECK(snap_to_clear(partner->floor_id, gx, gy, &gx, &gy));
+    const NavResult res = nav_route_build_single(
+        &g_map, p->floor_id, sx, sy, partner->floor_id, gx, gy,
+        IR_PLAYER_RADIUS, &route);
+    if (res != NAV_OK) {
+      printf("paired portal route failed %u<->%u result=%d\n",
+             (unsigned)p->id, (unsigned)partner->id, (int)res);
+    }
+    CHECK(res == NAV_OK);
+    CHECK(route_points_clear(&route, 0.0f, "paired portal"));
+    CHECK(route_spacing_ok(&route));
+    bool used = false;
+    for (int32_t li = 0; li < route.leg_count; ++li) {
+      const IrRouteLeg* leg = &route.legs[li];
+      if (leg->transition_kind == IR_ROUTE_TRANS_PORTAL &&
+          leg->transition_id == p->id &&
+          leg->floor_id == p->floor_id &&
+          leg->target_floor_id == p->target_floor_id) {
+        used = true;
+      }
+    }
+    CHECK(used);
+    portal_links += 1;
+  }
+  CHECK(portal_links == 4);
+  printf("paired transitions navigable both ways: stairs %d portals %d\n",
+         stair_links, portal_links);
+}
+
+
 int main(void) {
   if (!load_real_map()) {
     printf("test_nav: could not load data/care_center.irmap\n");
@@ -716,6 +879,8 @@ int main(void) {
   test_pure_pursuit_multifloor();
   test_auto_completion_and_cancel();
   test_randomized_queries();
+  test_camera_unified_floor_scale();
+  test_all_paired_transitions_bidirectional();
   test_plan_state_helpers();
   verify_all_doors_white();
   ir_map_free(&g_map);

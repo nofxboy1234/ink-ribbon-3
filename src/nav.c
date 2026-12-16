@@ -1175,6 +1175,13 @@ static bool build_dense_smooth(const IrMap* map, uint8_t floor_id,
   return dn > 0;
 }
 
+static bool path_crosses_solid(const IrMap* map, uint8_t floor_id, float ax,
+                               float ay, float bx, float by);
+static bool segment_is_clear_with_step(const IrMap* map, uint8_t floor_id,
+                                       float radius, float margin, float ax,
+                                       float ay, float bx, float by,
+                                       float step);
+
 static bool resample_uniform(const IrMap* map, uint8_t floor_id,
                              float player_radius, const IrRoutePoint* dense,
                              int dense_count, IrRoutePoint* out, int max_out,
@@ -1184,100 +1191,65 @@ static bool resample_uniform(const IrMap* map, uint8_t floor_id,
   if (dense_count <= 0 || max_out <= 0) {
     return false;
   }
-  if (dense_count == 1) {
-    out[0] = dense[0];
-    *out_count = 1;
-    return collision_circle_clear(map, floor_id, out[0].x, out[0].y,
-                                  player_radius, player_radius * 0.02f);
-  }
-  float total = 0.0f;
-  for (int i = 1; i < dense_count; ++i) {
-    if (!collision_circle_clear(map, floor_id, dense[i].x, dense[i].y,
-                                player_radius, player_radius * 0.02f)) {
-    }
-    total += hypotf(dense[i].x - dense[i - 1].x,
-                    dense[i].y - dense[i - 1].y);
-  }
-  *out_length = total;
-  if (total <= 1.0e-4f) {
-    out[0] = dense[0];
-    *out_count = 1;
-    return collision_circle_clear(map, floor_id, out[0].x, out[0].y,
-                                  player_radius, player_radius * 0.02f);
-  }
   const float ds = NAV_SMOOTH_DS_FACTOR * player_radius;
-  int intervals = (int)ceilf(total / ds);
-  if (intervals < 1) {
-    intervals = 1;
-  }
-  if (intervals + 1 > max_out) {
-    intervals = max_out - 1;
-  }
-  if (intervals < 1) {
-    return false;
-  }
-  const float spacing = total / (float)intervals;
-  int seg = 1;
-  float seg_start = 0.0f;
-  float seg_len = hypotf(dense[1].x - dense[0].x,
-                         dense[1].y - dense[0].y);
-  for (int j = 0; j <= intervals; ++j) {
-    const float s = spacing * (float)j;
-    while (seg < dense_count - 1 && s > seg_start + seg_len + 1.0e-5f) {
-      seg_start += seg_len;
-      seg += 1;
-      seg_len = hypotf(dense[seg].x - dense[seg - 1].x,
-                       dense[seg].y - dense[seg - 1].y);
-    }
-    float t = 0.0f;
-    if (seg_len > 1.0e-8f) {
-      t = (s - seg_start) / seg_len;
-    }
-    if (t < 0.0f) {
-      t = 0.0f;
-    } else if (t > 1.0f) {
-      t = 1.0f;
-    }
-    if (seg >= dense_count) {
-      seg = dense_count - 1;
-    }
-    const float ax = dense[seg - 1].x;
-    const float ay = dense[seg - 1].y;
-    const float bx = dense[seg].x;
-    const float by = dense[seg].y;
-    const float px = ax + (bx - ax) * t;
-    const float py = ay + (by - ay) * t;
-    out[j].x = px;
-    out[j].y = py;
-    if (j == intervals) {
-      out[j] = dense[dense_count - 1];
-    }
-    if (!collision_circle_clear(map, floor_id, out[j].x, out[j].y,
-                                player_radius, player_radius * 0.02f)) {
-      float nx = out[j].x;
-      float ny = out[j].y;
-      const float ref_x = j > 0 ? out[j - 1].x : dense[0].x;
-      const float ref_y = j > 0 ? out[j - 1].y : dense[0].y;
-      if (!biased_push_point(map, floor_id, player_radius,
-                             player_radius * 0.02f, out[j].x, out[j].y,
-                             ref_x, ref_y, &nx, &ny)) {
-        collision_resolve_circle(map, floor_id, &nx, &ny,
-                                 player_radius + player_radius * 0.18f, NULL,
-                                 NULL);
-      }
-      if (!collision_circle_clear(map, floor_id, nx, ny, player_radius,
-                                  player_radius * 0.02f)) {
-        *out_count = 0;
+  int n = 0;
+  float total = 0.0f;
+  for (int i = 0; i < dense_count; ++i) {
+    if (i == 0) {
+      if (n >= max_out) {
         return false;
       }
-      out[j].x = nx;
-      out[j].y = ny;
+      out[n++] = dense[0];
+      continue;
+    }
+    const float ax = dense[i - 1].x;
+    const float ay = dense[i - 1].y;
+    const float bx = dense[i].x;
+    const float by = dense[i].y;
+    const float seg_len = hypotf(bx - ax, by - ay);
+    if (seg_len <= 1.0e-7f) {
+      continue;
+    }
+    total += seg_len;
+    int intervals = (int)ceilf(seg_len / ds);
+    if (intervals < 1) {
+      intervals = 1;
+    }
+    /* Preserve every dense vertex and check each emitted point/segment. */
+    for (int k = 1; k <= intervals; ++k) {
+      const float t = (float)k / (float)intervals;
+      const float px = ax + (bx - ax) * t;
+      const float py = ay + (by - ay) * t;
+      if (!collision_circle_clear(map, floor_id, px, py, player_radius,
+                                  player_radius * 0.02f)) {
+        return false;
+      }
+      if (n >= max_out) {
+        return false;
+      }
+      out[n].x = px;
+      out[n].y = py;
+      n += 1;
     }
   }
-  *out_count = intervals + 1;
+  if (n <= 0) {
+    return false;
+  }
+  for (int i = 1; i < n; ++i) {
+    if (path_crosses_solid(map, floor_id, out[i - 1].x, out[i - 1].y,
+                           out[i].x, out[i].y) ||
+        !segment_is_clear_with_step(map, floor_id, player_radius,
+                                    player_radius * 0.02f,
+                                    out[i - 1].x, out[i - 1].y,
+                                    out[i].x, out[i].y,
+                                    player_radius * 0.10f)) {
+      return false;
+    }
+  }
+  *out_count = n;
+  *out_length = total;
   return true;
 }
-
 
 static int resample_linear_plain(const IrRoutePoint* input, int count,
                                  float step, IrRoutePoint* out, int max_out) {
@@ -1388,34 +1360,6 @@ static bool dense_path_valid(const IrMap* map, uint8_t floor_id, float radius,
 }
 
 
-static int chaikin_round(const IrRoutePoint* input, int count,
-                         IrRoutePoint* out, int max_out) {
-  if (count <= 1) {
-    if (count == 1 && max_out > 0) {
-      out[0] = input[0];
-      return 1;
-    }
-    return 0;
-  }
-  int n = 0;
-  route_append_point(out, &n, max_out, input[0].x, input[0].y);
-  for (int i = 0; i + 1 < count; ++i) {
-    const IrRoutePoint a = input[i];
-    const IrRoutePoint b = input[i + 1];
-    const float qx = a.x * 0.75f + b.x * 0.25f;
-    const float qy = a.y * 0.75f + b.y * 0.25f;
-    route_append_point(out, &n, max_out, qx, qy);
-    if (i + 2 < count) {
-      const float rx = a.x * 0.25f + b.x * 0.75f;
-      const float ry = a.y * 0.25f + b.y * 0.75f;
-      route_append_point(out, &n, max_out, rx, ry);
-    }
-  }
-  route_append_point(out, &n, max_out, input[count - 1].x,
-                     input[count - 1].y);
-  return n;
-}
-
 static bool smooth_raw_polyline(const IrMap* map, uint8_t floor_id,
                                 float player_radius,
                                 const IrRoutePoint* raw, int raw_count,
@@ -1443,24 +1387,14 @@ static bool smooth_raw_polyline(const IrMap* map, uint8_t floor_id,
       return true;
     }
   }
-  int work_n = chaikin_round(g_safe_raw, raw_n, g_smooth_dense,
-                             IR_ROUTE_MAX_SMOOTH_POINTS);
-  if (work_n <= 0) {
-    return false;
-  }
-  work_n = chaikin_round(g_smooth_dense, work_n, g_dense_clear,
-                         IR_ROUTE_MAX_SMOOTH_POINTS);
-  if (work_n <= 0) {
-    return false;
-  }
   const float ds = NAV_SMOOTH_DS_FACTOR * player_radius;
-  const int sampled_n = resample_linear_plain(g_dense_clear, work_n, ds,
+  const int sampled_n = resample_linear_plain(g_safe_raw, raw_n, ds,
                                               g_safe_pass,
                                               NAV_MAX_SAFE_POINTS);
   if (sampled_n <= 0) {
     return false;
   }
-  work_n = sampled_n;
+  int work_n = sampled_n;
   for (int pass = 0; pass < 3; ++pass) {
     int pushed_n = 0;
     float ref_x = g_safe_pass[0].x;
@@ -1503,9 +1437,9 @@ static bool smooth_raw_polyline(const IrMap* map, uint8_t floor_id,
     float x = g_safe_pass[i].x;
     float y = g_safe_pass[i].y;
     if (!collision_circle_clear(map, floor_id, x, y, player_radius,
-                                player_radius * 0.06f)) {
+                                player_radius * 0.10f)) {
       if (!biased_push_point(map, floor_id, player_radius,
-                             player_radius * 0.06f, x, y, ref_x, ref_y,
+                             player_radius * 0.10f, x, y, ref_x, ref_y,
                              &x, &y)) {
         if (!nearest_clear_point(map, floor_id, player_radius,
                                  player_radius * 0.02f, x, y, &x, &y)) {
@@ -1521,20 +1455,91 @@ static bool smooth_raw_polyline(const IrMap* map, uint8_t floor_id,
     ref_x = g_safe_pass[i].x;
     ref_y = g_safe_pass[i].y;
   }
-  if (work_n > max_dest) {
+  const float max_gap = 3.0f * player_radius;
+  int src_n = work_n;
+  for (int i = 0; i < src_n; ++i) {
+    g_smooth_dense[i] = g_safe_pass[i];
+  }
+  int final_n = 0;
+  for (int pass = 0; pass < 10; ++pass) {
+    int out_n = 0;
+    route_append_point(g_dense_clear, &out_n, IR_ROUTE_MAX_SMOOTH_POINTS,
+                       g_smooth_dense[0].x, g_smooth_dense[0].y);
+    bool split = false;
+    for (int i = 1; i < src_n; ++i) {
+      float bx = g_smooth_dense[i].x;
+      float by = g_smooth_dense[i].y;
+      const float ax = g_dense_clear[out_n - 1].x;
+      const float ay = g_dense_clear[out_n - 1].y;
+      if (!collision_circle_clear(map, floor_id, bx, by, player_radius,
+                                  player_radius * 0.08f)) {
+        float nx = bx;
+        float ny = by;
+        if (!biased_push_point(map, floor_id, player_radius,
+                               player_radius * 0.08f, bx, by, ax, ay,
+                               &nx, &ny)) {
+          if (!nearest_clear_point(map, floor_id, player_radius,
+                                   player_radius * 0.08f, bx, by, &nx, &ny)) {
+            nx = bx;
+            ny = by;
+          }
+        }
+        bx = nx;
+        by = ny;
+        g_smooth_dense[i].x = bx;
+        g_smooth_dense[i].y = by;
+      }
+      const float sl = hypotf(bx - ax, by - ay);
+      if (sl > max_gap && out_n < IR_ROUTE_MAX_SMOOTH_POINTS - 2) {
+        float mx = (ax + bx) * 0.5f;
+        float my = (ay + by) * 0.5f;
+        if (!collision_circle_clear(map, floor_id, mx, my, player_radius,
+                                    player_radius * 0.08f)) {
+          float nx = mx;
+          float ny = my;
+          if (!biased_push_point(map, floor_id, player_radius,
+                                 player_radius * 0.08f, mx, my, ax, ay,
+                                 &nx, &ny)) {
+            if (!nearest_clear_point(map, floor_id, player_radius,
+                                     player_radius * 0.08f, mx, my,
+                                     &nx, &ny)) {
+              nx = mx;
+              ny = my;
+            }
+          }
+          mx = nx;
+          my = ny;
+        }
+        route_append_point(g_dense_clear, &out_n,
+                           IR_ROUTE_MAX_SMOOTH_POINTS, mx, my);
+        split = true;
+      }
+      route_append_point(g_dense_clear, &out_n, IR_ROUTE_MAX_SMOOTH_POINTS,
+                         bx, by);
+    }
+    final_n = out_n;
+    for (int i = 0; i < final_n; ++i) {
+      g_smooth_dense[i] = g_dense_clear[i];
+    }
+    src_n = final_n;
+    if (!split) {
+      break;
+    }
+  }
+  if (final_n <= 0 || final_n > max_dest) {
     return false;
   }
   float length = 0.0f;
-  for (int i = 0; i < work_n; ++i) {
-    dest[i] = g_safe_pass[i];
+  for (int i = 0; i < final_n; ++i) {
+    dest[i] = g_smooth_dense[i];
     if (i > 0) {
-      length += hypotf(g_safe_pass[i].x - g_safe_pass[i - 1].x,
-                       g_safe_pass[i].y - g_safe_pass[i - 1].y);
+      length += hypotf(g_smooth_dense[i].x - g_smooth_dense[i - 1].x,
+                       g_smooth_dense[i].y - g_smooth_dense[i - 1].y);
     }
   }
-  *out_count = work_n;
+  *out_count = final_n;
   *out_length = length;
-  return work_n > 0;
+  return true;
 }
 
 static bool stair_center_point(const IrStair* st, float t, float* out_x,

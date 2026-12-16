@@ -5,6 +5,17 @@
 
 #include "map_types.h"
 
+/* Unified physical floor scale: at max zoom a 16-unit standard doorway must
+   render at twice the yellow player-arrow wing width (38.95 px). */
+#define IR_STANDARD_DOOR_WORLD 16.0f
+#define IR_MIN_ZOOM 0.50f
+#define IR_MAX_ZOOM 2.00f
+#define IR_PLAYER_ARROW_MAX_WIDTH_PX 38.95f
+#define IR_MAX_DOOR_PIXELS_AT_MAX_ZOOM (2.0f * IR_PLAYER_ARROW_MAX_WIDTH_PX)
+#define IR_PIXELS_PER_WORLD_AT_MAX_ZOOM \
+  (IR_MAX_DOOR_PIXELS_AT_MAX_ZOOM / IR_STANDARD_DOOR_WORLD)
+#define IR_UNIFIED_BASE_ZOOM (IR_PIXELS_PER_WORLD_AT_MAX_ZOOM / IR_MAX_ZOOM)
+
 /*
   Milestone 3 2D camera.
 
@@ -22,7 +33,7 @@ typedef struct IrCamera {
   float center_x;
   float center_y;
   float zoom_factor;   /* strictly clamped to [0.50, 2.00] */
-  float base_zoom;     /* comfortable 100% scale for the active floor/viewport */
+  float base_zoom;     /* unified 100% scale (same on all floors) */
 
   float floor_min_x;
   float floor_min_y;
@@ -41,7 +52,11 @@ void camera_init(IrCamera* camera);
 void camera_set_viewport(IrCamera* camera, float framebuffer_w, float framebuffer_h,
                          float dpi_scale);
 void camera_set_floor(IrCamera* camera, const IrFloor* floor, bool reset_zoom);
-void camera_reset(IrCamera* camera);
+void camera_reset(IrCamera* camera, bool center_on_player,
+                  float player_x, float player_y);
+void camera_center_on(IrCamera* camera, float world_x, float world_y);
+void camera_ensure_point_visible(IrCamera* camera, float world_x,
+                                 float world_y, float margin_world);
 void camera_pan_screen_delta(IrCamera* camera, float logical_dx, float logical_dy);
 void camera_zoom_at_screen(IrCamera* camera, float logical_sx, float logical_sy,
                            float scroll_y);
