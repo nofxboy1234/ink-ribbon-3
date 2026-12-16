@@ -5,17 +5,16 @@
 #include "math2d.h"
 #include "player.h"
 
-#define PLAYER_MAX_SPEED 82.5f
-#define PLAYER_ACCEL 800.0f
+#define PLAYER_ACCEL 260.0f
 #define PLAYER_REVERSE_ACCEL_MULT 1.8f
-#define PLAYER_DAMPING 16.0f
-#define PLAYER_STOP_SPEED 0.8f
+#define PLAYER_DAMPING 15.0f
+#define PLAYER_STOP_SPEED 0.5f
 #define PLAYER_TURN_RATE 9.0f
 #define PLAYER_TURN_RESPONSE 12.0f
 
-#define PLAYER_AUTO_MAX_SPEED 77.5f
-#define PLAYER_AUTO_ACCEL 240.0f
-#define PLAYER_AUTO_BRAKE 320.0f
+#define PLAYER_AUTO_MAX_SPEED IR_PLAYER_RUN_SPEED
+#define PLAYER_AUTO_ACCEL 160.0f
+#define PLAYER_AUTO_BRAKE 240.0f
 #define PLAYER_AUTO_OMEGA_MAX 6.2f
 #define PLAYER_AUTO_CURV_GAIN 28.0f
 #define PLAYER_AUTO_STOP_RADIUS 2.6f
@@ -40,6 +39,7 @@ void player_init(IrPlayer* player, const IrMap* map) {
   player->vx = 0.0f;
   player->vy = 0.0f;
   player->radius = IR_PLAYER_RADIUS;
+  player->running = false;
   player->transition_cooldown = 0.0f;
   player->last_portal_id = -1;
   player->portal_latch = false;
@@ -66,6 +66,13 @@ void player_init(IrPlayer* player, const IrMap* map) {
   }
 }
 
+void player_latch_run(IrPlayer* player) {
+  if (player == NULL) {
+    return;
+  }
+  player->running = true;
+}
+
 void player_update(IrPlayer* player, const IrMap* map,
                    float input_x, float input_y, float dt,
                    bool* out_floor_changed) {
@@ -84,9 +91,16 @@ void player_update(IrPlayer* player, const IrMap* map,
   }
   const bool has_input = input_len > 1e-4f;
 
+  /* Walk by default; run latch resets back to walk when movement input stops. */
+  if (!has_input) {
+    player->running = false;
+  }
+  const float max_speed =
+      player->running ? IR_PLAYER_RUN_SPEED : IR_PLAYER_WALK_SPEED;
+
   if (has_input) {
-    const float target_vx = ix * PLAYER_MAX_SPEED;
-    const float target_vy = iy * PLAYER_MAX_SPEED;
+    const float target_vx = ix * max_speed;
+    const float target_vy = iy * max_speed;
     float dvx = target_vx - player->vx;
     float dvy = target_vy - player->vy;
     const float dv_len = sqrtf(dvx * dvx + dvy * dvy);
@@ -113,9 +127,9 @@ void player_update(IrPlayer* player, const IrMap* map,
   }
 
   const float speed = sqrtf(player->vx * player->vx + player->vy * player->vy);
-  if (speed > PLAYER_MAX_SPEED) {
-    player->vx = player->vx / speed * PLAYER_MAX_SPEED;
-    player->vy = player->vy / speed * PLAYER_MAX_SPEED;
+  if (speed > max_speed) {
+    player->vx = player->vx / speed * max_speed;
+    player->vy = player->vy / speed * max_speed;
   }
 
   const float move_speed = sqrtf(player->vx * player->vx + player->vy * player->vy);

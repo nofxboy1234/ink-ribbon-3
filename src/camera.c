@@ -5,6 +5,49 @@
 #include "math2d.h"
 #include "sokol_app.h"
 
+void camera_map_frame_rect(const IrCamera* camera, float* x0, float* y0,
+                           float* x1, float* y1) {
+  const float vw = (camera != NULL && camera->viewport_w > 0.0f)
+                       ? camera->viewport_w
+                       : 1600.0f;
+  const float vh = (camera != NULL && camera->viewport_h > 0.0f)
+                       ? camera->viewport_h
+                       : 900.0f;
+  /* Proportional RE9 framed map display (matches sec_050.png rails & margins). */
+  const float pad_x = ir_clampf(vw * 0.132f, 96.0f, 266.0f);
+  const float top = ir_clampf(vh * 0.185f, 92.0f, 224.0f);
+  const float bot = vh - ir_clampf(vh * 0.122f, 76.0f, 134.0f);
+  if (x0 != NULL) {
+    *x0 = pad_x;
+  }
+  if (y0 != NULL) {
+    *y0 = top;
+  }
+  if (x1 != NULL) {
+    *x1 = vw - pad_x;
+  }
+  if (y1 != NULL) {
+    *y1 = bot > top + 80.0f ? bot : top + 80.0f;
+  }
+}
+
+static void camera_frame_center(const IrCamera* camera, float* cx, float* cy) {
+  float x0 = 0.0f;
+  float y0 = 0.0f;
+  float x1 = 0.0f;
+  float y1 = 0.0f;
+  camera_map_frame_rect(camera, &x0, &y0, &x1, &y1);
+  *cx = (x0 + x1) * 0.5f;
+  *cy = (y0 + y1) * 0.5f;
+}
+
+static float camera_scaled_base_zoom(const IrCamera* camera) {
+  if (camera == NULL || !camera->has_viewport || !(camera->viewport_h > 1.0f)) {
+    return IR_UNIFIED_BASE_ZOOM;
+  }
+  return IR_UNIFIED_BASE_ZOOM * (camera->viewport_h / 1080.0f);
+}
+
 static void camera_center_on_floor(IrCamera* camera) {
   if (!camera->has_floor) {
     return;
@@ -26,6 +69,7 @@ void camera_init(IrCamera* camera) {
   camera->zoom_anchor_sy = 0.0f;
   camera->has_zoom_anchor = false;
   camera->follow_player = true;
+  camera->reset_glide = false;
   camera->floor_min_x = 0.0f;
   camera->floor_min_y = 0.0f;
   camera->floor_max_x = 1.0f;
@@ -57,7 +101,7 @@ void camera_set_viewport(IrCamera* camera, float framebuffer_w, float framebuffe
   camera->has_viewport = true;
   camera->zoom_factor = ir_clampf(camera->zoom_factor, IR_MIN_ZOOM, IR_MAX_ZOOM);
   camera->target_zoom = ir_clampf(camera->target_zoom, IR_MIN_ZOOM, IR_MAX_ZOOM);
-  camera->base_zoom = IR_UNIFIED_BASE_ZOOM;
+  camera->base_zoom = camera_scaled_base_zoom(camera);
 }
 
 void camera_set_floor(IrCamera* camera, const IrFloor* floor, bool reset_zoom) {
@@ -74,10 +118,11 @@ void camera_set_floor(IrCamera* camera, const IrFloor* floor, bool reset_zoom) {
     camera->zoom_factor = 1.0f;
     camera->target_zoom = 1.0f;
     camera->has_zoom_anchor = false;
+    camera->reset_glide = false;
   }
   camera->zoom_factor = ir_clampf(camera->zoom_factor, IR_MIN_ZOOM, IR_MAX_ZOOM);
   camera->target_zoom = ir_clampf(camera->target_zoom, IR_MIN_ZOOM, IR_MAX_ZOOM);
-  camera->base_zoom = IR_UNIFIED_BASE_ZOOM;
+  camera->base_zoom = camera_scaled_base_zoom(camera);
 }
 
 void camera_reset(IrCamera* camera, bool center_on_player,
@@ -88,12 +133,32 @@ void camera_reset(IrCamera* camera, bool center_on_player,
   camera->zoom_factor = 1.0f;
   camera->target_zoom = 1.0f;
   camera->has_zoom_anchor = false;
-  camera->base_zoom = IR_UNIFIED_BASE_ZOOM;
+  camera->reset_glide = false;
+  camera->base_zoom = camera_scaled_base_zoom(camera);
   if (center_on_player) {
     camera->center_x = player_x;
     camera->center_y = player_y;
     camera->follow_player = true;
   } else {
+    camera_center_on_floor(camera);
+  }
+}
+
+void camera_reset_smooth(IrCamera* camera, bool center_on_player,
+                         float player_x, float player_y) {
+  (void)player_x;
+  (void)player_y;
+  if (camera == NULL) {
+    return;
+  }
+  camera->target_zoom = 1.0f;
+  camera->has_zoom_anchor = false;
+  camera->base_zoom = camera_scaled_base_zoom(camera);
+  if (center_on_player) {
+    camera->follow_player = true;
+    camera->reset_glide = true;
+  } else {
+    camera->reset_glide = false;
     camera_center_on_floor(camera);
   }
 }
@@ -148,8 +213,11 @@ void camera_world_to_screen(const IrCamera* camera, float world_x, float world_y
     return;
   }
   const float ppw = camera_pixels_per_world(camera);
-  const float sx = camera->viewport_w * 0.5f + (world_x - camera->center_x) * ppw;
-  const float sy = camera->viewport_h * 0.5f + (world_y - camera->center_y) * ppw;
+  float fcx = 0.0f;
+  float fcy = 0.0f;
+  camera_frame_center(camera, &fcx, &fcy);
+  const float sx = fcx + (world_x - camera->center_x) * ppw;
+  const float sy = fcy + (world_y - camera->center_y) * ppw;
   if (screen_x != NULL) {
     *screen_x = sx;
   }
@@ -170,8 +238,11 @@ void camera_screen_to_world(const IrCamera* camera, float screen_x, float screen
     return;
   }
   const float ppw = camera_pixels_per_world(camera);
-  const float wx = camera->center_x + (screen_x - camera->viewport_w * 0.5f) / ppw;
-  const float wy = camera->center_y + (screen_y - camera->viewport_h * 0.5f) / ppw;
+  float fcx = 0.0f;
+  float fcy = 0.0f;
+  camera_frame_center(camera, &fcx, &fcy);
+  const float wx = camera->center_x + (screen_x - fcx) / ppw;
+  const float wy = camera->center_y + (screen_y - fcy) / ppw;
   if (world_x != NULL) {
     *world_x = wx;
   }
@@ -188,6 +259,7 @@ void camera_pan_screen_delta(IrCamera* camera, float logical_dx, float logical_d
   camera->center_x -= logical_dx / ppw;
   camera->center_y -= logical_dy / ppw;
   camera->follow_player = false;
+  camera->reset_glide = false;
   camera->has_zoom_anchor = false;
 }
 
@@ -196,8 +268,6 @@ void camera_zoom_at_screen(IrCamera* camera, float logical_sx, float logical_sy,
   if (camera == NULL || scroll_y == 0.0f) {
     return;
   }
-  /* Smooth analog-feel zoom impulse: accumulate into target_zoom so
-     camera_update() glides smoothly in log-zoom space like a PS5 stick. */
   const float base = camera->target_zoom > 0.0f ? camera->target_zoom
                                                 : camera->zoom_factor;
   const float factor = powf(1.14f, ir_clampf(scroll_y, -6.0f, 6.0f));
@@ -205,6 +275,7 @@ void camera_zoom_at_screen(IrCamera* camera, float logical_sx, float logical_sy,
   camera->zoom_anchor_sx = logical_sx;
   camera->zoom_anchor_sy = logical_sy;
   camera->has_zoom_anchor = true;
+  camera->reset_glide = false;
 }
 
 void camera_zoom_continuous(IrCamera* camera, float direction, float dt) {
@@ -213,12 +284,16 @@ void camera_zoom_continuous(IrCamera* camera, float direction, float dt) {
   }
   const float base = camera->target_zoom > 0.0f ? camera->target_zoom
                                                 : camera->zoom_factor;
-  const float rate = 0.95f; /* log-zoom units per second (silky stick pace) */
+  const float rate = 1.05f;
   camera->target_zoom =
       ir_clampf(base * expf(direction * rate * dt), IR_MIN_ZOOM, IR_MAX_ZOOM);
-  camera->zoom_anchor_sx = camera->viewport_w * 0.5f;
-  camera->zoom_anchor_sy = camera->viewport_h * 0.5f;
+  float fcx = 0.0f;
+  float fcy = 0.0f;
+  camera_frame_center(camera, &fcx, &fcy);
+  camera->zoom_anchor_sx = fcx;
+  camera->zoom_anchor_sy = fcy;
   camera->has_zoom_anchor = true;
+  camera->reset_glide = false;
 }
 
 void camera_update(IrCamera* camera, float dt, bool allow_follow,
@@ -229,28 +304,28 @@ void camera_update(IrCamera* camera, float dt, bool allow_follow,
   camera->zoom_factor = ir_clampf(camera->zoom_factor, IR_MIN_ZOOM, IR_MAX_ZOOM);
   camera->target_zoom = ir_clampf(camera->target_zoom, IR_MIN_ZOOM, IR_MAX_ZOOM);
 
-  /* 1. Smooth log-space zoom glide (feels like easing a PS5 analog stick). */
+  /* 1. Smooth log-space zoom glide (faster & matching ~0.5s ease on reset_glide). */
   const float log_cur = logf(camera->zoom_factor);
   const float log_tgt = logf(camera->target_zoom);
   const float log_diff = log_tgt - log_cur;
   if (fabsf(log_diff) > 1.0e-5f) {
-    const float zoom_alpha = 1.0f - expf(-8.5f * dt);
+    const float rate = camera->reset_glide ? 9.5f : 8.5f;
+    const float zoom_alpha = 1.0f - expf(-rate * dt);
     const float next_zoom =
         ir_clampf(expf(log_cur + log_diff * zoom_alpha), IR_MIN_ZOOM, IR_MAX_ZOOM);
 
     if (camera->has_zoom_anchor && camera->has_viewport &&
         !(allow_follow && camera->follow_player)) {
+      float fcx = 0.0f;
+      float fcy = 0.0f;
+      camera_frame_center(camera, &fcx, &fcy);
       const float old_ppw = camera_pixels_per_world(camera);
-      const float wx = camera->center_x +
-                       (camera->zoom_anchor_sx - camera->viewport_w * 0.5f) / old_ppw;
-      const float wy = camera->center_y +
-                       (camera->zoom_anchor_sy - camera->viewport_h * 0.5f) / old_ppw;
+      const float wx = camera->center_x + (camera->zoom_anchor_sx - fcx) / old_ppw;
+      const float wy = camera->center_y + (camera->zoom_anchor_sy - fcy) / old_ppw;
       camera->zoom_factor = next_zoom;
       const float new_ppw = camera_pixels_per_world(camera);
-      camera->center_x =
-          wx - (camera->zoom_anchor_sx - camera->viewport_w * 0.5f) / new_ppw;
-      camera->center_y =
-          wy - (camera->zoom_anchor_sy - camera->viewport_h * 0.5f) / new_ppw;
+      camera->center_x = wx - (camera->zoom_anchor_sx - fcx) / new_ppw;
+      camera->center_y = wy - (camera->zoom_anchor_sy - fcy) / new_ppw;
     } else {
       camera->zoom_factor = next_zoom;
     }
@@ -259,11 +334,20 @@ void camera_update(IrCamera* camera, float dt, bool allow_follow,
     camera->has_zoom_anchor = false;
   }
 
-  /* 2. Smooth exponential camera follow when the player is moving. */
+  /* 2. Smooth exponential camera follow / reset-to-player glide (~0.5s). */
   if (allow_follow && camera->follow_player) {
-    const float follow_alpha = 1.0f - expf(-6.0f * dt);
+    const float follow_rate = camera->reset_glide ? 9.5f : 6.5f;
+    const float follow_alpha = 1.0f - expf(-follow_rate * dt);
     camera->center_x += (follow_x - camera->center_x) * follow_alpha;
     camera->center_y += (follow_y - camera->center_y) * follow_alpha;
+    if (camera->reset_glide &&
+        hypotf(follow_x - camera->center_x, follow_y - camera->center_y) < 0.35f &&
+        fabsf(camera->zoom_factor - camera->target_zoom) < 0.004f) {
+      camera->center_x = follow_x;
+      camera->center_y = follow_y;
+      camera->zoom_factor = camera->target_zoom;
+      camera->reset_glide = false;
+    }
   }
 }
 

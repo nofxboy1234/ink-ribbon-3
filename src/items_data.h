@@ -209,7 +209,7 @@ static const IrMapItemInit IR_MAP_ITEM_SPAWNS[IR_MAP_ITEM_COUNT] = {
   { (uint16_t)IR_ITEM_INFECTED_BLOOD, 0u, 647.27f, 785.23f, 20u, "Elevator" },
   { (uint16_t)IR_ITEM_INFECTED_BLOOD, 0u, 665.21f, 800.51f, 80u, "Elevator" },
   { (uint16_t)IR_ITEM_GREEN_HERB, 0u, 373.86f, 807.95f, 1u, "Processing" },
-  { (uint16_t)IR_ITEM_GREEN_HERB, 0u, 731.43f, 811.70f, 1u, "Elevator" },
+  { (uint16_t)IR_ITEM_GREEN_HERB, 0u, 731.02f, 812.12f, 1u, "Elevator" },
   { (uint16_t)IR_ITEM_INFECTED_BLOOD, 0u, 432.40f, 812.65f, 50u, "Processing" },
   { (uint16_t)IR_ITEM_INK_RIBBON, 0u, 433.81f, 823.69f, 1u, "Processing" },
   { (uint16_t)IR_ITEM_HANDGUN_AMMO, 0u, 329.40f, 826.50f, 15u, "Processing" },

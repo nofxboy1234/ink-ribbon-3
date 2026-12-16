@@ -37,6 +37,7 @@ typedef struct InputState {
   bool move_down;
   bool move_left;
   bool move_right;
+  bool run_held;
   bool zoom_in;
   bool zoom_out;
   float press_x;
@@ -170,6 +171,9 @@ static void fixed_step(AppState* state) {
   const float iy = (g_input.move_down ? 1.0f : 0.0f) -
                    (g_input.move_up ? 1.0f : 0.0f);
   if (ix != 0.0f || iy != 0.0f) {
+    if (g_input.run_held) {
+      player_latch_run(&state->player);
+    }
     state->camera.follow_player = true;
     if (state->active_floor != state->player.floor_id &&
         state->player.floor_id < state->map.floor_count) {
@@ -232,6 +236,7 @@ static void reset_input_state(void) {
   g_input.move_down = false;
   g_input.move_left = false;
   g_input.move_right = false;
+  g_input.run_held = false;
   g_input.zoom_in = false;
   g_input.zoom_out = false;
   g_input.press_x = 0.0f;
@@ -248,6 +253,7 @@ static void clear_move_keys(void) {
   g_input.move_down = false;
   g_input.move_left = false;
   g_input.move_right = false;
+  g_input.run_held = false;
   g_input.zoom_in = false;
   g_input.zoom_out = false;
 }
@@ -371,6 +377,8 @@ static void init(void) {
   g_state.inv_y1 = 0.0f;
   g_state.inventory_open = false;
   g_state.hovered_item_id = -1;
+  g_state.hover_label_item_id = -1;
+  g_state.hover_label_alpha = 0.0f;
   g_state.nearby_item_id = -1;
   items_world_init(&g_state.item_world);
   inventory_init(&g_state.inventory);
@@ -487,7 +495,16 @@ static void frame(void) {
   } else {
     state->nearby_item_id = -1;
   }
-  if (state->map_loaded && state->debug_open &&
+  float fx0 = 0.0f;
+  float fy0 = 0.0f;
+  float fx1 = 0.0f;
+  float fy1 = 0.0f;
+  camera_map_frame_rect(&state->camera, &fx0, &fy0, &fx1, &fy1);
+  const bool in_map_frame =
+      state->mouse_x >= fx0 && state->mouse_x <= fx1 &&
+      state->mouse_y >= fy0 && state->mouse_y <= fy1;
+
+  if (state->map_loaded && state->debug_open && in_map_frame &&
       !state->show_quit_modal && !state->inventory_open &&
       !state->imgui_wants_mouse) {
     state->hovered_door_id =
@@ -495,12 +512,32 @@ static void frame(void) {
   } else {
     state->hovered_door_id = -1;
   }
-  if (state->map_loaded && !state->show_quit_modal && !state->inventory_open &&
+  if (state->map_loaded && in_map_frame &&
+      !state->show_quit_modal && !state->inventory_open &&
       !state->imgui_wants_mouse) {
     state->hovered_item_id =
         render_map_pick_item(state, state->mouse_x, state->mouse_y);
   } else {
     state->hovered_item_id = -1;
+  }
+  /* Smooth ~0.14s RE9 hover label fade-in / fade-out animation. */
+  const float hover_rate = 1.0f / 0.14f;
+  if (state->hovered_item_id >= 0) {
+    if (state->hover_label_item_id != state->hovered_item_id) {
+      state->hover_label_item_id = state->hovered_item_id;
+      if (state->hover_label_alpha < 0.05f) {
+        state->hover_label_alpha = 0.0f;
+      }
+    }
+    state->hover_label_alpha =
+        ir_minf(1.0f, state->hover_label_alpha + frame_dt * hover_rate);
+  } else {
+    state->hover_label_alpha =
+        ir_maxf(0.0f, state->hover_label_alpha - frame_dt * hover_rate);
+    if (state->hover_label_alpha <= 0.001f) {
+      state->hover_label_alpha = 0.0f;
+      state->hover_label_item_id = -1;
+    }
   }
   const bool over_hud =
       !state->debug_open &&
@@ -511,9 +548,9 @@ static void frame(void) {
       state->mouse_x >= state->editor_x0 && state->mouse_x <= state->editor_x1 &&
       state->mouse_y >= state->editor_y0 && state->mouse_y <= state->editor_y1;
   state->map_cursor_active =
-      state->map_loaded && state->mouse_seen && !state->show_quit_modal &&
-      !state->inventory_open && !over_hud && !over_editor_box &&
-      !state->imgui_wants_mouse;
+      state->map_loaded && state->mouse_seen && in_map_frame &&
+      !state->show_quit_modal && !state->inventory_open && !over_hud &&
+      !over_editor_box && !state->imgui_wants_mouse;
   sapp_show_mouse(!state->map_cursor_active);
   const float logical_w = state->camera.viewport_w;
   const float logical_h = state->camera.viewport_h;
@@ -529,6 +566,7 @@ static void frame(void) {
   if (state->map_loaded) {
     render_map_draw(state, g_fons, g_ui_font);
     render_hud_draw(state, g_fons, g_ui_font);
+    render_map_draw_overlay(state, g_fons, g_ui_font);
   }
   if (g_fons) {
     sfons_flush(g_fons);
@@ -593,6 +631,10 @@ static void event(const sapp_event* ev) {
   if (ev->type == SAPP_EVENTTYPE_KEY_UP) {
     (void)set_move_key(ev->key_code, false);
     (void)set_zoom_key(ev->key_code, false);
+    if (ev->key_code == SAPP_KEYCODE_LEFT_SHIFT ||
+        ev->key_code == SAPP_KEYCODE_RIGHT_SHIFT) {
+      g_input.run_held = false;
+    }
   }
 
   const float dpi = g_state.dpi_scale > 0.0f ? g_state.dpi_scale : 1.0f;
@@ -649,6 +691,11 @@ static void event(const sapp_event* ev) {
   }
   if (ev->type == SAPP_EVENTTYPE_KEY_DOWN && !ev->key_repeat &&
       play_controls_allowed) {
+    if (ev->key_code == SAPP_KEYCODE_LEFT_SHIFT ||
+        ev->key_code == SAPP_KEYCODE_RIGHT_SHIFT) {
+      g_input.run_held = true;
+      player_latch_run(&g_state.player);
+    }
     if (set_move_key(ev->key_code, true)) {
       if (g_state.player.auto_nav) {
         player_auto_cancel(&g_state.player);
@@ -773,9 +820,26 @@ static void event(const sapp_event* ev) {
           break;
         case SAPP_KEYCODE_R:
         case SAPP_KEYCODE_HOME:
-          camera_reset(&g_state.camera,
-                       g_state.active_floor == g_state.player.floor_id,
-                       g_state.player.x, g_state.player.y);
+          if (g_state.map_loaded &&
+              g_state.active_floor != g_state.player.floor_id &&
+              g_state.player.floor_id < g_state.map.floor_count) {
+            app_state_select_floor(&g_state, g_state.player.floor_id);
+          }
+          camera_reset_smooth(&g_state.camera, true,
+                              g_state.player.x, g_state.player.y);
+          break;
+        case SAPP_KEYCODE_PAGE_UP:
+        case SAPP_KEYCODE_RIGHT_BRACKET:
+          if (g_state.map_loaded &&
+              g_state.active_floor + 1u < g_state.map.floor_count) {
+            app_state_select_floor(&g_state, g_state.active_floor + 1u);
+          }
+          break;
+        case SAPP_KEYCODE_PAGE_DOWN:
+        case SAPP_KEYCODE_LEFT_BRACKET:
+          if (g_state.map_loaded && g_state.active_floor > 0u) {
+            app_state_select_floor(&g_state, g_state.active_floor - 1u);
+          }
           break;
         case SAPP_KEYCODE_1:
           app_state_select_floor(&g_state, 0);
@@ -805,8 +869,50 @@ static void event(const sapp_event* ev) {
           g_input.panning = false;
           if (hit >= 0) {
             app_state_select_floor(&g_state, (uint32_t)hit);
+          } else if (hit == IR_HUD_HIT_FLOOR_UP) {
+            if (g_state.map_loaded &&
+                g_state.active_floor + 1u < g_state.map.floor_count) {
+              app_state_select_floor(&g_state, g_state.active_floor + 1u);
+            }
+          } else if (hit == IR_HUD_HIT_FLOOR_DOWN) {
+            if (g_state.map_loaded && g_state.active_floor > 0u) {
+              app_state_select_floor(&g_state, g_state.active_floor - 1u);
+            }
+          } else if (hit == IR_HUD_HIT_ZOOM_IN) {
+            float fx0 = 0.0f;
+            float fy0 = 0.0f;
+            float fx1 = 0.0f;
+            float fy1 = 0.0f;
+            camera_map_frame_rect(&g_state.camera, &fx0, &fy0, &fx1, &fy1);
+            camera_zoom_at_screen(&g_state.camera, (fx0 + fx1) * 0.5f,
+                                  (fy0 + fy1) * 0.5f, 1.5f);
+          } else if (hit == IR_HUD_HIT_ZOOM_OUT) {
+            float fx0 = 0.0f;
+            float fy0 = 0.0f;
+            float fx1 = 0.0f;
+            float fy1 = 0.0f;
+            camera_map_frame_rect(&g_state.camera, &fx0, &fy0, &fx1, &fy1);
+            camera_zoom_at_screen(&g_state.camera, (fx0 + fx1) * 0.5f,
+                                  (fy0 + fy1) * 0.5f, -1.5f);
           } else if (hit == IR_HUD_HIT_INV) {
             g_state.inventory_open = !g_state.inventory_open;
+          } else if (hit == IR_HUD_HIT_PLAN) {
+            if (!g_state.inventory_open) {
+              if (g_state.mode == IR_MODE_PLAY) {
+                player_auto_cancel(&g_state.player);
+                g_state.mode = IR_MODE_PLAN;
+              } else {
+                g_state.mode = IR_MODE_PLAY;
+              }
+              g_state.plan.dragging = false;
+              g_state.plan.drag_index = -1;
+              reset_input_state();
+            }
+          } else if (hit == IR_HUD_HIT_DEBUG) {
+            g_state.debug_open = !g_state.debug_open;
+            g_state.plan.dragging = false;
+            g_state.plan.drag_index = -1;
+            reset_input_state();
           }
           consumed = true;
         }

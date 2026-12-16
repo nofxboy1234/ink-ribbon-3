@@ -5,19 +5,16 @@
 
 #include "map_types.h"
 
-/* Unified physical floor scale: at max zoom a 16-unit standard doorway must
-   render at twice the yellow player-arrow wing width (38.95 px). */
+/* Authentic RE9 in-game map zoom bounds measured from reference/in-game-map.mp4
+   (1920x1080 baseline: default reset zoom = 3.112 px/world, min = 1.014 px/world,
+   max = 4.048 px/world). */
 #define IR_STANDARD_DOOR_WORLD 16.0f
-#define IR_MIN_ZOOM 0.50f
-#define IR_MAX_ZOOM 2.00f
-#define IR_PLAYER_ARROW_MAX_WIDTH_PX 38.95f
-#define IR_MAX_DOOR_PIXELS_AT_MAX_ZOOM (2.0f * IR_PLAYER_ARROW_MAX_WIDTH_PX)
-#define IR_PIXELS_PER_WORLD_AT_MAX_ZOOM \
-  (IR_MAX_DOOR_PIXELS_AT_MAX_ZOOM / IR_STANDARD_DOOR_WORLD)
-#define IR_UNIFIED_BASE_ZOOM (IR_PIXELS_PER_WORLD_AT_MAX_ZOOM / IR_MAX_ZOOM)
+#define IR_UNIFIED_BASE_ZOOM 3.112f
+#define IR_MIN_ZOOM 0.326f
+#define IR_MAX_ZOOM 1.300f
 
 /*
-  Milestone 3 2D camera.
+  2D map camera.
 
   Screen coordinates in the camera API are logical window points:
   framebuffer pixels divided by sapp_dpi_scale(). Renderers project logical
@@ -25,21 +22,22 @@
   so one logical pixel maps to dpi_scale physical pixels on HighDPI displays.
 
   World coordinates are the map's world units. The transform is:
-    screen = viewport_center + (world - camera_center) * pixels_per_world
+    screen = frame_center + (world - camera_center) * pixels_per_world
   with pixels_per_world = base_zoom * zoom_factor.
 */
 
 typedef struct IrCamera {
   float center_x;
   float center_y;
-  float zoom_factor;   /* strictly clamped to [0.50, 2.00] */
-  float target_zoom;   /* smooth analog-feel target zoom [0.50, 2.00] */
-  float base_zoom;     /* unified 100% scale (same on all floors) */
+  float zoom_factor;   /* strictly clamped to [IR_MIN_ZOOM, IR_MAX_ZOOM] */
+  float target_zoom;   /* smooth analog-feel target zoom */
+  float base_zoom;     /* unified 100% scale (scaled to viewport height / 1080) */
 
   float zoom_anchor_sx;
   float zoom_anchor_sy;
   bool has_zoom_anchor;
   bool follow_player;
+  bool reset_glide;    /* smooth glide to player + default zoom on reset */
 
   float floor_min_x;
   float floor_min_y;
@@ -60,6 +58,8 @@ void camera_set_viewport(IrCamera* camera, float framebuffer_w, float framebuffe
 void camera_set_floor(IrCamera* camera, const IrFloor* floor, bool reset_zoom);
 void camera_reset(IrCamera* camera, bool center_on_player,
                   float player_x, float player_y);
+void camera_reset_smooth(IrCamera* camera, bool center_on_player,
+                         float player_x, float player_y);
 void camera_center_on(IrCamera* camera, float world_x, float world_y);
 void camera_ensure_point_visible(IrCamera* camera, float world_x,
                                  float world_y, float margin_world);
@@ -73,6 +73,8 @@ void camera_world_to_screen(const IrCamera* camera, float world_x, float world_y
                             float* screen_x, float* screen_y);
 void camera_screen_to_world(const IrCamera* camera, float screen_x, float screen_y,
                             float* world_x, float* world_y);
+void camera_map_frame_rect(const IrCamera* camera, float* x0, float* y0,
+                           float* x1, float* y1);
 float camera_pixels_per_world(const IrCamera* camera);
 void camera_framebuffer_to_logical(const IrCamera* camera, float fb_x, float fb_y,
                                    float* logical_x, float* logical_y);

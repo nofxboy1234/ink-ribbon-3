@@ -309,7 +309,7 @@ static void test_door_passability_all_doors(void) {
   CHECK(IR_PLAYER_RADIUS > 3.99f && IR_PLAYER_RADIUS < 4.01f);
   CHECK(IR_PLAYER_RADIUS / 16.0f <= 0.25f + 1.0e-4f);
   CHECK(IR_PLAYER_RADIUS * 2.0f <= 16.0f);
-  CHECK(g_map.door_count == 57u);
+  CHECK(g_map.door_count == 76u);
   for (uint32_t i = 0; i < g_map.door_count; ++i) {
     /* Save the original color; force white for the baseline tests. */
     const uint8_t original = g_map.doors[i].color;
@@ -509,24 +509,50 @@ static void test_player_movement_feel(void) {
   CHECK(fabsf(p.y - 20.0f) < 1e-6f);
   CHECK(p.radius == IR_PLAYER_RADIUS);
 
+  /* Walk by default: smooth acceleration up to IR_PLAYER_WALK_SPEED (19.5 u/s). */
   bool changed = false;
+  CHECK(!p.running);
   player_update(&p, &map, 0.0f, -1.0f, TEST_DT, &changed);
   CHECK(!changed);
+  CHECK(!p.running);
   CHECK(p.vy < 0.0f);
-  CHECK(fabsf(p.vy) < 20.0f); /* acceleration is smooth, not instant */
+  CHECK(fabsf(p.vy) < 10.0f); /* acceleration is smooth, not instant */
   for (int i = 0; i < 80; ++i) {
     player_update(&p, &map, 0.0f, -1.0f, TEST_DT, &changed);
   }
-  const float speed = hypotf(p.vx, p.vy);
-  CHECK(speed > 75.0f && speed <= 82.51f);
-  CHECK(p.y < -20.0f);
+  const float walk_speed = hypotf(p.vx, p.vy);
+  CHECK(walk_speed > IR_PLAYER_WALK_SPEED - 0.5f &&
+        walk_speed <= IR_PLAYER_WALK_SPEED + 0.05f);
+  CHECK(p.y < 10.0f);
   CHECK(cosf(p.heading) < 0.05f && sinf(p.heading) < -0.99f);
   CHECK(p.heading >= -IR_PI && p.heading <= IR_PI);
 
+  /* Latch run mode while moving: accelerates smoothly to IR_PLAYER_RUN_SPEED (31.3 u/s). */
+  player_latch_run(&p);
+  CHECK(p.running);
+  for (int i = 0; i < 80; ++i) {
+    player_update(&p, &map, 0.0f, -1.0f, TEST_DT, &changed);
+  }
+  CHECK(p.running);
+  const float run_speed = hypotf(p.vx, p.vy);
+  CHECK(run_speed > IR_PLAYER_RUN_SPEED - 0.5f &&
+        run_speed <= IR_PLAYER_RUN_SPEED + 0.05f);
+
+  /* Stopping movement input resets run latch back to walk and damps smoothly. */
   for (int i = 0; i < 120; ++i) {
     player_update(&p, &map, 0.0f, 0.0f, TEST_DT, &changed);
   }
+  CHECK(!p.running);
   CHECK(hypotf(p.vx, p.vy) < 1.5f);
+
+  /* Moving again without Shift stays in Walk mode. */
+  for (int i = 0; i < 80; ++i) {
+    player_update(&p, &map, 1.0f, 0.0f, TEST_DT, &changed);
+  }
+  CHECK(!p.running);
+  const float resumed_walk = hypotf(p.vx, p.vy);
+  CHECK(resumed_walk > IR_PLAYER_WALK_SPEED - 0.5f &&
+        resumed_walk <= IR_PLAYER_WALK_SPEED + 0.05f);
 }
 
 int main(void) {

@@ -659,6 +659,43 @@ def morph_dilate(mask: np.ndarray, r: int) -> np.ndarray:
   return m
 
 
+# Additional verified RE9 doors visible in reference/in-game-map.mp4 and floor textures
+# that live in separate chapter/environment scenes outside st30_*_gimmick_common.
+EXTRA_RE9_DOORS = [
+    # 1F
+    {"floor": "1F", "name": "CentralHall_EastDouble", "x": 873.5, "y": 536.5, "orient": "V", "double": True},
+    {"floor": "1F", "name": "EastWing_WaitingRoom", "x": 1002.5, "y": 536.5, "orient": "V"},
+    {"floor": "1F", "name": "WaitingRoom_North", "x": 1128.0, "y": 486.5, "orient": "H"},
+    {"floor": "1F", "name": "BloodLab_South", "x": 1192.0, "y": 404.0, "orient": "H"},
+    {"floor": "1F", "name": "BloodLab_EastRoom", "x": 1268.0, "y": 404.0, "orient": "H"},
+    {"floor": "1F", "name": "Medication_East", "x": 648.5, "y": 646.0, "orient": "V"},
+    {"floor": "1F", "name": "Medication_North", "x": 588.5, "y": 640.5, "orient": "H"},
+    {"floor": "1F", "name": "Custodian_South", "x": 401.5, "y": 665.0, "orient": "H"},
+    {"floor": "1F", "name": "DiningRoom_South", "x": 612.0, "y": 351.0, "orient": "H"},
+    {"floor": "1F", "name": "Garage_North", "x": 386.5, "y": 755.5, "orient": "H"},
+    {"floor": "1F", "name": "EastElevator_1F", "x": 1020.0, "y": 659.0, "orient": "V"},
+    {"floor": "1F", "name": "Rehab_East", "x": 1351.5, "y": 818.0, "orient": "V"},
+    # 2F
+    {"floor": "2F", "name": "CentralHall_East2F", "x": 904.5, "y": 558.0, "orient": "V"},
+    {"floor": "2F", "name": "Room201_North", "x": 970.0, "y": 338.5, "orient": "H"},
+    {"floor": "2F", "name": "Room201_South", "x": 970.0, "y": 372.5, "orient": "H"},
+    {"floor": "2F", "name": "Room202_South", "x": 1074.0, "y": 372.5, "orient": "H"},
+    {"floor": "2F", "name": "Room203_South", "x": 1362.0, "y": 267.5, "orient": "H"},
+    {"floor": "2F", "name": "NursesStation_North", "x": 1280.0, "y": 404.0, "orient": "H"},
+    {"floor": "2F", "name": "Conference_East", "x": 1144.0, "y": 589.5, "orient": "V"},
+    {"floor": "2F", "name": "Conference_South", "x": 1111.0, "y": 634.5, "orient": "H"},
+    # B
+    {"floor": "B", "name": "EastElevator_B", "x": 1020.0, "y": 659.0, "orient": "V"},
+    {"floor": "B", "name": "Furnace_WestSlide", "x": 624.5, "y": 624.5, "orient": "V"},
+    {"floor": "B", "name": "Collection_WestSlide", "x": 631.5, "y": 807.5, "orient": "V"},
+    {"floor": "B", "name": "Processing_SWSlide", "x": 302.5, "y": 902.0, "orient": "V"},
+    # 3F
+    {"floor": "3F", "name": "Directors_EastSlide", "x": 468.0, "y": 434.0, "orient": "V"},
+    {"floor": "3F", "name": "WestElevator_W", "x": 515.0, "y": 379.0, "orient": "V"},
+    {"floor": "3F", "name": "WestElevator_E", "x": 540.5, "y": 379.0, "orient": "V"},
+]
+
+
 def build_floor_walk_and_doors(fl: str, fid: int, raw_doors: list):
   fa, wa = load_floor_masks(fl)
   H, W = fa.shape
@@ -666,6 +703,14 @@ def build_floor_walk_and_doors(fl: str, fid: int, raw_doors: list):
   # slivers between RE9's double-line wall outlines!
   raw_walk = (fa > 40) & (wa < 120)
   walk = morph_dilate(morph_erode(raw_walk, 2), 2) & raw_walk
+
+  # Keep 1F Courtyard grand curved stairs smoothly walkable (tread lines in wa aren't walls!)
+  if fl == "1F":
+    # Courtyard central/curved stair zone: fill is clean, only outer wall is non-fill
+    cy_y0, cy_y1, cy_x0, cy_x1 = 195, 340, 700, 895
+    walk[cy_y0:cy_y1, cy_x0:cy_x1] |= (fa[cy_y0:cy_y1, cy_x0:cy_x1] > 40)
+    # Central Hall inner curved stairs (x=730..860, y=430..505)
+    walk[430:505, 730:860] |= (fa[430:505, 730:860] > 40) & (wa[430:505, 730:860] < 200)
 
   # Ensure stair flights & portal zones are cleanly walkable inside their footprints
   for sp in STAIR_PAIRS_DEF:
@@ -706,25 +751,47 @@ def build_floor_walk_and_doors(fl: str, fid: int, raw_doors: list):
         return True
     return False
 
-  # 1. Carve every real RE9 door (except near shutters or outside building)
+  # 1. Carve every real RE9 door (from scene extract + verified EXTRA_RE9_DOORS)
   candidate_doors = []
-  for d in raw_doors:
-    if d["floor"] != fl:
+  merged_raw = [d for d in raw_doors if d["floor"] == fl]
+  for ed in EXTRA_RE9_DOORS:
+    if ed["floor"] != fl:
       continue
+    # Skip if an identical coordinate is already in merged_raw
+    if any(abs(d["x"] - ed["x"]) < 10 and abs(d["y"] - ed["y"]) < 10 for d in merged_raw):
+      # Still allow explicit orient override if needed
+      for d in merged_raw:
+        if abs(d["x"] - ed["x"]) < 10 and abs(d["y"] - ed["y"]) < 10:
+          d["force_orient"] = ed["orient"]
+          if ed.get("double"):
+            d["double"] = True
+      continue
+    merged_raw.append({
+        "floor": fl, "name": ed["name"], "x": ed["x"], "y": ed["y"],
+        "comps": ["app.GmDoubleDoorV3"] if ed.get("double") else ["app.GmDoorV3"],
+        "force_orient": ed["orient"],
+    })
+
+  for d in merged_raw:
     cx, cy = int(round(d["x"])), int(round(d["y"]))
     if not (20 <= cx < W - 20 and 20 <= cy < H - 20):
       continue
     if near_shutter(cx, cy):
       continue
-    orient = detect_door_orientation(fa, wa, cx, cy)
-    # Carve clean 18-unit opening perpendicular to the wall
+    # Skip tiny 1F Restroom individual toilet stall doors (not shown as map doors in RE9)
+    if fl == "1F" and d["name"] == "Gm01_055" and 345 <= cx <= 405 and 305 <= cy <= 325:
+      continue
+    orient = d.get("force_orient") or detect_door_orientation(fa, wa, cx, cy)
+    is_double = any("Double" in c for c in d.get("comps", [])) or d.get("double", False)
+    half_span = 11 if is_double else 8
+    # Carve clean doorway opening perpendicular to the wall
     if orient == "V":
-      carve_rect(walk, fa, cx - 8, cy - 9, cx + 8, cy + 9, require_fill=True)
+      carve_rect(walk, fa, cx - 9, cy - half_span, cx + 9, cy + half_span, require_fill=True)
     else:
-      carve_rect(walk, fa, cx - 9, cy - 8, cx + 9, cy + 8, require_fill=True)
+      carve_rect(walk, fa, cx - half_span, cy - 9, cx + half_span, cy + 9, require_fill=True)
     candidate_doors.append({
         "name": d["name"] or f"{fl}_door",
-        "cx": cx, "cy": cy, "orient": orient,
+        "cx": cx, "cy": cy, "orient": orient, "double": is_double,
     })
 
   # 2. Keep shutter cuts closed BEFORE MST seam detection so 2F South shutter stays sealed!
@@ -844,63 +911,61 @@ def build_floor_walk_and_doors(fl: str, fid: int, raw_doors: list):
       walk |= (hcomp == cid)
 
   # 5. Select clean editable IrDoors from candidate_doors:
-  # Each IrDoor must be an exact straight segment spanning across walk (width 14..22),
+  # Each IrDoor must be an exact straight segment spanning across walk (width 11..28),
   # with both endpoints touching ~walk (wall corners) and clear approach on both sides!
   clean_doors = []
   for cd in candidate_doors:
     cx, cy, orient = cd["cx"], cd["cy"], cd["orient"]
     if not walk[cy, cx]:
       continue
-    # Measure exact walkable span across the doorway
+    max_half = 18 if cd.get("double") else 15
     if orient == "V":
-      # Door is vertical segment at x = cx, spanning y0..y1
       y0 = cy
-      while y0 > 1 and walk[y0 - 1, cx] and (cy - y0) < 16:
+      while y0 > 1 and walk[y0 - 1, cx] and (cy - y0) < max_half:
         y0 -= 1
       y1 = cy
-      while y1 < H - 2 and walk[y1 + 1, cx] and (y1 - cy) < 16:
+      while y1 < H - 2 and walk[y1 + 1, cx] and (y1 - cy) < max_half:
         y1 += 1
       span = (y1 + 1) - y0
-      if span < 13 or span > 26:
+      if span < 11 or span > 30:
         continue
-      # Check that endpoints touch walls (non-walk)
       if walk[y0 - 1, cx] or walk[y1 + 1, cx]:
         continue
-      # Check approach clearance on both Left (cx - 12) and Right (cx + 12)
       ym = (y0 + y1 + 1) // 2
-      ok_l = np.all(walk[max(0, ym - 4) : min(H, ym + 5), max(0, cx - 16) : max(0, cx - 5)])
-      ok_r = np.all(walk[max(0, ym - 4) : min(H, ym + 5), min(W, cx + 6) : min(W, cx + 17)])
+      ok_l = np.all(walk[max(0, ym - 3) : min(H, ym + 4), max(0, cx - 13) : max(0, cx - 4)])
+      ok_r = np.all(walk[max(0, ym - 3) : min(H, ym + 4), min(W, cx + 5) : min(W, cx + 14)])
       if not (ok_l and ok_r):
         continue
-      # Avoid duplicate / too-close doors
-      if any(abs(d["cx"] - cx) < 18 and abs(d["cy"] - ym) < 18 for d in clean_doors):
+      if any(abs(d["cx"] - cx) < 15 and abs(d["cy"] - ym) < 15 for d in clean_doors):
         continue
       clean_doors.append({
           "name": cd["name"], "orient": "V", "cx": cx, "cy": ym,
           "x0": cx, "y0": y0, "x1": cx, "y1": y1 + 1,
+          "double": cd.get("double", False),
       })
     else:
       x0 = cx
-      while x0 > 1 and walk[cy, x0 - 1] and (cx - x0) < 16:
+      while x0 > 1 and walk[cy, x0 - 1] and (cx - x0) < max_half:
         x0 -= 1
       x1 = cx
-      while x1 < W - 2 and walk[cy, x1 + 1] and (x1 - cx) < 16:
+      while x1 < W - 2 and walk[cy, x1 + 1] and (x1 - cx) < max_half:
         x1 += 1
       span = (x1 + 1) - x0
-      if span < 13 or span > 26:
+      if span < 11 or span > 30:
         continue
       if walk[cy, x0 - 1] or walk[cy, x1 + 1]:
         continue
       xm = (x0 + x1 + 1) // 2
-      ok_u = np.all(walk[max(0, cy - 16) : max(0, cy - 5), max(0, xm - 4) : min(W, xm + 5)])
-      ok_d = np.all(walk[min(H, cy + 6) : min(H, cy + 17), max(0, xm - 4) : min(W, xm + 5)])
+      ok_u = np.all(walk[max(0, cy - 13) : max(0, cy - 4), max(0, xm - 3) : min(W, xm + 4)])
+      ok_d = np.all(walk[min(H, cy + 5) : min(H, cy + 14), max(0, xm - 3) : min(W, xm + 4)])
       if not (ok_u and ok_d):
         continue
-      if any(abs(d["cx"] - xm) < 18 and abs(d["cy"] - cy) < 18 for d in clean_doors):
+      if any(abs(d["cx"] - xm) < 15 and abs(d["cy"] - cy) < 15 for d in clean_doors):
         continue
       clean_doors.append({
           "name": cd["name"], "orient": "H", "cx": xm, "cy": cy,
           "x0": x0, "y0": cy, "x1": x1 + 1, "y1": cy,
+          "double": cd.get("double", False),
       })
 
   return walk, clean_doors

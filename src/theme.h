@@ -22,15 +22,17 @@ _Static_assert(sizeof(IrRgba) == 4, "IrRgba must stay tightly packed");
   ((IrRgba){ (uint8_t)(r), (uint8_t)(g), (uint8_t)(b), (uint8_t)(a) })
 
 /* Map, door and shutter colors. */
-#define IR_COLOR_BG                IR_RGBA(0, 0, 0, 255)
+#define IR_COLOR_BG                IR_RGBA(6, 7, 9, 255)
 #define IR_COLOR_WHITE             IR_RGBA(248, 248, 242, 255)
-#define IR_COLOR_RED               IR_RGBA(255, 85, 85, 255)
-#define IR_COLOR_BLUE              IR_RGBA(77, 166, 255, 255)
-#define IR_COLOR_SHUTTER_STRIPE    IR_RGBA(201, 74, 90, 255)
-#define IR_COLOR_SHUTTER_BG        IR_RGBA(28, 18, 22, 255)
-#define IR_COLOR_LABEL             IR_RGBA(204, 204, 204, 230)
+#define IR_COLOR_RED               IR_RGBA(218, 62, 62, 255)
+#define IR_COLOR_BLUE              IR_RGBA(86, 152, 245, 255)
+#define IR_COLOR_SHUTTER_STRIPE    IR_RGBA(218, 46, 54, 255)
+#define IR_COLOR_SHUTTER_BG        IR_RGBA(22, 20, 22, 245)
+#define IR_COLOR_SHUTTER_BORDER    IR_RGBA(155, 155, 148, 230)
+#define IR_COLOR_LABEL             IR_RGBA(228, 228, 222, 240)
+#define IR_COLOR_LABEL_SHADOW      IR_RGBA(4, 5, 7, 210)
 
-/* Dracula palette (debug UI, player arrow, waypoints, FPS). */
+/* Dracula palette (debug UI, waypoints, FPS). */
 #define DRACULA_BG                 IR_RGBA(40, 42, 54, 245)
 #define DRACULA_CURRENT            IR_RGBA(68, 71, 90, 255)
 #define DRACULA_FG                 IR_RGBA(248, 248, 242, 255)
@@ -43,14 +45,29 @@ _Static_assert(sizeof(IrRgba) == 4, "IrRgba must stay tightly packed");
 #define DRACULA_RED                IR_RGBA(255, 85, 85, 255)
 #define DRACULA_YELLOW             IR_RGBA(241, 250, 140, 255)
 
-/* Authentic Resident Evil Requiem in-game map cursor & reticle palette. */
-#define IR_COLOR_RE9_CURSOR_FILL   IR_RGBA(207, 201, 155, 255)
-#define IR_COLOR_RE9_CURSOR_RING   IR_RGBA(154, 150, 118, 230)
+/* Authentic Resident Evil Requiem in-game map palette (sampled from reference video). */
+#define IR_COLOR_RE9_CURSOR_FILL   IR_RGBA(206, 200, 154, 255)
+#define IR_COLOR_RE9_CURSOR_RING   IR_RGBA(158, 158, 138, 235)
 #define IR_COLOR_RE9_CURSOR_DISC   IR_RGBA(14, 15, 18, 220)
-#define IR_COLOR_RE9_CURSOR_GLOW   IR_RGBA(207, 201, 155, 56)
-#define IR_COLOR_RE9_PLAYER_TINT   IR_RGBA(185, 180, 148, 255)
-#define IR_COLOR_RE9_MAP_CURSOR    IR_RGBA(175, 178, 156, 255)
-#define IR_COLOR_RE9_MAP_CURSOR_HI IR_RGBA(228, 222, 178, 255)
+#define IR_COLOR_RE9_CURSOR_GLOW   IR_RGBA(218, 212, 180, 155)
+#define IR_COLOR_RE9_PLAYER_TINT   IR_RGBA(206, 200, 154, 255)
+#define IR_COLOR_RE9_PLAYER_PULSE  IR_RGBA(224, 218, 188, 255)
+#define IR_COLOR_RE9_MAP_CURSOR    IR_RGBA(162, 162, 142, 235)
+#define IR_COLOR_RE9_MAP_CURSOR_HI IR_RGBA(224, 218, 178, 255)
+#define IR_COLOR_RE9_DOOR_OPEN     IR_RGBA(134, 198, 228, 255)
+#define IR_COLOR_RE9_DOOR_LOCKED   IR_RGBA(218, 62, 62, 255)
+#define IR_COLOR_RE9_DOOR_KEY      IR_RGBA(86, 152, 245, 255)
+
+/* Authentic RE9 Map Screen frame & HUD palette. */
+#define IR_COLOR_RE9_SURROUND      IR_RGBA(8, 9, 11, 238)
+#define IR_COLOR_RE9_FRAME_LINE    IR_RGBA(126, 124, 104, 220)
+#define IR_COLOR_RE9_FRAME_DIM     IR_RGBA(78, 76, 64, 165)
+#define IR_COLOR_RE9_GOLD          IR_RGBA(206, 198, 154, 255)
+#define IR_COLOR_RE9_GOLD_MUTED    IR_RGBA(146, 140, 108, 225)
+#define IR_COLOR_RE9_TEXT          IR_RGBA(232, 232, 226, 245)
+#define IR_COLOR_RE9_TEXT_DIM      IR_RGBA(156, 154, 142, 215)
+#define IR_COLOR_RE9_TOOLTIP_BG    IR_RGBA(6, 8, 10, 218)
+#define IR_COLOR_RE9_TAB_ACTIVE    IR_RGBA(206, 198, 154, 24)
 
 /* Map item backing & inventory grid slot tints. */
 #define IR_COLOR_ITEM_BACKING      IR_RGBA(16, 18, 24, 210)

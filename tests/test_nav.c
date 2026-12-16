@@ -713,7 +713,7 @@ static void test_plan_state_helpers(void) {
 }
 
 static void verify_all_doors_white(void) {
-  CHECK(g_map.door_count == 57u);
+  CHECK(g_map.door_count == 76u);
   for (uint32_t i = 0; i < g_map.door_count; ++i) {
     CHECK(g_map.doors[i].color == DOOR_WHITE);
   }
@@ -724,36 +724,33 @@ static void test_camera_unified_floor_scale(void) {
   IrCamera cam;
   camera_init(&cam);
   camera_set_viewport(&cam, 1920.0f, 1080.0f, 1.0f);
-  CHECK(fabsf(cam.base_zoom - 2.434375f) < 1.0e-5f);
-  CHECK(fabsf(IR_STANDARD_DOOR_WORLD - 16.0f) < 1.0e-6f);
-  CHECK(fabsf(IR_MAX_ZOOM - 2.0f) < 1.0e-6f);
+  CHECK(fabsf(cam.base_zoom - IR_UNIFIED_BASE_ZOOM) < 1.0e-5f);
+  CHECK(fabsf(IR_UNIFIED_BASE_ZOOM - 3.112f) < 1.0e-5f);
+  CHECK(fabsf(IR_MIN_ZOOM - 0.326f) < 1.0e-5f);
+  CHECK(fabsf(IR_MAX_ZOOM - 1.300f) < 1.0e-5f);
   float first_ppw = 0.0f;
   for (uint32_t i = 0; i < g_map.floor_count; ++i) {
     camera_set_floor(&cam, &g_map.floors[i], true);
     cam.zoom_factor = IR_MAX_ZOOM;
-    const float ppw = camera_pixels_per_world(&cam);
-    CHECK(fabsf(ppw - 4.86875f) < 1.0e-4f);
-    const float door_px = ppw * IR_STANDARD_DOOR_WORLD;
-    const float size = 19.0f * ir_clampf(0.75f + 0.25f * IR_MAX_ZOOM,
-                                         0.78f, 1.35f);
-    const float arrow_width_px = 2.0f * 0.82f * size;
-    CHECK(fabsf(door_px - 77.90f) < 1.0e-3f);
-    CHECK(fabsf(arrow_width_px - 38.95f) < 1.0e-4f);
-    CHECK(fabsf(door_px - 2.0f * arrow_width_px) < 1.0e-4f);
+    const float ppw_max = camera_pixels_per_world(&cam);
+    CHECK(fabsf(ppw_max - IR_UNIFIED_BASE_ZOOM * IR_MAX_ZOOM) < 1.0e-4f);
+    cam.zoom_factor = IR_MIN_ZOOM;
+    const float ppw_min = camera_pixels_per_world(&cam);
+    CHECK(fabsf(ppw_min - IR_UNIFIED_BASE_ZOOM * IR_MIN_ZOOM) < 1.0e-4f);
     if (i == 0) {
-      first_ppw = ppw;
+      first_ppw = ppw_max;
     } else {
-      CHECK(fabsf(ppw - first_ppw) < 1.0e-6f);
+      CHECK(fabsf(ppw_max - first_ppw) < 1.0e-6f);
     }
   }
   /* Changing floors preserves camera center and zoom; reset clears zoom. */
   camera_set_floor(&cam, &g_map.floors[1], false);
   camera_center_on(&cam, 1234.5f, 678.5f);
-  cam.zoom_factor = 1.35f;
+  cam.zoom_factor = 1.15f;
   camera_set_floor(&cam, &g_map.floors[2], false);
   CHECK(fabsf(cam.center_x - 1234.5f) < 1.0e-4f);
   CHECK(fabsf(cam.center_y - 678.5f) < 1.0e-4f);
-  CHECK(fabsf(cam.zoom_factor - 1.35f) < 1.0e-5f);
+  CHECK(fabsf(cam.zoom_factor - 1.15f) < 1.0e-5f);
   camera_reset(&cam, true, 77.0f, 88.0f);
   CHECK(fabsf(cam.zoom_factor - 1.0f) < 1.0e-6f);
   CHECK(fabsf(cam.center_x - 77.0f) < 1.0e-4f);
@@ -770,8 +767,8 @@ static void test_camera_unified_floor_scale(void) {
 
   /* Smooth analog-style zoom glides gradually instead of snapping. */
   camera_reset(&cam, true, 0.0f, 0.0f);
-  camera_zoom_at_screen(&cam, 400.0f, 300.0f, 3.0f);
-  CHECK(cam.target_zoom > 1.3f);
+  camera_zoom_at_screen(&cam, 400.0f, 300.0f, 2.0f);
+  CHECK(cam.target_zoom > 1.2f && cam.target_zoom <= IR_MAX_ZOOM + 1.0e-5f);
   CHECK(fabsf(cam.zoom_factor - 1.0f) < 1.0e-4f);
   camera_update(&cam, 1.0f / 60.0f, false, 0.0f, 0.0f);
   CHECK(cam.zoom_factor > 1.01f && cam.zoom_factor < cam.target_zoom);
@@ -780,17 +777,23 @@ static void test_camera_unified_floor_scale(void) {
   }
   CHECK(fabsf(cam.zoom_factor - cam.target_zoom) < 0.01f);
 
-  /* Smooth camera follow eases toward player when moving. */
-  camera_center_on(&cam, 0.0f, 0.0f);
-  cam.follow_player = true;
+  /* Smooth reset-to-player glides both center and zoom back over ~0.5s. */
+  camera_center_on(&cam, 350.0f, -220.0f);
+  cam.zoom_factor = IR_MIN_ZOOM;
+  cam.target_zoom = IR_MIN_ZOOM;
+  camera_reset_smooth(&cam, true, 100.0f, -50.0f);
+  CHECK(cam.reset_glide);
+  CHECK(fabsf(cam.target_zoom - 1.0f) < 1.0e-5f);
+  CHECK(fabsf(cam.center_x - 350.0f) < 1.0e-4f); /* does not snap instantly */
   camera_update(&cam, 1.0f / 60.0f, true, 100.0f, -50.0f);
-  CHECK(cam.center_x > 2.0f && cam.center_x < 50.0f);
-  CHECK(cam.center_y < -1.0f && cam.center_y > -25.0f);
-  for (int i = 0; i < 120; ++i) {
+  CHECK(cam.center_x < 340.0f && cam.center_x > 200.0f);
+  CHECK(cam.zoom_factor > IR_MIN_ZOOM + 0.01f && cam.zoom_factor < 1.0f);
+  for (int i = 0; i < 60; ++i) {
     camera_update(&cam, 1.0f / 60.0f, true, 100.0f, -50.0f);
   }
   CHECK(fabsf(cam.center_x - 100.0f) < 0.5f);
   CHECK(fabsf(cam.center_y + 50.0f) < 0.5f);
+  CHECK(fabsf(cam.zoom_factor - 1.0f) < 0.01f);
 }
 
 static bool snap_to_clear(uint8_t floor_id, float x, float y,

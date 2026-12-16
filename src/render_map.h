@@ -18,7 +18,10 @@ int render_map_pick_door(const AppState* state, float logical_x, float logical_y
 int32_t render_map_pick_item(const AppState* state, float logical_x,
                              float logical_y);
 
-/* Draw the active floor's vector map, items, room labels, Debug Mode highlights and overlays. */
+/* Draw the active floor's map, doors, items, room labels, and player inside the frame. */
 void render_map_draw(const AppState* state, FONScontext* fons, int font_id);
+
+/* Draw the unclipped RE9 map cursor reticle and animated item hover ribbon on top of HUD. */
+void render_map_draw_overlay(const AppState* state, FONScontext* fons, int font_id);
 
 #endif

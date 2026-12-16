@@ -26,6 +26,15 @@ sg_view re9_assets_player_glow_view(void);
 bool re9_assets_has_map_cursor(void);
 sg_view re9_assets_map_cursor_view(void);
 
+bool re9_assets_has_door_bar(void);
+sg_view re9_assets_door_bar_view(void);
+
+bool re9_assets_has_door_bar_long(void);
+sg_view re9_assets_door_bar_long_view(void);
+
+bool re9_assets_has_ladder(void);
+sg_view re9_assets_ladder_view(void);
+
 sg_sampler re9_assets_sampler(void);
 sgl_pipeline re9_assets_alpha_pipeline(void);
 

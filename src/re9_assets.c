@@ -23,6 +23,9 @@ typedef struct Re9AssetsState {
   Re9Tex player_arrow;
   Re9Tex player_glow;
   Re9Tex map_cursor;
+  Re9Tex door_bar;
+  Re9Tex door_bar_long;
+  Re9Tex ladder;
 } Re9AssetsState;
 
 static Re9AssetsState g_re9;
@@ -139,6 +142,27 @@ bool re9_assets_init(void) {
   (void)load_tex_candidates(&g_re9.map_cursor, cursor_paths, 2u,
                             "re9-map-cursor");
 
+  static const char* const door_bar_paths[2] = {
+    "assets/re9/sprites/door_bar.png",
+    "../assets/re9/sprites/door_bar.png",
+  };
+  (void)load_tex_candidates(&g_re9.door_bar, door_bar_paths, 2u,
+                            "re9-door-bar");
+
+  static const char* const door_bar_long_paths[2] = {
+    "assets/re9/sprites/door_bar_long.png",
+    "../assets/re9/sprites/door_bar_long.png",
+  };
+  (void)load_tex_candidates(&g_re9.door_bar_long, door_bar_long_paths, 2u,
+                            "re9-door-bar-long");
+
+  static const char* const ladder_paths[2] = {
+    "assets/re9/sprites/ladder_icon.png",
+    "../assets/re9/sprites/ladder_icon.png",
+  };
+  (void)load_tex_candidates(&g_re9.ladder, ladder_paths, 2u,
+                            "re9-ladder-icon");
+
   g_re9.initialized = true;
   return g_re9.floors[1].ready;
 }
@@ -153,6 +177,9 @@ void re9_assets_shutdown(void) {
   destroy_tex(&g_re9.player_arrow);
   destroy_tex(&g_re9.player_glow);
   destroy_tex(&g_re9.map_cursor);
+  destroy_tex(&g_re9.door_bar);
+  destroy_tex(&g_re9.door_bar_long);
+  destroy_tex(&g_re9.ladder);
   sgl_destroy_pipeline(g_re9.alpha_pip);
   sg_destroy_sampler(g_re9.sampler);
   g_re9.initialized = false;
@@ -188,6 +215,30 @@ bool re9_assets_has_map_cursor(void) {
 
 sg_view re9_assets_map_cursor_view(void) {
   return g_re9.map_cursor.view;
+}
+
+bool re9_assets_has_door_bar(void) {
+  return g_re9.initialized && g_re9.door_bar.ready;
+}
+
+sg_view re9_assets_door_bar_view(void) {
+  return g_re9.door_bar.view;
+}
+
+bool re9_assets_has_door_bar_long(void) {
+  return g_re9.initialized && g_re9.door_bar_long.ready;
+}
+
+sg_view re9_assets_door_bar_long_view(void) {
+  return g_re9.door_bar_long.view;
+}
+
+bool re9_assets_has_ladder(void) {
+  return g_re9.initialized && g_re9.ladder.ready;
+}
+
+sg_view re9_assets_ladder_view(void) {
+  return g_re9.ladder.view;
 }
 
 sg_sampler re9_assets_sampler(void) {

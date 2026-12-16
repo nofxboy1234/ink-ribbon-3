@@ -47,6 +47,8 @@ typedef struct AppState {
   bool inventory_open;
   int32_t hovered_item_id;
   int32_t nearby_item_id;
+  int32_t hover_label_item_id;
+  float hover_label_alpha;
 
   int selected_door_id;
   int hovered_door_id;

@@ -390,8 +390,8 @@ void debug_ui_build(AppState* state) {
   const ImGuiIO* io = igGetIO();
   state->imgui_wants_mouse = io->WantCaptureMouse;
   state->imgui_wants_keyboard = io->WantCaptureKeyboard;
-  build_fps_overlay(state);
   if (state->debug_open) {
+    build_fps_overlay(state);
     state->editor_x0 = 12.0f;
     state->editor_y0 = 12.0f;
     state->editor_x1 = 442.0f;

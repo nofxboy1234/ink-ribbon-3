@@ -9,9 +9,14 @@
 
 /*
   Player radius: 4.0 world units (diameter 8.0 = half of a standard 16-unit
-  doorway, matching the visual arrow half-width at maximum zoom).
+  doorway). Walk & Run speeds measured directly from reference/in-game-map.mp4
+  (Grace crossing 149.93 world units between Central Hall West & East doors):
+    Walk: 19.5 world units/sec (~1.90 m/s, ~7.9s)
+    Run:  31.3 world units/sec (~3.05 m/s, ~4.85s)
 */
 #define IR_PLAYER_RADIUS 4.0f
+#define IR_PLAYER_WALK_SPEED 19.5f
+#define IR_PLAYER_RUN_SPEED 31.3f
 
 typedef struct IrPlayer {
   float x;
@@ -21,6 +26,7 @@ typedef struct IrPlayer {
   float vx;
   float vy;
   float radius;
+  bool running;       /* walk by default; run latch resets when input stops */
   float transition_cooldown;
   int last_portal_id;
   bool portal_latch;  /* hysteresis: must leave portal zones before re-trigger */
@@ -41,6 +47,7 @@ typedef struct IrPlayer {
 } IrPlayer;
 
 void player_init(IrPlayer* player, const IrMap* map);
+void player_latch_run(IrPlayer* player);
 void player_update(IrPlayer* player, const IrMap* map,
                    float input_x, float input_y, float dt,
                    bool* out_floor_changed);
