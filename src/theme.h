@@ -59,6 +59,13 @@ _Static_assert(sizeof(IrRgba) == 4, "IrRgba must stay tightly packed");
 #define IR_COLOR_RE9_DOOR_LOCKED   IR_RGBA(218, 62, 62, 255)
 #define IR_COLOR_RE9_DOOR_KEY      IR_RGBA(86, 152, 245, 255)
 
+/* Official RE9 aiming reticle green (measured from reference/aiming.mp4) & muzzle flash. */
+#define IR_COLOR_AIM_RETICLE       IR_RGBA(83, 232, 88, 255)
+#define IR_COLOR_AIM_RETICLE_DARK  IR_RGBA(6, 14, 7, 210)
+#define IR_COLOR_FLASH_CORE        IR_RGBA(255, 255, 242, 255)
+#define IR_COLOR_FLASH_MID         IR_RGBA(255, 232, 145, 235)
+#define IR_COLOR_FLASH_OUTER       IR_RGBA(255, 148, 52, 165)
+
 /* Authentic RE9 Map Screen frame & HUD palette. */
 #define IR_COLOR_RE9_SURROUND      IR_RGBA(8, 9, 11, 238)
 #define IR_COLOR_RE9_FRAME_LINE    IR_RGBA(126, 124, 104, 220)

@@ -2609,6 +2609,7 @@ inline void sapp_run(const sapp_desc& desc) { return sapp_run(&desc); }
     #include <X11/Xresource.h>
     #include <X11/Xatom.h>
     #include <X11/extensions/XInput2.h>
+    #include <X11/extensions/Xrandr.h>
     #include <X11/Xcursor/Xcursor.h>
     #include <X11/cursorfont.h> /* XC_* font cursors */
     #include <X11/Xmd.h> /* CARD32 */
@@ -13558,6 +13559,115 @@ _SOKOL_PRIVATE void _sapp_x11_set_icon(const sapp_icon_desc* icon_desc, int num_
     XFlush(_sapp.x11.display);
 }
 
+_SOKOL_PRIVATE void _sapp_x11_get_focused_monitor_rect(int* out_x, int* out_y, int* out_w, int* out_h) {
+    int mon_x = 0;
+    int mon_y = 0;
+    int mon_w = DisplayWidth(_sapp.x11.display, _sapp.x11.screen);
+    int mon_h = DisplayHeight(_sapp.x11.display, _sapp.x11.screen);
+
+    bool have_focus_pt = false;
+    int focus_x = mon_w / 2;
+    int focus_y = mon_h / 2;
+
+    Window focus_win = None;
+    Atom net_active = XInternAtom(_sapp.x11.display, "_NET_ACTIVE_WINDOW", True);
+    if (net_active != None) {
+        Atom actual_type = None;
+        int actual_fmt = 0;
+        unsigned long nitems = 0;
+        unsigned long bytes_after = 0;
+        unsigned char* prop = 0;
+        if (XGetWindowProperty(_sapp.x11.display, _sapp.x11.root, net_active,
+                               0, 1, False, XA_WINDOW, &actual_type,
+                               &actual_fmt, &nitems, &bytes_after, &prop) == Success &&
+            prop != 0) {
+            if (nitems > 0 && actual_fmt == 32) {
+                focus_win = *((Window*)prop);
+            }
+            XFree(prop);
+        }
+    }
+    if (focus_win == None || focus_win == _sapp.x11.root) {
+        int revert_to = 0;
+        XGetInputFocus(_sapp.x11.display, &focus_win, &revert_to);
+        if (focus_win == PointerRoot) {
+            focus_win = None;
+        }
+    }
+    if (focus_win != None && focus_win != _sapp.x11.root) {
+        _sapp_x11_grab_error_handler();
+        Window geom_root = None;
+        int gx = 0, gy = 0;
+        unsigned int gw = 0, gh = 0, gborder = 0, gdepth = 0;
+        if (XGetGeometry(_sapp.x11.display, focus_win, &geom_root,
+                         &gx, &gy, &gw, &gh, &gborder, &gdepth) &&
+            gw > 0 && gh > 0) {
+            int tx = 0, ty = 0;
+            Window child = None;
+            if (XTranslateCoordinates(_sapp.x11.display, focus_win, _sapp.x11.root,
+                                      (int)(gw / 2), (int)(gh / 2), &tx, &ty, &child)) {
+                focus_x = tx;
+                focus_y = ty;
+                have_focus_pt = true;
+            }
+        }
+        _sapp_x11_release_error_handler();
+    }
+    if (!have_focus_pt) {
+        Window qroot = None, qchild = None;
+        int rx = 0, ry = 0, wx = 0, wy = 0;
+        unsigned int mask = 0;
+        if (XQueryPointer(_sapp.x11.display, _sapp.x11.root,
+                          &qroot, &qchild, &rx, &ry, &wx, &wy, &mask)) {
+            focus_x = rx;
+            focus_y = ry;
+            have_focus_pt = true;
+        }
+    }
+
+    int rr_ev = 0, rr_err = 0;
+    if (XRRQueryExtension(_sapp.x11.display, &rr_ev, &rr_err)) {
+        int nmon = 0;
+        XRRMonitorInfo* monitors = XRRGetMonitors(_sapp.x11.display, _sapp.x11.root, True, &nmon);
+        if (monitors != 0 && nmon > 0) {
+            int chosen = -1;
+            for (int i = 0; i < nmon; ++i) {
+                if (focus_x >= monitors[i].x && focus_x < monitors[i].x + monitors[i].width &&
+                    focus_y >= monitors[i].y && focus_y < monitors[i].y + monitors[i].height) {
+                    chosen = i;
+                    break;
+                }
+            }
+            if (chosen < 0) {
+                long best_d2 = 0;
+                for (int i = 0; i < nmon; ++i) {
+                    long cx = (long)monitors[i].x + (long)monitors[i].width / 2;
+                    long cy = (long)monitors[i].y + (long)monitors[i].height / 2;
+                    long dx = (long)focus_x - cx;
+                    long dy = (long)focus_y - cy;
+                    long d2 = dx * dx + dy * dy;
+                    if (chosen < 0 || d2 < best_d2) {
+                        best_d2 = d2;
+                        chosen = i;
+                    }
+                }
+            }
+            if (chosen >= 0 && monitors[chosen].width > 0 && monitors[chosen].height > 0) {
+                mon_x = monitors[chosen].x;
+                mon_y = monitors[chosen].y;
+                mon_w = monitors[chosen].width;
+                mon_h = monitors[chosen].height;
+            }
+            XRRFreeMonitors(monitors);
+        }
+    }
+
+    *out_x = mon_x;
+    *out_y = mon_y;
+    *out_w = mon_w;
+    *out_h = mon_h;
+}
+
 _SOKOL_PRIVATE void _sapp_x11_create_window(Visual* visual_or_null, int depth) {
     Visual* visual = visual_or_null;
     if (0 == visual_or_null) {
@@ -13574,26 +13684,30 @@ _SOKOL_PRIVATE void _sapp_x11_create_window(Visual* visual_or_null, int depth) {
                     ExposureMask | FocusChangeMask | VisibilityChangeMask |
                     EnterWindowMask | LeaveWindowMask | PropertyChangeMask;
 
-    int display_width = DisplayWidth(_sapp.x11.display, _sapp.x11.screen);
-    int display_height = DisplayHeight(_sapp.x11.display, _sapp.x11.screen);
+    int mon_x = 0, mon_y = 0, mon_w = 0, mon_h = 0;
+    _sapp_x11_get_focused_monitor_rect(&mon_x, &mon_y, &mon_w, &mon_h);
     // NOTE: do *NOT* use _sapp.dpi_scale for the size multiplicator!
     const float window_scale = _sapp.x11.dpi / 96.0f;
     int x11_window_width = _sapp_roundf_gzero(_sapp.window_width * window_scale);
     int x11_window_height = _sapp_roundf_gzero(_sapp.window_height * window_scale);
     if (0 == _sapp.window_width) {
-        x11_window_width = (display_width * 4) / 5;
+        x11_window_width = (mon_w * 4) / 5;
     }
     if (0 == _sapp.window_height) {
-        x11_window_height = (display_height * 4) / 5;
+        x11_window_height = (mon_h * 4) / 5;
     }
+    int x11_window_x = mon_x + (mon_w - x11_window_width) / 2;
+    int x11_window_y = mon_y + (mon_h - x11_window_height) / 2;
     if (_sapp.fullscreen) {
-        x11_window_width = display_width;
-        x11_window_height = display_height;
+        x11_window_x = mon_x;
+        x11_window_y = mon_y;
+        x11_window_width = mon_w;
+        x11_window_height = mon_h;
     }
     _sapp_x11_grab_error_handler();
     _sapp.x11.window = XCreateWindow(_sapp.x11.display,
                                      _sapp.x11.root,
-                                     0, 0,
+                                     x11_window_x, x11_window_y,
                                      (uint32_t)x11_window_width,
                                      (uint32_t)x11_window_height,
                                      0,     /* border width */
@@ -13617,10 +13731,13 @@ _SOKOL_PRIVATE void _sapp_x11_create_window(Visual* visual_or_null, int depth) {
                         PropModeReplace, (unsigned char*)states, 1);
     }
 
-    // NOTE: PPosition and PSize are obsolete and ignored
     XSizeHints* hints = XAllocSizeHints();
-    hints->flags = PWinGravity;
-    hints->win_gravity = CenterGravity;
+    hints->flags = PWinGravity | USPosition | PPosition | PSize;
+    hints->win_gravity = StaticGravity;
+    hints->x = x11_window_x;
+    hints->y = x11_window_y;
+    hints->width = x11_window_width;
+    hints->height = x11_window_height;
     XSetWMNormalHints(_sapp.x11.display, _sapp.x11.window, hints);
     XFree(hints);
 

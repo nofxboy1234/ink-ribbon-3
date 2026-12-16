@@ -391,6 +391,43 @@ bool inventory_equip_slot(IrInventory* inv, int32_t slot_idx) {
   return true;
 }
 
+const IrInvSlot* inventory_get_equipped_weapon(const IrInventory* inv) {
+  if (inv == NULL) {
+    return NULL;
+  }
+  for (uint32_t i = 0; i < inv->capacity && i < IR_INV_MAX_SLOTS; ++i) {
+    const IrInvSlot* s = &inv->slots[i];
+    if (s->occupied && s->equipped) {
+      const IrItemDef* def = items_get_def(s->def_id);
+      if (def != NULL && def->category == IR_ITEM_CAT_WEAPON) {
+        return s;
+      }
+    }
+  }
+  return NULL;
+}
+
+bool inventory_fire_equipped_weapon(IrInventory* inv) {
+  if (inv == NULL) {
+    return false;
+  }
+  for (uint32_t i = 0; i < inv->capacity && i < IR_INV_MAX_SLOTS; ++i) {
+    IrInvSlot* s = &inv->slots[i];
+    if (s->occupied && s->equipped) {
+      const IrItemDef* def = items_get_def(s->def_id);
+      if (def != NULL && def->category == IR_ITEM_CAT_WEAPON &&
+          def->mag_capacity > 0u) {
+        if (s->loaded_ammo == 0u) {
+          return false;
+        }
+        s->loaded_ammo -= 1u;
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 typedef enum CombineKind {
   COMB_NONE = 0,
   COMB_STACK_MERGE,

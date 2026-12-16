@@ -73,9 +73,10 @@ void player_latch_run(IrPlayer* player) {
   player->running = true;
 }
 
-void player_update(IrPlayer* player, const IrMap* map,
-                   float input_x, float input_y, float dt,
-                   bool* out_floor_changed) {
+void player_update_ex(IrPlayer* player, const IrMap* map,
+                      float input_x, float input_y, float dt,
+                      bool aiming, float aim_target_x, float aim_target_y,
+                      bool* out_floor_changed) {
   if (out_floor_changed != NULL) {
     *out_floor_changed = false;
   }
@@ -91,8 +92,8 @@ void player_update(IrPlayer* player, const IrMap* map,
   }
   const bool has_input = input_len > 1e-4f;
 
-  /* Walk by default; run latch resets back to walk when movement input stops. */
-  if (!has_input) {
+  /* Walk by default; run latch resets when input stops or while aiming. */
+  if (!has_input || aiming) {
     player->running = false;
   }
   const float max_speed =
@@ -132,22 +133,48 @@ void player_update(IrPlayer* player, const IrMap* map,
     player->vy = player->vy / speed * max_speed;
   }
 
-  const float move_speed = sqrtf(player->vx * player->vx + player->vy * player->vy);
-  if (move_speed > 2.0f) {
-    const float target_heading = atan2f(player->vy, player->vx);
-    const float diff = wrap_angle(target_heading - player->heading);
-    const float response = 1.0f - expf(-PLAYER_TURN_RESPONSE * dt);
-    const float max_turn = PLAYER_TURN_RATE * dt;
-    float turn = diff * response;
-    if (turn > max_turn) {
-      turn = max_turn;
-    } else if (turn < -max_turn) {
-      turn = -max_turn;
+  if (aiming) {
+    /* While aiming, rotate Grace toward the reticle at 2x normal turn speed. */
+    const float adx = aim_target_x - player->x;
+    const float ady = aim_target_y - player->y;
+    if (adx * adx + ady * ady > 1.0e-4f) {
+      const float target_heading = atan2f(ady, adx);
+      const float diff = wrap_angle(target_heading - player->heading);
+      const float response = 1.0f - expf(-(PLAYER_TURN_RESPONSE * 2.0f) * dt);
+      const float max_turn = (PLAYER_TURN_RATE * 2.0f) * dt;
+      float turn = diff * response;
+      if (turn > max_turn) {
+        turn = max_turn;
+      } else if (turn < -max_turn) {
+        turn = -max_turn;
+      }
+      player->heading = wrap_angle(player->heading + turn);
     }
-    player->heading = wrap_angle(player->heading + turn);
+  } else {
+    const float move_speed = sqrtf(player->vx * player->vx + player->vy * player->vy);
+    if (move_speed > 2.0f) {
+      const float target_heading = atan2f(player->vy, player->vx);
+      const float diff = wrap_angle(target_heading - player->heading);
+      const float response = 1.0f - expf(-PLAYER_TURN_RESPONSE * dt);
+      const float max_turn = PLAYER_TURN_RATE * dt;
+      float turn = diff * response;
+      if (turn > max_turn) {
+        turn = max_turn;
+      } else if (turn < -max_turn) {
+        turn = -max_turn;
+      }
+      player->heading = wrap_angle(player->heading + turn);
+    }
   }
 
   collision_move_player(map, player, dt, out_floor_changed);
+}
+
+void player_update(IrPlayer* player, const IrMap* map,
+                   float input_x, float input_y, float dt,
+                   bool* out_floor_changed) {
+  player_update_ex(player, map, input_x, input_y, dt, false, 0.0f, 0.0f,
+                   out_floor_changed);
 }
 
 void player_auto_start(IrPlayer* player, const IrRoute* route) {

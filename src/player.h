@@ -51,6 +51,10 @@ void player_latch_run(IrPlayer* player);
 void player_update(IrPlayer* player, const IrMap* map,
                    float input_x, float input_y, float dt,
                    bool* out_floor_changed);
+void player_update_ex(IrPlayer* player, const IrMap* map,
+                      float input_x, float input_y, float dt,
+                      bool aiming, float aim_target_x, float aim_target_y,
+                      bool* out_floor_changed);
 
 void player_auto_start(IrPlayer* player, const IrRoute* route);
 void player_auto_cancel(IrPlayer* player);

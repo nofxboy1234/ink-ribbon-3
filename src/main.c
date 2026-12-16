@@ -21,6 +21,7 @@
 #include "inventory_ui.h"
 #include "item_atlas.h"
 #include "items.h"
+#include "items_data.h"
 #include "map_io.h"
 #include "math2d.h"
 #include "plan_mode.h"
@@ -49,6 +50,7 @@ typedef struct InputState {
   int plan_drag_idx;
   bool cursor_hidden_by_move;
   bool force_cursor_sync;
+  bool aim_held;
 } InputState;
 
 static AppState g_state;
@@ -183,18 +185,289 @@ static void select_floor_step(AppState* state, int32_t delta) {
   select_floor_with_anim(state, next, delta > 0 ? 1 : -1);
 }
 
+static void aim_reset_state(IrAimState* aim) {
+  if (aim == NULL) {
+    return;
+  }
+  aim->active = false;
+  aim->shot_anim_active = false;
+  aim->shot_anim_t = 0.0f;
+  aim->reaim_cooldown = 0.0f;
+  aim->shoot_lock_timer = 0.0f;
+  aim->flash_timer = 0.0f;
+  aim->flash_max = 0.14f;
+  aim->flash_heading = 0.0f;
+  aim->spread = 1.0f;
+  aim->focus_blend = 0.0f;
+  aim->alpha = 0.0f;
+  aim->sway_time = 0.0f;
+  aim->sway_x = 0.0f;
+  aim->sway_y = 0.0f;
+  aim->mouse_speed = 0.0f;
+  aim->prev_mouse_x = 0.0f;
+  aim->prev_mouse_y = 0.0f;
+  aim->prev_mouse_valid = false;
+  aim->reticle_x = 0.0f;
+  aim->reticle_y = 0.0f;
+  aim->shot_origin_wx = 0.0f;
+  aim->shot_origin_wy = 0.0f;
+  aim->shot_dir_x = 1.0f;
+  aim->shot_dir_y = 0.0f;
+  aim->recoil_offset = 0.0f;
+}
+
+static void aim_begin(AppState* state, float mouse_x, float mouse_y) {
+  if (state == NULL || !state->map_loaded) {
+    return;
+  }
+  if (inventory_get_equipped_weapon(&state->inventory) == NULL) {
+    return;
+  }
+  if (state->active_floor != state->player.floor_id &&
+      state->player.floor_id < state->map.floor_count) {
+    state->active_floor = state->player.floor_id;
+    camera_set_floor(&state->camera, &state->map.floors[state->active_floor],
+                     false);
+  }
+  state->aim.active = true;
+  state->aim.spread = 1.0f;
+  state->aim.focus_blend = 0.0f;
+  state->aim.mouse_speed = 0.0f;
+  state->aim.prev_mouse_x = mouse_x;
+  state->aim.prev_mouse_y = mouse_y;
+  state->aim.prev_mouse_valid = true;
+  state->aim.sway_x = 0.0f;
+  state->aim.sway_y = 0.0f;
+  state->aim.reticle_x = mouse_x;
+  state->aim.reticle_y = mouse_y;
+  state->aim.recoil_offset = 0.0f;
+}
+
+static void aim_try_fire(AppState* state) {
+  if (state == NULL || !state->map_loaded) {
+    return;
+  }
+  IrAimState* aim = &state->aim;
+  if (!aim->active || aim->shot_anim_active || aim->shoot_lock_timer > 0.0f) {
+    return;
+  }
+  if (!inventory_fire_equipped_weapon(&state->inventory)) {
+    return;
+  }
+  float px = 0.0f;
+  float py = 0.0f;
+  camera_world_to_screen(&state->camera, state->player.x, state->player.y,
+                         &px, &py);
+  float dx = aim->reticle_x - px;
+  float dy = aim->reticle_y - py;
+  const float len = hypotf(dx, dy);
+  if (len > 2.0f) {
+    dx /= len;
+    dy /= len;
+  } else {
+    dx = cosf(state->player.heading);
+    dy = sinf(state->player.heading);
+  }
+  camera_screen_to_world(&state->camera, aim->reticle_x, aim->reticle_y,
+                         &aim->shot_origin_wx, &aim->shot_origin_wy);
+  aim->shot_dir_x = dx;
+  aim->shot_dir_y = dy;
+  aim->recoil_offset = 0.0f;
+  aim->active = false;
+  aim->shot_anim_active = true;
+  aim->shot_anim_t = 0.0f;
+  aim->shoot_lock_timer = 1.0f;
+  aim->flash_max = 0.14f;
+  aim->flash_timer = aim->flash_max;
+  aim->flash_heading = state->player.heading;
+  aim->focus_blend = 0.0f;
+  aim->alpha = 1.0f;
+  state->player.vx = 0.0f;
+  state->player.vy = 0.0f;
+  state->player.running = false;
+}
+
+static void aim_update(AppState* state, float dt) {
+  if (state == NULL || !(dt > 0.0f)) {
+    return;
+  }
+  IrAimState* aim = &state->aim;
+  const float vh_scale =
+      state->camera.viewport_h > 0.0f ? state->camera.viewport_h / 1080.0f : 1.0f;
+
+  if (aim->flash_timer > 0.0f) {
+    aim->flash_timer -= dt;
+    if (aim->flash_timer < 0.0f) {
+      aim->flash_timer = 0.0f;
+    }
+  }
+
+  const bool aim_allowed =
+      state->map_loaded && state->mode == IR_MODE_PLAY &&
+      !state->show_quit_modal && !state->inventory_open &&
+      inventory_get_equipped_weapon(&state->inventory) != NULL;
+
+  if (!aim_allowed) {
+    g_input.aim_held = false;
+    aim->active = false;
+    if (!aim->shot_anim_active) {
+      aim->alpha = ir_maxf(0.0f, aim->alpha - dt * 14.0f);
+    }
+  }
+
+  if (aim->shot_anim_active) {
+    /* Shot recoil + fade-out plays identically whether RMB stays held or not:
+       0.00-0.04s: snap wide open
+       0.00-0.09s: kick quickly away from Grace along aim direction
+       0.09-0.28s: settle slightly back towards Grace
+       0.28-1.00s: hold open while Grace recovers (~1.0s movement lock)
+       1.00-1.22s: smoothly fade away */
+    aim->shot_anim_t += dt;
+    const float t = aim->shot_anim_t;
+    aim->spread = ir_minf(1.0f, aim->spread + dt * 28.0f);
+    aim->focus_blend = 0.0f;
+
+    const float peak_kick = 36.0f * vh_scale;
+    const float settled_kick = 23.0f * vh_scale;
+    if (t < 0.09f) {
+      const float u = t / 0.09f;
+      const float ease = 1.0f - (1.0f - u) * (1.0f - u);
+      aim->recoil_offset = peak_kick * ease;
+    } else if (t < 0.28f) {
+      const float u = (t - 0.09f) / (0.28f - 0.09f);
+      const float smooth = u * u * (3.0f - 2.0f * u);
+      aim->recoil_offset = peak_kick + (settled_kick - peak_kick) * smooth;
+    } else {
+      aim->recoil_offset = settled_kick;
+    }
+
+    if (t < 1.00f) {
+      aim->alpha = 1.0f;
+    } else if (t < 1.22f) {
+      aim->alpha = 1.0f - (t - 1.00f) / 0.22f;
+    } else {
+      aim->shot_anim_active = false;
+      aim->alpha = 0.0f;
+      aim->recoil_offset = 0.0f;
+      aim->reaim_cooldown = 0.16f;
+    }
+
+    float ox = 0.0f;
+    float oy = 0.0f;
+    camera_world_to_screen(&state->camera, aim->shot_origin_wx,
+                           aim->shot_origin_wy, &ox, &oy);
+    aim->reticle_x = ox + aim->shot_dir_x * aim->recoil_offset;
+    aim->reticle_y = oy + aim->shot_dir_y * aim->recoil_offset;
+    return;
+  }
+
+  if (aim->reaim_cooldown > 0.0f) {
+    aim->reaim_cooldown -= dt;
+    if (aim->reaim_cooldown < 0.0f) {
+      aim->reaim_cooldown = 0.0f;
+    }
+  }
+
+  if (!aim->active && g_input.aim_held && aim_allowed &&
+      aim->reaim_cooldown <= 0.0f) {
+    aim_begin(state, state->mouse_x, state->mouse_y);
+  }
+
+  if (aim->active) {
+    if (!g_input.aim_held) {
+      aim->active = false;
+    } else {
+      /* Mouse movement speed (normalized to 1080p px/s). */
+      float inst_speed = 0.0f;
+      if (aim->prev_mouse_valid) {
+        const float mdx = state->mouse_x - aim->prev_mouse_x;
+        const float mdy = state->mouse_y - aim->prev_mouse_y;
+        const float dist = hypotf(mdx, mdy);
+        const float norm_scale = vh_scale > 0.1f ? vh_scale : 1.0f;
+        inst_speed = (dist / norm_scale) / dt;
+      }
+      aim->prev_mouse_x = state->mouse_x;
+      aim->prev_mouse_y = state->mouse_y;
+      aim->prev_mouse_valid = true;
+
+      const float smooth = 1.0f - expf(-14.0f * dt);
+      aim->mouse_speed += (inst_speed - aim->mouse_speed) * smooth;
+
+      const float move_speed = hypotf(state->player.vx, state->player.vy);
+      const bool walking = move_speed > 1.0f;
+      /* Slow mouse motion (<135 px/s at 1080p) keeps reticle focused; faster
+         sweeps open it proportionally over time. */
+      const float slow_thresh = 135.0f;
+      const float excess_mouse =
+          aim->mouse_speed > slow_thresh ? (aim->mouse_speed - slow_thresh) : 0.0f;
+
+      if (walking) {
+        /* Walking steadily opens reticle to full spread (~1.25s from focused). */
+        aim->spread += 0.80f * dt;
+      }
+      if (excess_mouse > 0.0f) {
+        aim->spread += excess_mouse * 0.0022f * dt;
+      }
+      if (!walking && excess_mouse <= 0.0f) {
+        /* Steady aim tightens from loose -> focused over ~1.35s (aiming.mp4). */
+        aim->spread -= 0.74f * dt;
+      }
+      aim->spread = ir_clampf(aim->spread, 0.0f, 1.0f);
+
+      if (aim->spread <= 0.12f) {
+        aim->focus_blend = ir_minf(1.0f, aim->focus_blend + dt * 16.0f);
+      } else if (aim->spread >= 0.15f) {
+        aim->focus_blend = ir_maxf(0.0f, aim->focus_blend - dt * 22.0f);
+      }
+
+      /* Subtle organic figure-8 sway. */
+      aim->sway_time += dt;
+      const float st = aim->sway_time;
+      float sway_amp = (2.2f + 2.4f * aim->spread + (walking ? 1.8f : 0.0f)) * vh_scale;
+      aim->sway_x =
+          (sinf(st * 1.45f) * 0.65f + sinf(st * 2.95f + 1.1f) * 0.35f) * sway_amp;
+      aim->sway_y =
+          (cosf(st * 1.15f + 0.6f) * 0.60f + sinf(st * 2.35f + 2.3f) * 0.40f) *
+          sway_amp;
+
+      aim->reticle_x = state->mouse_x + aim->sway_x;
+      aim->reticle_y = state->mouse_y + aim->sway_y;
+      aim->alpha = ir_minf(1.0f, aim->alpha + dt * 14.0f);
+      return;
+    }
+  }
+
+  aim->alpha = ir_maxf(0.0f, aim->alpha - dt * 14.0f);
+}
+
 static void fixed_step(AppState* state) {
   state->sim_time += (double)IR_FIXED_DT;
   state->sim_tick += 1;
   if (!state->map_loaded) {
     return;
   }
-  const float ix = (g_input.move_right ? 1.0f : 0.0f) -
-                   (g_input.move_left ? 1.0f : 0.0f);
-  const float iy = (g_input.move_down ? 1.0f : 0.0f) -
-                   (g_input.move_up ? 1.0f : 0.0f);
+  if (state->aim.shoot_lock_timer > 0.0f) {
+    state->aim.shoot_lock_timer -= IR_FIXED_DT;
+    if (state->aim.shoot_lock_timer < 0.0f) {
+      state->aim.shoot_lock_timer = 0.0f;
+    }
+  }
+  const bool move_locked = state->aim.shoot_lock_timer > 0.0f;
+  const bool aiming_now = state->aim.active && !move_locked;
+
+  float ix = (g_input.move_right ? 1.0f : 0.0f) -
+             (g_input.move_left ? 1.0f : 0.0f);
+  float iy = (g_input.move_down ? 1.0f : 0.0f) -
+             (g_input.move_up ? 1.0f : 0.0f);
+  if (move_locked) {
+    ix = 0.0f;
+    iy = 0.0f;
+    state->player.vx = 0.0f;
+    state->player.vy = 0.0f;
+    state->player.running = false;
+  }
   if (ix != 0.0f || iy != 0.0f) {
-    if (g_input.run_held) {
+    if (g_input.run_held && !aiming_now && !g_input.aim_held) {
       player_latch_run(&state->player);
     }
     state->camera.follow_player = true;
@@ -208,7 +481,7 @@ static void fixed_step(AppState* state) {
   if (state->player.auto_nav && !state->player.auto_paused) {
     state->camera.follow_player = true;
   }
-  if (state->player.auto_nav && (ix != 0.0f || iy != 0.0f)) {
+  if (state->player.auto_nav && (ix != 0.0f || iy != 0.0f || aiming_now)) {
     player_auto_cancel(&state->player);
   }
   bool floor_changed = false;
@@ -224,8 +497,14 @@ static void fixed_step(AppState* state) {
       plan_mode_clear_waypoints(state);
     }
   } else {
-    player_update(&state->player, &state->map, ix, iy, IR_FIXED_DT,
-                  &floor_changed);
+    float aim_wx = 0.0f;
+    float aim_wy = 0.0f;
+    if (aiming_now) {
+      camera_screen_to_world(&state->camera, state->aim.reticle_x,
+                             state->aim.reticle_y, &aim_wx, &aim_wy);
+    }
+    player_update_ex(&state->player, &state->map, ix, iy, IR_FIXED_DT,
+                     aiming_now, aim_wx, aim_wy, &floor_changed);
   }
   if (floor_changed && state->player.floor_id < state->map.floor_count) {
     state->active_floor = state->player.floor_id;
@@ -269,6 +548,7 @@ static void reset_input_state(void) {
   g_input.plan_press = false;
   g_input.plan_drag_wp = false;
   g_input.plan_drag_idx = -1;
+  g_input.aim_held = false;
 }
 
 static void clear_move_keys(void) {
@@ -404,6 +684,20 @@ static void init(void) {
   g_state.floor_arrow_anim_t = 0.0f;
   items_world_init(&g_state.item_world);
   inventory_init(&g_state.inventory);
+  aim_reset_state(&g_state.aim);
+  /* Start Grace with the Requiem already in her inventory and equipped
+     (removing the matching 2F Central Hall floor pickup to avoid duplication). */
+  for (uint32_t i = 0; i < g_state.item_world.count; ++i) {
+    if (g_state.item_world.items[i].def_id == IR_ITEM_REQUIEM) {
+      g_state.item_world.items[i].collected = true;
+      break;
+    }
+  }
+  if (inventory_add_item(&g_state.inventory, IR_ITEM_REQUIEM, 1u)) {
+    (void)inventory_equip_slot(&g_state.inventory, 0);
+    g_state.inventory.status_msg[0] = '\0';
+    g_state.inventory.status_timer = 0.0f;
+  }
   g_state.dpi_scale = sapp_dpi_scale();
   if (!(g_state.dpi_scale > 0.0f)) {
     g_state.dpi_scale = 1.0f;
@@ -431,6 +725,16 @@ static void init(void) {
   }
 
   player_init(&g_state.player, g_state.map_loaded ? &g_state.map : NULL);
+  /* Start Grace at her exact 2F Central Hall position & NW facing from
+     reference/aiming.mp4 (frame 1). */
+  if (g_state.map_loaded && g_state.map.floor_count > 2u) {
+    g_state.player.floor_id = 2u;
+    g_state.player.x = 879.9f;
+    g_state.player.y = 547.5f;
+    g_state.player.heading = -2.316f;
+    g_state.player.last_exit_x = g_state.player.x;
+    g_state.player.last_exit_y = g_state.player.y;
+  }
   if (g_state.map_loaded &&
       g_state.player.floor_id < g_state.map.floor_count) {
     g_state.active_floor = g_state.player.floor_id;
@@ -488,6 +792,7 @@ static void frame(void) {
   }
 
   inventory_tick(&state->inventory, frame_dt);
+  aim_update(state, frame_dt);
 
   if (state->saved_toast_timer > 0.0f) {
     state->saved_toast_timer -= frame_dt;
@@ -555,9 +860,12 @@ static void frame(void) {
   } else {
     state->hovered_door_id = -1;
   }
+  const bool aim_reticle_shown =
+      state->aim.active || state->aim.shot_anim_active ||
+      state->aim.alpha > 0.005f;
   if (state->map_loaded && in_map_frame && !cursor_suppressed &&
-      !state->show_quit_modal && !state->inventory_open &&
-      !state->imgui_wants_mouse) {
+      !aim_reticle_shown && !state->show_quit_modal &&
+      !state->inventory_open && !state->imgui_wants_mouse) {
     state->hovered_item_id =
         render_map_pick_item(state, state->mouse_x, state->mouse_y);
   } else {
@@ -594,8 +902,9 @@ static void frame(void) {
       state->map_loaded && state->mouse_seen && in_map_frame &&
       !state->show_quit_modal && !state->inventory_open && !over_hud &&
       !over_editor_box && !state->imgui_wants_mouse;
-  state->map_cursor_active = in_map_pointer_zone && !cursor_suppressed;
-  const bool want_os_mouse = !in_map_pointer_zone;
+  state->map_cursor_active =
+      in_map_pointer_zone && !cursor_suppressed && !aim_reticle_shown;
+  const bool want_os_mouse = !(in_map_pointer_zone || aim_reticle_shown);
   if (g_input.force_cursor_sync) {
     /* Force X11/Wayland to re-apply the hidden cursor after Alt+Tab focus return. */
     sapp_show_mouse(!want_os_mouse);
@@ -768,7 +1077,10 @@ static void event(const sapp_event* ev) {
     if (ev->key_code == SAPP_KEYCODE_LEFT_SHIFT ||
         ev->key_code == SAPP_KEYCODE_RIGHT_SHIFT) {
       g_input.run_held = true;
-      player_latch_run(&g_state.player);
+      if (!g_input.aim_held && !g_state.aim.active &&
+          g_state.aim.shoot_lock_timer <= 0.0f) {
+        player_latch_run(&g_state.player);
+      }
     }
     if (set_move_key(ev->key_code, true)) {
       if (g_state.player.auto_nav) {
@@ -938,7 +1250,12 @@ static void event(const sapp_event* ev) {
              ev->mouse_button == SAPP_MOUSEBUTTON_LEFT) {
     if (!imgui_blocks_mouse) {
       bool consumed = false;
-      if (!g_state.debug_open) {
+      if (g_state.mode == IR_MODE_PLAY && !g_state.inventory_open &&
+          !modal_open && (g_input.aim_held || g_state.aim.active)) {
+        aim_try_fire(&g_state);
+        consumed = true;
+      }
+      if (!consumed && !g_state.debug_open) {
         const int hit = render_hud_hit_test(&g_state.camera, mouse_x, mouse_y);
         if (hit != IR_HUD_HIT_NONE) {
           g_input.hud_capture = true;
@@ -1026,7 +1343,25 @@ static void event(const sapp_event* ev) {
     }
   } else if (ev->type == SAPP_EVENTTYPE_MOUSE_DOWN &&
              ev->mouse_button == SAPP_MOUSEBUTTON_RIGHT) {
-    if (!imgui_blocks_mouse && g_state.mode == IR_MODE_PLAN) {
+    if (!imgui_blocks_mouse && g_state.mode == IR_MODE_PLAY &&
+        !g_state.inventory_open && !modal_open) {
+      const bool over_hud_now =
+          !g_state.debug_open &&
+          render_hud_hit_test(&g_state.camera, mouse_x, mouse_y) !=
+              IR_HUD_HIT_NONE;
+      if (!over_hud_now) {
+        g_input.aim_held = true;
+        g_input.pan_pressed = false;
+        g_input.panning = false;
+        if (g_state.player.auto_nav) {
+          player_auto_cancel(&g_state.player);
+        }
+        if (!g_state.aim.shot_anim_active &&
+            g_state.aim.reaim_cooldown <= 0.0f) {
+          aim_begin(&g_state, mouse_x, mouse_y);
+        }
+      }
+    } else if (!imgui_blocks_mouse && g_state.mode == IR_MODE_PLAN) {
       const int wp =
           (int)plan_mode_pick_waypoint_screen(&g_state, mouse_x, mouse_y);
       if (wp >= 0) {
@@ -1038,6 +1373,12 @@ static void event(const sapp_event* ev) {
         g_input.pan_pressed = false;
         g_input.panning = false;
       }
+    }
+  } else if (ev->type == SAPP_EVENTTYPE_MOUSE_UP &&
+             ev->mouse_button == SAPP_MOUSEBUTTON_RIGHT) {
+    g_input.aim_held = false;
+    if (!g_state.aim.shot_anim_active) {
+      g_state.aim.active = false;
     }
   } else if (ev->type == SAPP_EVENTTYPE_MOUSE_UP &&
              ev->mouse_button == SAPP_MOUSEBUTTON_LEFT) {

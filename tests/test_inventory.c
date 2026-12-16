@@ -117,10 +117,15 @@ static void test_actions_and_recipes(void) {
   CHECK(inv.slots[1].def_id == IR_ITEM_HANDGUN_AMMO);
   CHECK(inv.slots[1].quantity == 8u);
 
-  /* Equip, Reload & Compensator */
+  /* Equip, Fire, Reload & Compensator */
   CHECK(inventory_add_item(&inv, IR_ITEM_B934, 1u));
   CHECK(inventory_equip_slot(&inv, 2));
   CHECK(inv.slots[2].equipped);
+  CHECK(inventory_get_equipped_weapon(&inv) == &inv.slots[2]);
+  inv.slots[2].loaded_ammo = 1u;
+  CHECK(inventory_fire_equipped_weapon(&inv));
+  CHECK(inv.slots[2].loaded_ammo == 0u);
+  CHECK(!inventory_fire_equipped_weapon(&inv));
   inv.slots[2].loaded_ammo = 4u;
   CHECK(inventory_combine_slots(&inv, 1, 2));
   CHECK(inv.slots[2].loaded_ammo == 12u);

@@ -2122,6 +2122,252 @@ static void emit_map_inner_edge_fade(const IrCamera* camera,
   sgl_pop_pipeline();
 }
 
+/* Bright right-hand muzzle flash drawn over Grace's arrow when firing Requiem. */
+static void emit_muzzle_flash(const MapStroke* stroke, const AppState* state) {
+  if (state->aim.flash_timer <= 0.0f ||
+      state->active_floor != state->player.floor_id) {
+    return;
+  }
+  const float max_t = state->aim.flash_max > 0.001f ? state->aim.flash_max : 0.14f;
+  const float u = 1.0f - ir_clampf(state->aim.flash_timer / max_t, 0.0f, 1.0f);
+  float env = 1.0f;
+  if (u > 0.18f) {
+    const float f = (1.0f - u) / (1.0f - 0.18f);
+    env = powf(ir_clampf(f, 0.0f, 1.0f), 1.55f);
+  }
+  if (env <= 0.005f) {
+    return;
+  }
+
+  float px = 0.0f;
+  float py = 0.0f;
+  camera_world_to_screen(stroke->camera, state->player.x, state->player.y,
+                         &px, &py);
+  const float s = map_vh_scale(stroke->camera);
+  const float h = state->aim.flash_heading;
+  const float fx_dir = cosf(h);
+  const float fy_dir = sinf(h);
+  /* Screen-Y-down right-hand perpendicular to Grace's facing direction. */
+  const float rx_dir = -fy_dir;
+  const float ry_dir = fx_dir;
+
+  /* Positioned near the middle of the arrow and slightly to the arrow's right
+     (as if firing from Grace's right hand). */
+  const float cx = px + fx_dir * (3.5f * s) + rx_dir * (14.5f * s);
+  const float cy = py + fy_dir * (3.5f * s) + ry_dir * (14.5f * s);
+
+  const float pop = u < 0.22f ? (0.72f + 0.38f * (u / 0.22f))
+                              : (1.10f - 0.35f * ((u - 0.22f) / 0.78f));
+
+  const float or_ = (float)IR_COLOR_FLASH_OUTER.r / 255.0f;
+  const float og_ = (float)IR_COLOR_FLASH_OUTER.g / 255.0f;
+  const float ob_ = (float)IR_COLOR_FLASH_OUTER.b / 255.0f;
+  const float mr_ = (float)IR_COLOR_FLASH_MID.r / 255.0f;
+  const float mg_ = (float)IR_COLOR_FLASH_MID.g / 255.0f;
+  const float mb_ = (float)IR_COLOR_FLASH_MID.b / 255.0f;
+  const float cr_ = (float)IR_COLOR_FLASH_CORE.r / 255.0f;
+  const float cg_ = (float)IR_COLOR_FLASH_CORE.g / 255.0f;
+  const float cb_ = (float)IR_COLOR_FLASH_CORE.b / 255.0f;
+
+  sgl_push_pipeline();
+  sgl_load_pipeline(re9_assets_alpha_pipeline());
+  sgl_disable_texture();
+  sgl_begin_triangles();
+
+  const int segs = 32;
+  /* 1. Soft outer amber-orange bloom */
+  const float outer_r = 46.0f * s * pop;
+  for (int i = 0; i < segs; ++i) {
+    const float a0 = (float)i * (2.0f * IR_PI / (float)segs);
+    const float a1 = (float)(i + 1) * (2.0f * IR_PI / (float)segs);
+    sgl_c4f(or_, og_, ob_, 0.68f * env);
+    sgl_v2f(cx, cy);
+    sgl_c4f(or_, og_, ob_, 0.0f);
+    sgl_v2f(cx + cosf(a0) * outer_r, cy + sinf(a0) * outer_r);
+    sgl_v2f(cx + cosf(a1) * outer_r, cy + sinf(a1) * outer_r);
+  }
+
+  /* 2. Bright yellow-white inner halo */
+  const float mid_r = 24.0f * s * pop;
+  for (int i = 0; i < segs; ++i) {
+    const float a0 = (float)i * (2.0f * IR_PI / (float)segs);
+    const float a1 = (float)(i + 1) * (2.0f * IR_PI / (float)segs);
+    sgl_c4f(mr_, mg_, mb_, 0.92f * env);
+    sgl_v2f(cx, cy);
+    sgl_c4f(mr_, mg_, mb_, 0.0f);
+    sgl_v2f(cx + cosf(a0) * mid_r, cy + sinf(a0) * mid_r);
+    sgl_v2f(cx + cosf(a1) * mid_r, cy + sinf(a1) * mid_r);
+  }
+
+  /* 3. Sharp directional star spikes (longest forward along Grace's aim) */
+  static const float kSpikeAng[6] = {
+    0.0f, 0.85f, -0.85f, 1.95f, -1.95f, 3.14159f
+  };
+  static const float kSpikeLen[6] = {
+    38.0f, 23.0f, 23.0f, 17.0f, 17.0f, 12.0f
+  };
+  static const float kSpikeHalfW[6] = {
+    6.5f, 4.6f, 4.6f, 3.8f, 3.8f, 3.4f
+  };
+  for (int k = 0; k < 6; ++k) {
+    const float ang = h + kSpikeAng[k];
+    const float dx = cosf(ang);
+    const float dy = sinf(ang);
+    const float px_ = -dy;
+    const float py_ = dx;
+    const float slen = kSpikeLen[k] * s * pop;
+    const float sw = kSpikeHalfW[k] * s * pop;
+    const float tx = cx + dx * slen;
+    const float ty = cy + dy * slen;
+    const float bx0 = cx + px_ * sw;
+    const float by0 = cy + py_ * sw;
+    const float bx1 = cx - px_ * sw;
+    const float by1 = cy - py_ * sw;
+    sgl_c4f(cr_, cg_, cb_, 0.96f * env);
+    sgl_v2f(bx0, by0);
+    sgl_v2f(bx1, by1);
+    sgl_c4f(or_, og_, ob_, 0.0f);
+    sgl_v2f(tx, ty);
+  }
+
+  /* 4. Blazing pure-white core disc */
+  const float core_r = 9.0f * s * pop;
+  for (int i = 0; i < segs; ++i) {
+    const float a0 = (float)i * (2.0f * IR_PI / (float)segs);
+    const float a1 = (float)(i + 1) * (2.0f * IR_PI / (float)segs);
+    sgl_c4f(cr_, cg_, cb_, 1.0f * env);
+    sgl_v2f(cx, cy);
+    sgl_c4f(mr_, mg_, mb_, 0.85f * env);
+    sgl_v2f(cx + cosf(a0) * core_r, cy + sinf(a0) * core_r);
+    sgl_v2f(cx + cosf(a1) * core_r, cy + sinf(a1) * core_r);
+  }
+
+  sgl_end();
+  sgl_pop_pipeline();
+}
+
+static void emit_reticle_quad(float cx, float cy, float dx, float dy,
+                              float r0, float r1, float half_w,
+                              float r, float g, float b, float a) {
+  const float px = -dy * half_w;
+  const float py = dx * half_w;
+  const float x0 = cx + dx * r0;
+  const float y0 = cy + dy * r0;
+  const float x1 = cx + dx * r1;
+  const float y1 = cy + dy * r1;
+  sgl_c4f(r, g, b, a);
+  sgl_v2f(x0 - px, y0 - py);
+  sgl_v2f(x0 + px, y0 + py);
+  sgl_v2f(x1 + px, y1 + py);
+  sgl_v2f(x0 - px, y0 - py);
+  sgl_v2f(x1 + px, y1 + py);
+  sgl_v2f(x1 - px, y1 - py);
+}
+
+/* Official RE9 Requiem green aiming reticle (measured from reference/aiming.mp4):
+   4 diagonal 45-degree emerald-green dashes that start loose (104x104 at 1080p)
+   and snap inward to a tight 32x32 X around a filled green center dot when focused. */
+static void emit_aim_reticle(const MapStroke* stroke, const AppState* state) {
+  const IrAimState* aim = &state->aim;
+  if (aim->alpha <= 0.005f) {
+    return;
+  }
+  const float cx = aim->reticle_x;
+  const float cy = aim->reticle_y;
+  const float s = map_vh_scale(stroke->camera);
+  const float fb = ir_clampf(aim->focus_blend, 0.0f, 1.0f);
+  const float sp = ir_clampf(aim->spread, 0.0f, 1.0f);
+  const float al = ir_clampf(aim->alpha, 0.0f, 1.0f);
+
+  const float loose_t = ir_clampf((sp - 0.12f) / 0.88f, 0.0f, 1.0f);
+  const float loose_half = 29.0f + 23.0f * loose_t;
+  const float focus_half = 16.0f;
+  const float outer_r =
+      (loose_half + (focus_half - loose_half) * fb) * 1.41421356f * s;
+  const float dash_len = (13.0f + (8.8f - 13.0f) * fb) * s;
+  const float inner_r = ir_maxf(4.0f * s, outer_r - dash_len);
+  const float half_w = (3.0f + (2.3f - 3.0f) * fb) * 0.5f * s;
+
+  const float gr = (float)IR_COLOR_AIM_RETICLE.r / 255.0f;
+  const float gg = (float)IR_COLOR_AIM_RETICLE.g / 255.0f;
+  const float gb = (float)IR_COLOR_AIM_RETICLE.b / 255.0f;
+  const float dr = (float)IR_COLOR_AIM_RETICLE_DARK.r / 255.0f;
+  const float dg = (float)IR_COLOR_AIM_RETICLE_DARK.g / 255.0f;
+  const float db = (float)IR_COLOR_AIM_RETICLE_DARK.b / 255.0f;
+  const float da = ((float)IR_COLOR_AIM_RETICLE_DARK.a / 255.0f) * al;
+
+  static const float kDiag[4][2] = {
+    {  0.70710678f,  0.70710678f },
+    { -0.70710678f,  0.70710678f },
+    { -0.70710678f, -0.70710678f },
+    {  0.70710678f, -0.70710678f },
+  };
+
+  sgl_push_pipeline();
+  sgl_load_pipeline(re9_assets_alpha_pipeline());
+  sgl_disable_texture();
+  sgl_begin_triangles();
+
+  /* 1. Dark contrast outline behind each of the 4 diagonal dashes */
+  const float pad = 1.25f * s;
+  for (int i = 0; i < 4; ++i) {
+    emit_reticle_quad(cx, cy, kDiag[i][0], kDiag[i][1],
+                      inner_r - pad, outer_r + pad, half_w + pad,
+                      dr, dg, db, da * 0.85f);
+  }
+
+  /* 2. Subtle phosphor green outer glow */
+  const float gpad = 1.8f * s;
+  for (int i = 0; i < 4; ++i) {
+    emit_reticle_quad(cx, cy, kDiag[i][0], kDiag[i][1],
+                      inner_r - gpad, outer_r + gpad, half_w + gpad,
+                      gr, gg, gb, 0.22f * al);
+  }
+
+  /* 3. Crisp bright emerald-green diagonal dashes */
+  for (int i = 0; i < 4; ++i) {
+    emit_reticle_quad(cx, cy, kDiag[i][0], kDiag[i][1],
+                      inner_r, outer_r, half_w,
+                      gr, gg, gb, al);
+  }
+
+  /* 4. Center green dot when focused */
+  if (fb > 0.02f) {
+    const float dot_a = fb * al;
+    const float dot_r = 3.4f * s * (0.65f + 0.35f * fb);
+    const float dark_r = dot_r + 1.25f * s;
+    const float glow_r = dot_r + 2.8f * s;
+    const int segs = 24;
+    for (int i = 0; i < segs; ++i) {
+      const float a0 = (float)i * (2.0f * IR_PI / (float)segs);
+      const float a1 = (float)(i + 1) * (2.0f * IR_PI / (float)segs);
+      const float c0 = cosf(a0);
+      const float s0 = sinf(a0);
+      const float c1 = cosf(a1);
+      const float s1 = sinf(a1);
+      /* Soft glow */
+      sgl_c4f(gr, gg, gb, 0.28f * dot_a);
+      sgl_v2f(cx, cy);
+      sgl_c4f(gr, gg, gb, 0.0f);
+      sgl_v2f(cx + c0 * glow_r, cy + s0 * glow_r);
+      sgl_v2f(cx + c1 * glow_r, cy + s1 * glow_r);
+      /* Dark outline */
+      sgl_c4f(dr, dg, db, da * 0.85f * fb);
+      sgl_v2f(cx, cy);
+      sgl_v2f(cx + c0 * dark_r, cy + s0 * dark_r);
+      sgl_v2f(cx + c1 * dark_r, cy + s1 * dark_r);
+      /* Crisp green dot core */
+      sgl_c4f(gr, gg, gb, dot_a);
+      sgl_v2f(cx, cy);
+      sgl_v2f(cx + c0 * dot_r, cy + s0 * dot_r);
+      sgl_v2f(cx + c1 * dot_r, cy + s1 * dot_r);
+    }
+  }
+
+  sgl_end();
+  sgl_pop_pipeline();
+}
+
 void render_map_draw(const AppState* state, FONScontext* fons, int font_id) {
   if (state == NULL || !state->map_loaded) {
     return;
@@ -2198,6 +2444,8 @@ void render_map_draw(const AppState* state, FONScontext* fons, int font_id) {
   emit_player_debug_overlay(&stroke, state);
   sgl_end();
 
+  emit_muzzle_flash(&stroke, state);
+
   emit_nearby_pickup_prompt(&stroke, state, fons, font_id);
   emit_map_inner_edge_fade(camera, fx0, fy0, fx1, fy1);
 
@@ -2225,5 +2473,6 @@ void render_map_draw_overlay(const AppState* state, FONScontext* fons,
   stroke.portal_px = 1.5f;
   stroke.tick_px = 1.5f;
   emit_map_reticle_cursor(&stroke, state);
+  emit_aim_reticle(&stroke, state);
   emit_item_hover_tooltip(&stroke, state, fons, font_id);
 }

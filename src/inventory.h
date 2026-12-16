@@ -62,6 +62,8 @@ uint32_t inventory_used_slots(const IrInventory* inv);
 /* Authentic Resident Evil Requiem inventory actions. */
 bool inventory_use_slot(IrInventory* inv, int32_t slot_idx);
 bool inventory_equip_slot(IrInventory* inv, int32_t slot_idx);
+const IrInvSlot* inventory_get_equipped_weapon(const IrInventory* inv);
+bool inventory_fire_equipped_weapon(IrInventory* inv);
 bool inventory_can_combine(const IrInventory* inv, int32_t slot_a,
                            int32_t slot_b, const char** out_preview);
 bool inventory_combine_slots(IrInventory* inv, int32_t slot_a, int32_t slot_b);

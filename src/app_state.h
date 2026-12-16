@@ -22,6 +22,34 @@ typedef enum IrMode {
   IR_MODE_PLAN = 1
 } IrMode;
 
+typedef struct IrAimState {
+  bool active;            /* true while actively aiming (RMB held, not mid-shot) */
+  bool shot_anim_active;  /* true during post-shot recoil + fade-out */
+  float shot_anim_t;      /* elapsed seconds since shot fired */
+  float reaim_cooldown;   /* brief beat after fade-out before re-raising if RMB held */
+  float shoot_lock_timer; /* ~1.0s post-shot movement lock */
+  float flash_timer;      /* muzzle flash remaining duration */
+  float flash_max;        /* muzzle flash initial duration */
+  float flash_heading;    /* Grace's facing angle at shot moment */
+  float spread;           /* 0.0 = focused, 1.0 = fully loose/open */
+  float focus_blend;      /* 0.0 = loose 4-dash, 1.0 = focused tight dashes + dot */
+  float alpha;            /* 0.0 .. 1.0 reticle opacity */
+  float sway_time;        /* continuous timer for subtle organic sway */
+  float sway_x;           /* current sway offset X (logical px) */
+  float sway_y;           /* current sway offset Y (logical px) */
+  float mouse_speed;      /* smoothed mouse speed (1080p-normalized px/s) */
+  float prev_mouse_x;     /* previous mouse X for speed estimation */
+  float prev_mouse_y;     /* previous mouse Y for speed estimation */
+  bool prev_mouse_valid;
+  float reticle_x;        /* final screen X of reticle (logical px) */
+  float reticle_y;        /* final screen Y of reticle (logical px) */
+  float shot_origin_wx;   /* world X where reticle was when shot fired */
+  float shot_origin_wy;   /* world Y where reticle was when shot fired */
+  float shot_dir_x;       /* unit aim direction X when shot fired */
+  float shot_dir_y;       /* unit aim direction Y when shot fired */
+  float recoil_offset;    /* current screen px kick along shot_dir */
+} IrAimState;
+
 /*
   Central application state. Zero heap allocations are made by the frame loop;
   all persistent data lives in this static struct or in module-owned statics.
@@ -40,6 +68,7 @@ typedef struct AppState {
   char map_path[256];
 
   IrPlayer player;
+  IrAimState aim;
   IrRoute route;
   IrPlanState plan;
   IrItemWorld item_world;

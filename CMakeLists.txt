@@ -99,6 +99,7 @@ find_library(IR_LIB_GL GL REQUIRED)
 find_library(IR_LIB_X11 X11 REQUIRED)
 find_library(IR_LIB_XI Xi REQUIRED)
 find_library(IR_LIB_XCURSOR Xcursor REQUIRED)
+find_library(IR_LIB_XRANDR Xrandr REQUIRED)
 set(THREADS_PREFER_PTHREAD_FLAG ON)
 find_package(Threads REQUIRED)
 
@@ -111,6 +112,7 @@ target_link_libraries(ink_ribbon PRIVATE
   ${IR_LIB_X11}
   ${IR_LIB_XI}
   ${IR_LIB_XCURSOR}
+  ${IR_LIB_XRANDR}
   dl
   Threads::Threads
   m
