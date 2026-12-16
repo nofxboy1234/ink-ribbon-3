@@ -526,7 +526,7 @@ def remove_black_bg(im: Image.Image) -> Image.Image:
                         visited[idx] = 1
                         q.append((nx, ny))
 
-    # Soften 1-px dark fringe adjacent to transparent background
+    # Soften 1-px dark fringe adjacent to transparent background & double icon brightness
     for y in range(h):
         for x in range(w):
             r, g, b, a = px[x, y]
@@ -540,7 +540,11 @@ def remove_black_bg(im: Image.Image) -> Image.Image:
             if adj_trans:
                 lum = max(r, g, b)
                 if lum < 28:
-                    px[x, y] = (r, g, b, int(255 * lum / 28))
+                    a = int(255 * lum / 28)
+            r = min(255, int(round(r * 2.0)))
+            g = min(255, int(round(g * 2.0)))
+            b = min(255, int(round(b * 2.0)))
+            px[x, y] = (r, g, b, a)
     return rgba
 
 

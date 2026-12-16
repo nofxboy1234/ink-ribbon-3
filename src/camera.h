@@ -33,7 +33,13 @@ typedef struct IrCamera {
   float center_x;
   float center_y;
   float zoom_factor;   /* strictly clamped to [0.50, 2.00] */
+  float target_zoom;   /* smooth analog-feel target zoom [0.50, 2.00] */
   float base_zoom;     /* unified 100% scale (same on all floors) */
+
+  float zoom_anchor_sx;
+  float zoom_anchor_sy;
+  bool has_zoom_anchor;
+  bool follow_player;
 
   float floor_min_x;
   float floor_min_y;
@@ -60,6 +66,9 @@ void camera_ensure_point_visible(IrCamera* camera, float world_x,
 void camera_pan_screen_delta(IrCamera* camera, float logical_dx, float logical_dy);
 void camera_zoom_at_screen(IrCamera* camera, float logical_sx, float logical_sy,
                            float scroll_y);
+void camera_zoom_continuous(IrCamera* camera, float direction, float dt);
+void camera_update(IrCamera* camera, float dt, bool allow_follow,
+                   float follow_x, float follow_y);
 void camera_world_to_screen(const IrCamera* camera, float world_x, float world_y,
                             float* screen_x, float* screen_y);
 void camera_screen_to_world(const IrCamera* camera, float screen_x, float screen_y,

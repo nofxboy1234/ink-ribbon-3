@@ -542,11 +542,11 @@ static void test_player_movement_feel(void) {
   CHECK(!changed);
   CHECK(p.vy < 0.0f);
   CHECK(fabsf(p.vy) < 20.0f); /* acceleration is smooth, not instant */
-  for (int i = 0; i < 40; ++i) {
+  for (int i = 0; i < 80; ++i) {
     player_update(&p, &map, 0.0f, -1.0f, TEST_DT, &changed);
   }
   const float speed = hypotf(p.vx, p.vy);
-  CHECK(speed > 150.0f && speed <= 165.01f);
+  CHECK(speed > 75.0f && speed <= 82.51f);
   CHECK(p.y < -20.0f);
   CHECK(cosf(p.heading) < 0.05f && sinf(p.heading) < -0.99f);
   CHECK(p.heading >= -IR_PI && p.heading <= IR_PI);

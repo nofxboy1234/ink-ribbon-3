@@ -9,8 +9,8 @@
 #define IR_COLLISION_ITERATIONS 4
 #define IR_SUBSTEP_RADIUS_FRACTION 0.25f
 #define IR_STAIR_TRIGGER_PROGRESS 0.80f
-#define IR_STAIR_COOLDOWN 0.65f
-#define IR_PORTAL_COOLDOWN 0.85f
+#define IR_STAIR_COOLDOWN 1.35f
+#define IR_PORTAL_COOLDOWN 1.50f
 
 #define IR_GRID_W 128
 #define IR_GRID_H 128
@@ -591,9 +591,14 @@ static bool stair_trigger_region(const IrStair* st, float x, float y) {
   return v >= IR_STAIR_TRIGGER_PROGRESS;
 }
 
-static bool stair_trigger_moving(const IrStair* st, float x, float y,
-                                 float vx, float vy) {
+static bool stair_trigger_moving(const IrMap* map, const IrStair* st, float x,
+                                 float y, float vx, float vy) {
+  (void)map;
   if (!stair_trigger_region(st, x, y)) {
+    return false;
+  }
+  const float speed = sqrtf(vx * vx + vy * vy);
+  if (speed <= 1e-5f) {
     return false;
   }
   if (st->shape == STAIR_CURVED_ARC) {
@@ -608,12 +613,16 @@ static bool stair_trigger_moving(const IrStair* st, float x, float y,
     const float theta = atan2f(dy, dx);
     const float tang_x = sign * (-sinf(theta));
     const float tang_y = sign * (cosf(theta));
-    return vx * tang_x + vy * tang_y > 0.0f;
+    return (vx * tang_x + vy * tang_y) > 0.35f * speed;
   }
   const IrVec2 q0 = ir_v2(st->quad_x[0], st->quad_y[0]);
   const IrVec2 q3 = ir_v2(st->quad_x[3], st->quad_y[3]);
   const IrVec2 e2 = ir_v2_sub(q3, q0);
-  return vx * e2.x + vy * e2.y > 0.0f;
+  const float elen = sqrtf(e2.x * e2.x + e2.y * e2.y);
+  if (elen <= 1e-5f) {
+    return false;
+  }
+  return (vx * e2.x + vy * e2.y) > 0.35f * speed * elen;
 }
 
 static bool landing_is_clear(const IrMap* map, uint8_t target_floor,
@@ -755,34 +764,41 @@ static void apply_portal_transition(const IrMap* map, IrPlayer* player,
   player->last_exit_y = ly;
 }
 
-static bool try_transition(const IrMap* map, IrPlayer* player) {
+static bool try_transition(const IrMap* map, IrPlayer* player,
+                           int32_t allowed_stair_id,
+                           int32_t allowed_portal_id) {
   if (player->transition_cooldown > 0.0f) {
     return false;
   }
   int best_stair = -1;
   float best_align = -2.0f;
   const float speed = sqrtf(player->vx * player->vx + player->vy * player->vy);
-  for (uint32_t i = 0; i < map->stair_count; ++i) {
-    const IrStair* st = &map->stairs[i];
-    if (st->floor_id != player->floor_id ||
-        st->target_floor_id == player->floor_id ||
-        st->target_floor_id >= map->floor_count) {
-      continue;
-    }
-    if (!stair_trigger_moving(st, player->x, player->y,
-                              player->vx, player->vy)) {
-      continue;
-    }
-    float align = 0.0f;
-    const float elen = sqrtf(st->exit_dir_x * st->exit_dir_x +
-                             st->exit_dir_y * st->exit_dir_y);
-    if (speed > 1e-5f && elen > 1e-5f) {
-      align = (player->vx * st->exit_dir_x + player->vy * st->exit_dir_y) /
-              (speed * elen);
-    }
-    if (align > best_align) {
-      best_align = align;
-      best_stair = (int)i;
+  if (allowed_stair_id != -2) {
+    for (uint32_t i = 0; i < map->stair_count; ++i) {
+      const IrStair* st = &map->stairs[i];
+      if (allowed_stair_id >= 0 && (int32_t)st->id != allowed_stair_id) {
+        continue;
+      }
+      if (st->floor_id != player->floor_id ||
+          st->target_floor_id == player->floor_id ||
+          st->target_floor_id >= map->floor_count) {
+        continue;
+      }
+      if (!stair_trigger_moving(map, st, player->x, player->y,
+                                player->vx, player->vy)) {
+        continue;
+      }
+      float align = 0.0f;
+      const float elen = sqrtf(st->exit_dir_x * st->exit_dir_x +
+                               st->exit_dir_y * st->exit_dir_y);
+      if (speed > 1e-5f && elen > 1e-5f) {
+        align = (player->vx * st->exit_dir_x + player->vy * st->exit_dir_y) /
+                (speed * elen);
+      }
+      if (align > best_align) {
+        best_align = align;
+        best_stair = (int)i;
+      }
     }
   }
   if (best_stair >= 0) {
@@ -790,13 +806,16 @@ static bool try_transition(const IrMap* map, IrPlayer* player) {
     return true;
   }
 
-  if (player->portal_latch) {
+  if (player->portal_latch || allowed_portal_id == -2) {
     return false;
   }
   int best_portal = -1;
   float best_d2 = 0.0f;
   for (uint32_t i = 0; i < map->portal_count; ++i) {
     const IrPortal* p = &map->portals[i];
+    if (allowed_portal_id >= 0 && (int32_t)p->id != allowed_portal_id) {
+      continue;
+    }
     if (p->floor_id != player->floor_id ||
         p->target_floor_id == player->floor_id ||
         p->target_floor_id >= map->floor_count) {
@@ -835,8 +854,10 @@ static bool player_inside_any_portal_zone(const IrMap* map, const IrPlayer* play
   return false;
 }
 
-void collision_move_player(const IrMap* map, IrPlayer* player, float dt,
-                           bool* out_floor_changed) {
+void collision_move_player_ex(const IrMap* map, IrPlayer* player, float dt,
+                              int32_t allowed_stair_id,
+                              int32_t allowed_portal_id,
+                              bool* out_floor_changed) {
   if (out_floor_changed != NULL) {
     *out_floor_changed = false;
   }
@@ -873,7 +894,7 @@ void collision_move_player(const IrMap* map, IrPlayer* player, float dt,
   for (int step = 0; step < steps; ++step) {
     player->x += step_dx;
     player->y += step_dy;
-    if (try_transition(map, player)) {
+    if (try_transition(map, player, allowed_stair_id, allowed_portal_id)) {
       if (out_floor_changed != NULL) {
         *out_floor_changed = true;
       }
@@ -882,4 +903,9 @@ void collision_move_player(const IrMap* map, IrPlayer* player, float dt,
     (void)collision_resolve_circle(map, player->floor_id, &player->x, &player->y,
                                    player->radius, &player->vx, &player->vy);
   }
+}
+
+void collision_move_player(const IrMap* map, IrPlayer* player, float dt,
+                           bool* out_floor_changed) {
+  collision_move_player_ex(map, player, dt, -1, -1, out_floor_changed);
 }

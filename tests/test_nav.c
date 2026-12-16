@@ -755,6 +755,30 @@ static void test_camera_unified_floor_scale(void) {
   camera_center_on(&cam, 0.0f, 0.0f);
   camera_ensure_point_visible(&cam, 1.0f, 1.0f, 0.0f);
   CHECK(fabsf(cam.center_x) < 1.0e-4f && fabsf(cam.center_y) < 1.0e-4f);
+
+  /* Smooth analog-style zoom glides gradually instead of snapping. */
+  camera_reset(&cam, true, 0.0f, 0.0f);
+  camera_zoom_at_screen(&cam, 400.0f, 300.0f, 3.0f);
+  CHECK(cam.target_zoom > 1.3f);
+  CHECK(fabsf(cam.zoom_factor - 1.0f) < 1.0e-4f);
+  camera_update(&cam, 1.0f / 60.0f, false, 0.0f, 0.0f);
+  CHECK(cam.zoom_factor > 1.01f && cam.zoom_factor < cam.target_zoom);
+  for (int i = 0; i < 90; ++i) {
+    camera_update(&cam, 1.0f / 60.0f, false, 0.0f, 0.0f);
+  }
+  CHECK(fabsf(cam.zoom_factor - cam.target_zoom) < 0.01f);
+
+  /* Smooth camera follow eases toward player when moving. */
+  camera_center_on(&cam, 0.0f, 0.0f);
+  cam.follow_player = true;
+  camera_update(&cam, 1.0f / 60.0f, true, 100.0f, -50.0f);
+  CHECK(cam.center_x > 2.0f && cam.center_x < 50.0f);
+  CHECK(cam.center_y < -1.0f && cam.center_y > -25.0f);
+  for (int i = 0; i < 120; ++i) {
+    camera_update(&cam, 1.0f / 60.0f, true, 100.0f, -50.0f);
+  }
+  CHECK(fabsf(cam.center_x - 100.0f) < 0.5f);
+  CHECK(fabsf(cam.center_y + 50.0f) < 0.5f);
 }
 
 static bool snap_to_clear(uint8_t floor_id, float x, float y,

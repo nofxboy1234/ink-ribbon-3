@@ -36,6 +36,8 @@ typedef struct InputState {
   bool move_down;
   bool move_left;
   bool move_right;
+  bool zoom_in;
+  bool zoom_out;
   float press_x;
   float press_y;
   float last_x;
@@ -166,6 +168,18 @@ static void fixed_step(AppState* state) {
                    (g_input.move_left ? 1.0f : 0.0f);
   const float iy = (g_input.move_down ? 1.0f : 0.0f) -
                    (g_input.move_up ? 1.0f : 0.0f);
+  if (ix != 0.0f || iy != 0.0f) {
+    state->camera.follow_player = true;
+    if (state->active_floor != state->player.floor_id &&
+        state->player.floor_id < state->map.floor_count) {
+      state->active_floor = state->player.floor_id;
+      camera_set_floor(&state->camera, &state->map.floors[state->active_floor],
+                       false);
+    }
+  }
+  if (state->player.auto_nav && !state->player.auto_paused) {
+    state->camera.follow_player = true;
+  }
   if (state->player.auto_nav && (ix != 0.0f || iy != 0.0f)) {
     player_auto_cancel(&state->player);
   }
@@ -189,6 +203,7 @@ static void fixed_step(AppState* state) {
     state->active_floor = state->player.floor_id;
     camera_set_floor(&state->camera, &state->map.floors[state->active_floor],
                      false);
+    state->camera.follow_player = true;
     camera_ensure_point_visible(&state->camera, state->player.x,
                                 state->player.y, state->player.radius);
     state->selected_door_id = -1;
@@ -216,6 +231,8 @@ static void reset_input_state(void) {
   g_input.move_down = false;
   g_input.move_left = false;
   g_input.move_right = false;
+  g_input.zoom_in = false;
+  g_input.zoom_out = false;
   g_input.press_x = 0.0f;
   g_input.press_y = 0.0f;
   g_input.last_x = 0.0f;
@@ -230,6 +247,8 @@ static void clear_move_keys(void) {
   g_input.move_down = false;
   g_input.move_left = false;
   g_input.move_right = false;
+  g_input.zoom_in = false;
+  g_input.zoom_out = false;
 }
 
 static bool set_move_key(sapp_keycode key, bool down) {
@@ -249,6 +268,21 @@ static bool set_move_key(sapp_keycode key, bool down) {
     case SAPP_KEYCODE_D:
     case SAPP_KEYCODE_RIGHT:
       g_input.move_right = down;
+      return true;
+    default:
+      return false;
+  }
+}
+
+static bool set_zoom_key(sapp_keycode key, bool down) {
+  switch (key) {
+    case SAPP_KEYCODE_EQUAL:
+    case SAPP_KEYCODE_KP_ADD:
+      g_input.zoom_in = down;
+      return true;
+    case SAPP_KEYCODE_MINUS:
+    case SAPP_KEYCODE_KP_SUBTRACT:
+      g_input.zoom_out = down;
       return true;
     default:
       return false;
@@ -432,6 +466,18 @@ static void frame(void) {
 
   camera_set_viewport(&state->camera, sapp_widthf(), sapp_heightf(),
                       state->dpi_scale);
+  if (state->map_loaded && !state->show_quit_modal && !state->inventory_open) {
+    const float zoom_dir = (g_input.zoom_in ? 1.0f : 0.0f) -
+                           (g_input.zoom_out ? 1.0f : 0.0f);
+    if (zoom_dir != 0.0f) {
+      camera_zoom_continuous(&state->camera, zoom_dir, frame_dt);
+    }
+    const bool allow_follow =
+        state->active_floor == state->player.floor_id &&
+        state->mode != IR_MODE_PLAN && !g_input.panning;
+    camera_update(&state->camera, frame_dt, allow_follow,
+                  state->player.x, state->player.y);
+  }
   if (state->map_loaded) {
     state->nearby_item_id = items_find_nearest_uncollected(
         &state->item_world, state->player.floor_id, state->player.x,
@@ -543,6 +589,7 @@ static void event(const sapp_event* ev) {
   }
   if (ev->type == SAPP_EVENTTYPE_KEY_UP) {
     (void)set_move_key(ev->key_code, false);
+    (void)set_zoom_key(ev->key_code, false);
   }
 
   const float dpi = g_state.dpi_scale > 0.0f ? g_state.dpi_scale : 1.0f;
@@ -592,6 +639,10 @@ static void event(const sapp_event* ev) {
   if (g_state.mode == IR_MODE_PLAN || modal_open || want_text_input ||
       g_state.inventory_open) {
     clear_move_keys();
+  }
+  if (ev->type == SAPP_EVENTTYPE_KEY_DOWN && !ev->key_repeat &&
+      !modal_open && !want_text_input && !g_state.inventory_open) {
+    (void)set_zoom_key(ev->key_code, true);
   }
   if (ev->type == SAPP_EVENTTYPE_KEY_DOWN && !ev->key_repeat &&
       play_controls_allowed) {

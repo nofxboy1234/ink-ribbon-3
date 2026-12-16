@@ -180,7 +180,61 @@ static void draw_grid_slot(IrInventory* inv, int32_t slot_idx, bool locked,
 
   ImDrawList_AddRectEx(dl, p0, p1, rgba_u32(border), 5.0f, border_w, 0);
 
-  if (hovered && igBeginTooltip()) {
+  char popup_id[40];
+  snprintf(popup_id, sizeof(popup_id), "inv_ctx_%d", (int)slot_idx);
+  bool popup_open = false;
+  if (s->occupied && def != NULL) {
+    if (igBeginPopupContextItemEx(popup_id, ImGuiPopupFlags_MouseButtonRight)) {
+      popup_open = true;
+      inv->selected_slot = slot_idx;
+      igTextColored(rgba_v4(DRACULA_PURPLE), "%s", def->name);
+      igSeparator();
+
+      const bool can_use = (def->actions & IR_ITEM_ACT_USE) != 0u;
+      const bool can_equip = (def->actions & IR_ITEM_ACT_EQUIP) != 0u;
+      const bool can_combine = (def->actions & IR_ITEM_ACT_COMBINE) != 0u;
+      const bool can_discard = (def->actions & IR_ITEM_ACT_DISCARD) != 0u &&
+                               def->category != IR_ITEM_CAT_KEY;
+      const bool combining_this = inv->combine_source_slot == slot_idx;
+      const bool moving_this = inv->move_source_slot == slot_idx;
+
+      if (igMenuItemEx("Use", NULL, false, can_use)) {
+        inv->combine_source_slot = -1;
+        inv->move_source_slot = -1;
+        (void)inventory_use_slot(inv, slot_idx);
+      }
+      if (igMenuItemEx(s->equipped ? "Unequip" : "Equip", NULL, s->equipped,
+                       can_equip)) {
+        inv->combine_source_slot = -1;
+        inv->move_source_slot = -1;
+        (void)inventory_equip_slot(inv, slot_idx);
+      }
+      if (igMenuItemEx(combining_this ? "Cancel Combine" : "Combine", NULL,
+                       combining_this, can_combine)) {
+        inv->move_source_slot = -1;
+        inv->combine_source_slot = combining_this ? -1 : slot_idx;
+      }
+      if (igMenuItemEx(moving_this ? "Cancel Move" : "Move / Swap", NULL,
+                       moving_this, true)) {
+        inv->combine_source_slot = -1;
+        inv->move_source_slot = moving_this ? -1 : slot_idx;
+      }
+      if (igMenuItemEx(inv->examining && inv->selected_slot == slot_idx
+                           ? "Hide Examine"
+                           : "Examine",
+                       NULL, inv->examining && inv->selected_slot == slot_idx,
+                       true)) {
+        inv->examining = !inv->examining;
+      }
+      igSeparator();
+      if (igMenuItemEx("Discard", NULL, false, can_discard)) {
+        (void)inventory_discard_slot(inv, slot_idx);
+      }
+      igEndPopup();
+    }
+  }
+
+  if (hovered && !popup_open && igBeginTooltip()) {
     if (s->occupied && def != NULL) {
       if (s->quantity > 1u) {
         igText("%s (x%u)", def->name, (unsigned)s->quantity);
@@ -188,13 +242,15 @@ static void draw_grid_slot(IrInventory* inv, int32_t slot_idx, bool locked,
         igText("%s", def->name);
       }
       if (is_comb_target && comb_preview != NULL) {
-        igTextColored(rgba_v4(DRACULA_GREEN), "Click to Combine: %s",
+        igTextColored(rgba_v4(DRACULA_GREEN), "Left-click to Combine: %s",
                       comb_preview);
       } else if (inv->move_source_slot >= 0 && inv->move_source_slot != slot_idx) {
-        igTextColored(rgba_v4(DRACULA_CYAN), "Click to Swap");
+        igTextColored(rgba_v4(DRACULA_CYAN), "Left-click to Swap");
+      } else {
+        igTextDisabled("Right-click for actions");
       }
     } else if (inv->move_source_slot >= 0) {
-      igTextColored(rgba_v4(DRACULA_CYAN), "Click to Move here");
+      igTextColored(rgba_v4(DRACULA_CYAN), "Left-click to Move here");
     } else {
       igTextDisabled("Empty Slot");
     }
@@ -298,7 +354,7 @@ void inventory_ui_build(AppState* state) {
                       "MOVE MODE - Select destination slot");
       } else {
         igTextColored(rgba_v4(DRACULA_COMMENT),
-                      "4x%u Case Grid (Click slot for actions)",
+                      "4x%u Case Grid (Right-click item for actions)",
                       (unsigned)total_rows);
       }
       igSpacing();
@@ -332,8 +388,8 @@ void inventory_ui_build(AppState* state) {
         igTextWrapped(
             "Explore the Care Center and press [E] near any item icon (or click "
             "a nearby item) to collect it into your 4x4 inventory.\n\n"
-            "Click any occupied slot on the left to Use, Equip, Combine/Craft, "
-            "Move, Examine, or Discard items.");
+            "Right-click any occupied slot on the left to Use, Equip, "
+            "Combine/Craft, Move, Examine, or Discard items.");
         igSpacing();
         igTextColored(rgba_v4(DRACULA_CYAN), "Crafting Quick Guide");
         igBulletText("Green Herb + Green Herb -> Mixed Herb (G+G)");
@@ -373,61 +429,9 @@ void inventory_ui_build(AppState* state) {
           igEndGroup();
 
           igSeparator();
-          igTextColored(rgba_v4(DRACULA_CYAN), "Actions");
+          igTextColored(rgba_v4(DRACULA_COMMENT),
+                        "Right-click this item in the grid for actions.");
           igSpacing();
-
-          const ImVec2 btn_sz = { 160.0f, 30.0f };
-          const bool can_use = (def->actions & IR_ITEM_ACT_USE) != 0u;
-          const bool can_equip = (def->actions & IR_ITEM_ACT_EQUIP) != 0u;
-          const bool can_combine = (def->actions & IR_ITEM_ACT_COMBINE) != 0u;
-          const bool can_discard = (def->actions & IR_ITEM_ACT_DISCARD) != 0u &&
-                                   def->category != IR_ITEM_CAT_KEY;
-
-          igBeginDisabled(!can_use);
-          if (igButtonEx("Use", btn_sz)) {
-            inv->combine_source_slot = -1;
-            inv->move_source_slot = -1;
-            (void)inventory_use_slot(inv, sel);
-          }
-          igEndDisabled();
-          igSameLineEx(0.0f, 8.0f);
-
-          igBeginDisabled(!can_equip);
-          if (igButtonEx(slot->equipped ? "Unequip" : "Equip", btn_sz)) {
-            inv->combine_source_slot = -1;
-            inv->move_source_slot = -1;
-            (void)inventory_equip_slot(inv, sel);
-          }
-          igEndDisabled();
-
-          igBeginDisabled(!can_combine);
-          const bool combining_this = inv->combine_source_slot == sel;
-          if (igButtonEx(combining_this ? "Cancel Combine" : "Combine", btn_sz)) {
-            inv->move_source_slot = -1;
-            inv->combine_source_slot = combining_this ? -1 : sel;
-          }
-          igEndDisabled();
-          igSameLineEx(0.0f, 8.0f);
-
-          const bool moving_this = inv->move_source_slot == sel;
-          if (igButtonEx(moving_this ? "Cancel Move" : "Move / Swap", btn_sz)) {
-            inv->combine_source_slot = -1;
-            inv->move_source_slot = moving_this ? -1 : sel;
-          }
-
-          if (igButtonEx(inv->examining ? "Hide Examine" : "Examine", btn_sz)) {
-            inv->examining = !inv->examining;
-          }
-          igSameLineEx(0.0f, 8.0f);
-
-          igBeginDisabled(!can_discard);
-          if (igButtonEx("Discard", btn_sz)) {
-            (void)inventory_discard_slot(inv, sel);
-          }
-          igEndDisabled();
-
-          igSpacing();
-          igSeparator();
           if (inv->examining) {
             igTextColored(rgba_v4(DRACULA_YELLOW), "Examine - %s", def->name);
             igTextWrapped("%s", def->description);
@@ -439,9 +443,19 @@ void inventory_ui_build(AppState* state) {
                   "Graphite Shading Result: Moon - Sun - Star - Moon (Chairman's Puzzle Box)");
             }
           } else {
-            igTextColored(rgba_v4(DRACULA_COMMENT), "Overview");
+            igTextColored(rgba_v4(DRACULA_CYAN), "Overview");
             igTextWrapped("%s", def->description);
           }
+          igSpacing();
+          igSeparator();
+          igTextColored(rgba_v4(DRACULA_COMMENT), "Crafting Quick Guide");
+          igBulletText("Green Herb + Green Herb -> Mixed (G+G)");
+          igBulletText("Mixed (G+G) + Green Herb -> Mixed (G+G+G)");
+          igBulletText("Green Herb + Blood (60) -> Med Injector");
+          igBulletText("Scrap + Blood (40) -> Handgun Ammo x8");
+          igBulletText("Rare Metal + Blood (80) -> 12.7x55mm x2");
+          igBulletText("Empty Bottle + Blood (60) -> Molotov");
+          igBulletText("Ink Ribbon Tin + Blood (40) -> Ink Ribbon");
         }
       }
     }

@@ -877,18 +877,6 @@ static void emit_player_arrow(const MapStroke* stroke, const AppState* state) {
   const float rx = -fy;
   const float ry = fx;
 
-  /* Authentic RE9 map player marker: dark center backing disc behind the dart. */
-  const float disc_r = size * 0.64f;
-  const int disc_segs = 20;
-  set_color(IR_COLOR_RE9_CURSOR_DISC);
-  for (int i = 0; i < disc_segs; ++i) {
-    const float a0 = (float)i * (2.0f * IR_PI / (float)disc_segs);
-    const float a1 = (float)(i + 1) * (2.0f * IR_PI / (float)disc_segs);
-    sgl_v2f(px, py);
-    sgl_v2f(px + cosf(a0) * disc_r, py + sinf(a0) * disc_r);
-    sgl_v2f(px + cosf(a1) * disc_r, py + sinf(a1) * disc_r);
-  }
-
   /* Authentic RE9 swept directional dart (preserves 2*0.82*size max-zoom span). */
   const float local_x[4] = { 1.05f, -0.58f, -0.22f, -0.58f };
   const float local_y[4] = { 0.0f, -0.82f, 0.0f, 0.82f };
@@ -906,7 +894,7 @@ static void emit_player_arrow(const MapStroke* stroke, const AppState* state) {
   emit_screen_triangle(sx[0], sy[0], sx[2], sy[2], sx[3], sy[3],
                        IR_COLOR_RE9_CURSOR_FILL);
 
-  const float outline_px = 1.2f;
+  const float outline_px = 1.1f;
   for (int i = 0; i < 4; ++i) {
     const int j = (i + 1) % 4;
     emit_screen_segment(stroke, sx[i], sy[i], sx[j], sy[j], outline_px, 0.0f,

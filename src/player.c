@@ -5,17 +5,17 @@
 #include "math2d.h"
 #include "player.h"
 
-#define PLAYER_MAX_SPEED 165.0f
-#define PLAYER_ACCEL 1500.0f
+#define PLAYER_MAX_SPEED 82.5f
+#define PLAYER_ACCEL 800.0f
 #define PLAYER_REVERSE_ACCEL_MULT 1.8f
 #define PLAYER_DAMPING 16.0f
-#define PLAYER_STOP_SPEED 1.2f
+#define PLAYER_STOP_SPEED 0.8f
 #define PLAYER_TURN_RATE 9.0f
 #define PLAYER_TURN_RESPONSE 12.0f
 
-#define PLAYER_AUTO_MAX_SPEED 155.0f
-#define PLAYER_AUTO_ACCEL 430.0f
-#define PLAYER_AUTO_BRAKE 560.0f
+#define PLAYER_AUTO_MAX_SPEED 77.5f
+#define PLAYER_AUTO_ACCEL 240.0f
+#define PLAYER_AUTO_BRAKE 320.0f
 #define PLAYER_AUTO_OMEGA_MAX 6.2f
 #define PLAYER_AUTO_CURV_GAIN 28.0f
 #define PLAYER_AUTO_STOP_RADIUS 2.6f
@@ -480,20 +480,20 @@ void player_update_auto(IrPlayer* player, const IrMap* map,
   }
   float v_target =
       PLAYER_AUTO_MAX_SPEED / (1.0f + PLAYER_AUTO_CURV_GAIN * kappa);
-  if (v_target < 26.0f) {
-    v_target = 26.0f;
+  if (v_target < 14.0f) {
+    v_target = 14.0f;
   }
   if (is_final) {
-    float slow = dist_end * 7.5f;
-    if (slow < 12.0f) {
-      slow = 12.0f;
+    float slow = dist_end * 5.0f;
+    if (slow < 8.0f) {
+      slow = 8.0f;
     }
     if (slow < v_target) {
       v_target = slow;
     }
   }
   if (is_transition && dist_end < 2.2f * radius) {
-    v_target = ir_minf(v_target, 58.0f);
+    v_target = ir_minf(v_target, 32.0f);
   }
 
   float desired_heading = atan2f(target_y - player->y, target_x - player->x);
@@ -523,8 +523,17 @@ void player_update_auto(IrPlayer* player, const IrMap* map,
   player->vy = sinf(player->heading) * player->auto_speed;
   const float prev_x = player->x;
   const float prev_y = player->y;
+  const int32_t allowed_stair =
+      leg->transition_kind == IR_ROUTE_TRANS_STAIR
+          ? (int32_t)leg->transition_id
+          : -2;
+  const int32_t allowed_portal =
+      leg->transition_kind == IR_ROUTE_TRANS_PORTAL
+          ? (int32_t)leg->transition_id
+          : -2;
   bool floor_changed = false;
-  collision_move_player(map, player, dt, &floor_changed);
+  collision_move_player_ex(map, player, dt, allowed_stair, allowed_portal,
+                           &floor_changed);
   if (out_floor_changed != NULL) {
     *out_floor_changed = floor_changed;
   }
@@ -543,15 +552,15 @@ void player_update_auto(IrPlayer* player, const IrMap* map,
       }
     } else {
       player->auto_speed *= 0.65f;
-      if (player->auto_speed < 34.0f) {
-        player->auto_speed = 34.0f;
+      if (player->auto_speed < 18.0f) {
+        player->auto_speed = 18.0f;
       }
     }
     return;
   }
 
   const float moved = hypotf(player->x - prev_x, player->y - prev_y);
-  if (player->auto_speed > 16.0f && moved < player->auto_speed * dt * 0.15f) {
+  if (player->auto_speed > 8.0f && moved < player->auto_speed * dt * 0.15f) {
     player->auto_stall_time += dt;
     if (player->auto_stall_time > 1.4f) {
       /* Recovery nudge: steer straight at the trigger / next sample. */

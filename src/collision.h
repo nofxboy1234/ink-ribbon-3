@@ -38,6 +38,13 @@ void collision_prepare_map(const IrMap* map);
 void collision_move_player(const IrMap* map, IrPlayer* player, float dt,
                            bool* out_floor_changed);
 
+/* Same as collision_move_player, but restricts floor transitions when >= 0
+   (-1 allows any transition, -2 disables that transition category). */
+void collision_move_player_ex(const IrMap* map, IrPlayer* player, float dt,
+                              int32_t allowed_stair_id,
+                              int32_t allowed_portal_id,
+                              bool* out_floor_changed);
+
 /*
   Compute the collision-safe landing point on target_floor for a stair or
   portal transition from old_floor. Exposed so the route planner uses the same
