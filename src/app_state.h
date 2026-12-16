@@ -48,6 +48,7 @@ typedef struct IrAimState {
   float shot_dir_x;       /* unit aim direction X when shot fired */
   float shot_dir_y;       /* unit aim direction Y when shot fired */
   float recoil_offset;    /* current screen px kick along shot_dir */
+  float recoil_rot_offset;/* clockwise kick + damped sway/recovery rad on Grace */
 } IrAimState;
 
 /*

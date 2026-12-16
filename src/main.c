@@ -214,6 +214,7 @@ static void aim_reset_state(IrAimState* aim) {
   aim->shot_dir_x = 1.0f;
   aim->shot_dir_y = 0.0f;
   aim->recoil_offset = 0.0f;
+  aim->recoil_rot_offset = 0.0f;
 }
 
 static void aim_begin(AppState* state, float mouse_x, float mouse_y) {
@@ -273,6 +274,7 @@ static void aim_try_fire(AppState* state) {
   aim->shot_dir_x = dx;
   aim->shot_dir_y = dy;
   aim->recoil_offset = 0.0f;
+  aim->recoil_rot_offset = 0.0f;
   aim->active = false;
   aim->shot_anim_active = true;
   aim->shot_anim_t = 0.0f;
@@ -349,7 +351,24 @@ static void aim_update(AppState* state, float dt) {
       aim->shot_anim_active = false;
       aim->alpha = 0.0f;
       aim->recoil_offset = 0.0f;
+      aim->recoil_rot_offset = 0.0f;
       aim->reaim_cooldown = 0.16f;
+    }
+
+    /* Recoil rotation on Grace: very quick clockwise kick (+39 deg in 0.08s),
+       followed by damped anti-clockwise -> clockwise -> anti-clockwise sway
+       settling back to 0 over ~0.98s. */
+    const float peak_rot = 0.68f;
+    if (t < 0.08f) {
+      const float u = t / 0.08f;
+      const float inv = 1.0f - u;
+      aim->recoil_rot_offset = peak_rot * (1.0f - inv * inv * inv);
+    } else if (t < 0.98f) {
+      const float u = (t - 0.08f) / 0.90f;
+      const float env = expf(-2.5f * u) * (1.0f - u * u);
+      aim->recoil_rot_offset = peak_rot * env * cosf(u * 4.0f * IR_PI);
+    } else {
+      aim->recoil_rot_offset = 0.0f;
     }
 
     float ox = 0.0f;
@@ -361,6 +380,7 @@ static void aim_update(AppState* state, float dt) {
     return;
   }
 
+  aim->recoil_rot_offset = 0.0f;
   if (aim->reaim_cooldown > 0.0f) {
     aim->reaim_cooldown -= dt;
     if (aim->reaim_cooldown < 0.0f) {
@@ -861,7 +881,7 @@ static void frame(void) {
     state->hovered_door_id = -1;
   }
   const bool aim_reticle_shown =
-      state->aim.active || state->aim.shot_anim_active ||
+      g_input.aim_held || state->aim.active || state->aim.shot_anim_active ||
       state->aim.alpha > 0.005f;
   if (state->map_loaded && in_map_frame && !cursor_suppressed &&
       !aim_reticle_shown && !state->show_quit_modal &&

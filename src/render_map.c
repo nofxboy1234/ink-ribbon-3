@@ -228,7 +228,7 @@ static void emit_doors(const MapStroke* stroke, uint32_t floor_id) {
     if (!door_inset_endpoints(stroke, door, &ax, &ay, &bx, &by)) {
       continue;
     }
-    IrRgba col = IR_COLOR_RE9_DOOR_OPEN;
+    IrRgba col = IR_COLOR_WHITE;
     if (door->color == DOOR_RED) {
       col = IR_COLOR_RE9_DOOR_LOCKED;
     } else if (door->color == DOOR_BLUE) {
@@ -955,7 +955,7 @@ static void emit_re9_doors(const MapStroke* stroke, uint32_t floor_id) {
     const float sdy = sy1 - sy0;
     /* door_bar.png is vertical (tall along Y), so rotate by atan2(dy, dx) - PI/2. */
     const float angle = atan2f(sdy, sdx) - IR_PI * 0.5f;
-    IrRgba col = IR_COLOR_RE9_DOOR_OPEN;
+    IrRgba col = IR_COLOR_WHITE;
     if (door->color == DOOR_RED) {
       col = IR_COLOR_RE9_DOOR_LOCKED;
     } else if (door->color == DOOR_BLUE) {
@@ -1073,7 +1073,7 @@ static void emit_player_arrow(const MapStroke* stroke, const AppState* state) {
   camera_world_to_screen(stroke->camera, player->x, player->y, &px, &py);
   const float zoom = stroke->camera->zoom_factor;
   const float size = 19.0f * ir_clampf(0.75f + 0.25f * zoom, 0.78f, 1.35f);
-  const float heading = player->heading;
+  const float heading = player->heading + state->aim.recoil_rot_offset;
   const float fx = cosf(heading);
   const float fy = sinf(heading);
   const float rx = -fy;
@@ -1151,7 +1151,8 @@ static void emit_player_glow(const MapStroke* stroke, const AppState* state) {
     const float half_arrow = arrow_px * 0.5f;
     emit_textured_rotated_quad(re9_assets_player_arrow_view(), px, py,
                                half_arrow, half_arrow,
-                               state->player.heading + IR_PI * 0.5f,
+                               state->player.heading +
+                                   state->aim.recoil_rot_offset + IR_PI * 0.5f,
                                (float)tint.r / 255.0f, (float)tint.g / 255.0f,
                                (float)tint.b / 255.0f, 1.0f);
     return;
@@ -2175,8 +2176,8 @@ static void emit_muzzle_flash(const MapStroke* stroke, const AppState* state) {
   sgl_begin_triangles();
 
   const int segs = 32;
-  /* 1. Soft outer amber-orange bloom */
-  const float outer_r = 46.0f * s * pop;
+  /* 1. Soft outer amber-orange bloom (2x scale) */
+  const float outer_r = 92.0f * s * pop;
   for (int i = 0; i < segs; ++i) {
     const float a0 = (float)i * (2.0f * IR_PI / (float)segs);
     const float a1 = (float)(i + 1) * (2.0f * IR_PI / (float)segs);
@@ -2187,8 +2188,8 @@ static void emit_muzzle_flash(const MapStroke* stroke, const AppState* state) {
     sgl_v2f(cx + cosf(a1) * outer_r, cy + sinf(a1) * outer_r);
   }
 
-  /* 2. Bright yellow-white inner halo */
-  const float mid_r = 24.0f * s * pop;
+  /* 2. Bright yellow-white inner halo (2x scale) */
+  const float mid_r = 48.0f * s * pop;
   for (int i = 0; i < segs; ++i) {
     const float a0 = (float)i * (2.0f * IR_PI / (float)segs);
     const float a1 = (float)(i + 1) * (2.0f * IR_PI / (float)segs);
@@ -2199,15 +2200,15 @@ static void emit_muzzle_flash(const MapStroke* stroke, const AppState* state) {
     sgl_v2f(cx + cosf(a1) * mid_r, cy + sinf(a1) * mid_r);
   }
 
-  /* 3. Sharp directional star spikes (longest forward along Grace's aim) */
+  /* 3. Sharp directional star spikes (2x scale; longest forward along Grace's aim) */
   static const float kSpikeAng[6] = {
     0.0f, 0.85f, -0.85f, 1.95f, -1.95f, 3.14159f
   };
   static const float kSpikeLen[6] = {
-    38.0f, 23.0f, 23.0f, 17.0f, 17.0f, 12.0f
+    76.0f, 46.0f, 46.0f, 34.0f, 34.0f, 24.0f
   };
   static const float kSpikeHalfW[6] = {
-    6.5f, 4.6f, 4.6f, 3.8f, 3.8f, 3.4f
+    13.0f, 9.2f, 9.2f, 7.6f, 7.6f, 6.8f
   };
   for (int k = 0; k < 6; ++k) {
     const float ang = h + kSpikeAng[k];
@@ -2230,8 +2231,8 @@ static void emit_muzzle_flash(const MapStroke* stroke, const AppState* state) {
     sgl_v2f(tx, ty);
   }
 
-  /* 4. Blazing pure-white core disc */
-  const float core_r = 9.0f * s * pop;
+  /* 4. Blazing pure-white core disc (2x scale) */
+  const float core_r = 18.0f * s * pop;
   for (int i = 0; i < segs; ++i) {
     const float a0 = (float)i * (2.0f * IR_PI / (float)segs);
     const float a1 = (float)(i + 1) * (2.0f * IR_PI / (float)segs);
