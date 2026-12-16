@@ -549,17 +549,34 @@ void render_hud_draw(const AppState* state, FONScontext* fons, int font_id) {
   hud_line(outer_lx + 6.0f * s, l.down_y + 16.0f * s,
            l.fx0 - 6.0f * s, l.down_y + 16.0f * s, 1.0f, IR_COLOR_RE9_FRAME_DIM);
 
-  const bool can_up = state->map_loaded &&
-                      state->active_floor + 1u < state->map.floor_count;
-  const bool can_down = state->map_loaded && state->active_floor > 0u;
-  const IrRgba up_col = can_up ? IR_COLOR_RE9_GOLD : IR_COLOR_RE9_FRAME_DIM;
-  const IrRgba dn_col = can_down ? IR_COLOR_RE9_GOLD : IR_COLOR_RE9_FRAME_DIM;
-  hud_triangle_fill(l.rail_lx, l.up_y - 5.0f * s,
-                    l.rail_lx - 5.5f * s, l.up_y + 4.0f * s,
-                    l.rail_lx + 5.5f * s, l.up_y + 4.0f * s, up_col);
-  hud_triangle_fill(l.rail_lx, l.down_y + 5.0f * s,
-                    l.rail_lx - 5.5f * s, l.down_y - 4.0f * s,
-                    l.rail_lx + 5.5f * s, l.down_y - 4.0f * s, dn_col);
+  /* Left floor rail: ▲, 4 diamonds (3F, 2F, 1F, B), ▼ (wraps around).
+     Clicking/stepping up or down kicks the corresponding arrow outward ~7.5px
+     with a crisp highlight and springs back smoothly over 0.24s (floor_anim_a/b). */
+  float up_kick = 0.0f;
+  float dn_kick = 0.0f;
+  bool up_anim = false;
+  bool dn_anim = false;
+  if (state->floor_arrow_anim_t > 0.0f && state->floor_arrow_anim_dir != 0) {
+    const float u = 1.0f - ir_clampf(state->floor_arrow_anim_t / 0.24f, 0.0f, 1.0f);
+    const float bounce = sinf(IR_PI * powf(u, 0.55f)) * 7.5f * s;
+    if (state->floor_arrow_anim_dir > 0) {
+      up_kick = bounce;
+      up_anim = true;
+    } else {
+      dn_kick = bounce;
+      dn_anim = true;
+    }
+  }
+  const IrRgba up_col = up_anim ? IR_COLOR_RE9_MENU_WHITE : IR_COLOR_RE9_GOLD;
+  const IrRgba dn_col = dn_anim ? IR_COLOR_RE9_MENU_WHITE : IR_COLOR_RE9_GOLD;
+  const float up_y = l.up_y - up_kick;
+  const float dn_y = l.down_y + dn_kick;
+  hud_triangle_fill(l.rail_lx, up_y - 5.0f * s,
+                    l.rail_lx - 5.5f * s, up_y + 4.0f * s,
+                    l.rail_lx + 5.5f * s, up_y + 4.0f * s, up_col);
+  hud_triangle_fill(l.rail_lx, dn_y + 5.0f * s,
+                    l.rail_lx - 5.5f * s, dn_y - 4.0f * s,
+                    l.rail_lx + 5.5f * s, dn_y - 4.0f * s, dn_col);
 
   for (int f = 0; f < 4; ++f) {
     const float dy = l.diamond_y[f];
@@ -756,7 +773,7 @@ void render_hud_draw(const AppState* state, FONScontext* fons, int font_id) {
   /* Bottom-center keybind legend matching sec_050.png. */
   static const char kLegend[] =
       "[R] Current Location     [WASD] Move     [Shift] Run     "
-      "[Scroll / +-] Zoom Out/In     [1-4] Change Floor     [I] Inventory";
+      "[Scroll / +-] Zoom Out/In     [Up/Down] Change Floor     [I] Inventory";
   fonsSetAlign(fons, FONS_ALIGN_CENTER | FONS_ALIGN_MIDDLE);
   fonsSetSize(fons, 14.5f * s);
   fonsSetColor(fons, sfons_rgba(IR_COLOR_RE9_TEXT.r, IR_COLOR_RE9_TEXT.g,

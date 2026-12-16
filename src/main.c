@@ -47,6 +47,8 @@ typedef struct InputState {
   bool plan_press;
   bool plan_drag_wp;
   int plan_drag_idx;
+  bool cursor_hidden_by_move;
+  bool force_cursor_sync;
 } InputState;
 
 static AppState g_state;
@@ -148,16 +150,37 @@ void app_state_set_door_color(AppState* state, uint32_t door_index, uint8_t colo
   plan_mode_rebuild_route(state);
 }
 
-void app_state_select_floor(AppState* state, uint32_t floor) {
+static void select_floor_with_anim(AppState* state, uint32_t floor,
+                                   int32_t anim_dir) {
   if (state == NULL || !state->map_loaded || floor >= state->map.floor_count) {
     return;
   }
   if (state->active_floor != floor) {
+    if (anim_dir == 0) {
+      anim_dir = floor > state->active_floor ? 1 : -1;
+    }
+    state->floor_arrow_anim_dir = anim_dir;
+    state->floor_arrow_anim_t = 0.24f;
     state->active_floor = floor;
     camera_set_floor(&state->camera, &state->map.floors[floor], false);
     state->selected_door_id = -1;
     state->hovered_door_id = -1;
   }
+}
+
+void app_state_select_floor(AppState* state, uint32_t floor) {
+  select_floor_with_anim(state, floor, 0);
+}
+
+static void select_floor_step(AppState* state, int32_t delta) {
+  if (state == NULL || !state->map_loaded || state->map.floor_count == 0u) {
+    return;
+  }
+  const uint32_t n = state->map.floor_count;
+  const uint32_t next =
+      delta > 0 ? (state->active_floor + 1u) % n
+                : (state->active_floor + n - 1u) % n;
+  select_floor_with_anim(state, next, delta > 0 ? 1 : -1);
 }
 
 static void fixed_step(AppState* state) {
@@ -261,19 +284,15 @@ static void clear_move_keys(void) {
 static bool set_move_key(sapp_keycode key, bool down) {
   switch (key) {
     case SAPP_KEYCODE_W:
-    case SAPP_KEYCODE_UP:
       g_input.move_up = down;
       return true;
     case SAPP_KEYCODE_S:
-    case SAPP_KEYCODE_DOWN:
       g_input.move_down = down;
       return true;
     case SAPP_KEYCODE_A:
-    case SAPP_KEYCODE_LEFT:
       g_input.move_left = down;
       return true;
     case SAPP_KEYCODE_D:
-    case SAPP_KEYCODE_RIGHT:
       g_input.move_right = down;
       return true;
     default:
@@ -323,6 +342,7 @@ static void init(void) {
   });
   simgui_setup(&(simgui_desc_t){
     .sample_count = sapp_sample_count(),
+    .disable_set_mouse_cursor = true,
     .logger.func = slog_func,
   });
 
@@ -380,6 +400,8 @@ static void init(void) {
   g_state.hover_label_item_id = -1;
   g_state.hover_label_alpha = 0.0f;
   g_state.nearby_item_id = -1;
+  g_state.floor_arrow_anim_dir = 0;
+  g_state.floor_arrow_anim_t = 0.0f;
   items_world_init(&g_state.item_world);
   inventory_init(&g_state.inventory);
   g_state.dpi_scale = sapp_dpi_scale();
@@ -473,6 +495,13 @@ static void frame(void) {
       state->saved_toast_timer = 0.0f;
     }
   }
+  if (state->floor_arrow_anim_t > 0.0f) {
+    state->floor_arrow_anim_t -= frame_dt;
+    if (state->floor_arrow_anim_t <= 0.0f) {
+      state->floor_arrow_anim_t = 0.0f;
+      state->floor_arrow_anim_dir = 0;
+    }
+  }
 
   camera_set_viewport(&state->camera, sapp_widthf(), sapp_heightf(),
                       state->dpi_scale);
@@ -490,7 +519,8 @@ static void frame(void) {
   }
   if (state->map_loaded) {
     items_reveal_near(&state->item_world, state->player.floor_id,
-                      state->player.x, state->player.y, IR_ITEM_REVEAL_RADIUS);
+                      state->player.x, state->player.y, IR_ITEM_REVEAL_RADIUS,
+                      frame_dt);
     state->nearby_item_id = items_find_nearest_uncollected(
         &state->item_world, state->player.floor_id, state->player.x,
         state->player.y, IR_ITEM_PICKUP_RADIUS);
@@ -512,6 +542,10 @@ static void frame(void) {
       (state->player.auto_nav && !state->player.auto_paused) ||
       (state->player.vx * state->player.vx +
        state->player.vy * state->player.vy) > 1.0f;
+  if (grace_moving) {
+    g_input.cursor_hidden_by_move = true;
+  }
+  const bool cursor_suppressed = grace_moving || g_input.cursor_hidden_by_move;
 
   if (state->map_loaded && state->debug_open && in_map_frame &&
       !state->show_quit_modal && !state->inventory_open &&
@@ -521,7 +555,7 @@ static void frame(void) {
   } else {
     state->hovered_door_id = -1;
   }
-  if (state->map_loaded && in_map_frame && !grace_moving &&
+  if (state->map_loaded && in_map_frame && !cursor_suppressed &&
       !state->show_quit_modal && !state->inventory_open &&
       !state->imgui_wants_mouse) {
     state->hovered_item_id =
@@ -560,8 +594,14 @@ static void frame(void) {
       state->map_loaded && state->mouse_seen && in_map_frame &&
       !state->show_quit_modal && !state->inventory_open && !over_hud &&
       !over_editor_box && !state->imgui_wants_mouse;
-  state->map_cursor_active = in_map_pointer_zone && !grace_moving;
-  sapp_show_mouse(!in_map_pointer_zone);
+  state->map_cursor_active = in_map_pointer_zone && !cursor_suppressed;
+  const bool want_os_mouse = !in_map_pointer_zone;
+  if (g_input.force_cursor_sync) {
+    /* Force X11/Wayland to re-apply the hidden cursor after Alt+Tab focus return. */
+    sapp_show_mouse(!want_os_mouse);
+    g_input.force_cursor_sync = false;
+  }
+  sapp_show_mouse(want_os_mouse);
   const float logical_w = state->camera.viewport_w;
   const float logical_h = state->camera.viewport_h;
 
@@ -639,6 +679,16 @@ static void event(const sapp_event* ev) {
       ev->type == SAPP_EVENTTYPE_SUSPENDED) {
     reset_input_state();
   }
+  if (ev->type == SAPP_EVENTTYPE_FOCUSED ||
+      ev->type == SAPP_EVENTTYPE_RESUMED) {
+    g_input.force_cursor_sync = true;
+    const float fdpi = g_state.dpi_scale > 0.0f ? g_state.dpi_scale : 1.0f;
+    if (ev->mouse_x > 0.0f || ev->mouse_y > 0.0f) {
+      g_state.mouse_x = ev->mouse_x / fdpi;
+      g_state.mouse_y = ev->mouse_y / fdpi;
+      g_state.mouse_seen = true;
+    }
+  }
   if (ev->type == SAPP_EVENTTYPE_KEY_UP) {
     (void)set_move_key(ev->key_code, false);
     (void)set_zoom_key(ev->key_code, false);
@@ -655,8 +705,21 @@ static void event(const sapp_event* ev) {
       ev->type == SAPP_EVENTTYPE_MOUSE_DOWN ||
       ev->type == SAPP_EVENTTYPE_MOUSE_UP ||
       ev->type == SAPP_EVENTTYPE_MOUSE_MOVE ||
-      ev->type == SAPP_EVENTTYPE_MOUSE_SCROLL;
+      ev->type == SAPP_EVENTTYPE_MOUSE_SCROLL ||
+      ev->type == SAPP_EVENTTYPE_MOUSE_ENTER;
   if (mouse_event) {
+    const float mdx = mouse_x - g_state.mouse_x;
+    const float mdy = mouse_y - g_state.mouse_y;
+    if (ev->type == SAPP_EVENTTYPE_MOUSE_MOVE &&
+        (mdx * mdx + mdy * mdy) > 1.0f) {
+      g_input.cursor_hidden_by_move = false;
+    } else if (ev->type == SAPP_EVENTTYPE_MOUSE_DOWN ||
+               ev->type == SAPP_EVENTTYPE_MOUSE_SCROLL) {
+      g_input.cursor_hidden_by_move = false;
+    }
+    if (ev->type == SAPP_EVENTTYPE_MOUSE_ENTER) {
+      g_input.force_cursor_sync = true;
+    }
     g_state.mouse_x = mouse_x;
     g_state.mouse_y = mouse_y;
     g_state.mouse_seen = true;
@@ -841,17 +904,18 @@ static void event(const sapp_event* ev) {
           camera_reset_smooth(&g_state.camera, true,
                               g_state.player.x, g_state.player.y);
           break;
+        case SAPP_KEYCODE_UP:
         case SAPP_KEYCODE_PAGE_UP:
         case SAPP_KEYCODE_RIGHT_BRACKET:
-          if (g_state.map_loaded &&
-              g_state.active_floor + 1u < g_state.map.floor_count) {
-            app_state_select_floor(&g_state, g_state.active_floor + 1u);
+          if (!g_state.inventory_open) {
+            select_floor_step(&g_state, 1);
           }
           break;
+        case SAPP_KEYCODE_DOWN:
         case SAPP_KEYCODE_PAGE_DOWN:
         case SAPP_KEYCODE_LEFT_BRACKET:
-          if (g_state.map_loaded && g_state.active_floor > 0u) {
-            app_state_select_floor(&g_state, g_state.active_floor - 1u);
+          if (!g_state.inventory_open) {
+            select_floor_step(&g_state, -1);
           }
           break;
         case SAPP_KEYCODE_1:
@@ -883,14 +947,9 @@ static void event(const sapp_event* ev) {
           if (hit >= 0) {
             app_state_select_floor(&g_state, (uint32_t)hit);
           } else if (hit == IR_HUD_HIT_FLOOR_UP) {
-            if (g_state.map_loaded &&
-                g_state.active_floor + 1u < g_state.map.floor_count) {
-              app_state_select_floor(&g_state, g_state.active_floor + 1u);
-            }
+            select_floor_step(&g_state, 1);
           } else if (hit == IR_HUD_HIT_FLOOR_DOWN) {
-            if (g_state.map_loaded && g_state.active_floor > 0u) {
-              app_state_select_floor(&g_state, g_state.active_floor - 1u);
-            }
+            select_floor_step(&g_state, -1);
           } else if (hit == IR_HUD_HIT_ZOOM_IN) {
             float fx0 = 0.0f;
             float fy0 = 0.0f;

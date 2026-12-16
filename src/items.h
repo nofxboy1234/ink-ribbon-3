@@ -57,6 +57,8 @@ typedef struct IrMapItem {
   uint8_t floor_id;
   bool collected;
   bool revealed;
+  bool reveal_in_range;
+  float reveal_pulse_timer;
   float x;
   float y;
   uint16_t quantity;
@@ -74,7 +76,7 @@ const char* items_category_name(IrItemCategory cat);
 
 void items_world_init(IrItemWorld* world);
 void items_reveal_near(IrItemWorld* world, uint8_t floor_id,
-                       float x, float y, float reveal_dist);
+                       float x, float y, float reveal_dist, float dt);
 int32_t items_find_nearest_uncollected(const IrItemWorld* world,
                                        uint8_t floor_id, float x, float y,
                                        float max_dist);

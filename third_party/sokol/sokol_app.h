@@ -13586,6 +13586,10 @@ _SOKOL_PRIVATE void _sapp_x11_create_window(Visual* visual_or_null, int depth) {
     if (0 == _sapp.window_height) {
         x11_window_height = (display_height * 4) / 5;
     }
+    if (_sapp.fullscreen) {
+        x11_window_width = display_width;
+        x11_window_height = display_height;
+    }
     _sapp_x11_grab_error_handler();
     _sapp.x11.window = XCreateWindow(_sapp.x11.display,
                                      _sapp.x11.root,
@@ -13606,6 +13610,12 @@ _SOKOL_PRIVATE void _sapp_x11_create_window(Visual* visual_or_null, int depth) {
         _sapp.x11.WM_DELETE_WINDOW
     };
     XSetWMProtocols(_sapp.x11.display, _sapp.x11.window, protocols, 1);
+    if (_sapp.fullscreen && _sapp.x11.NET_WM_STATE && _sapp.x11.NET_WM_STATE_FULLSCREEN) {
+        Atom states[] = { _sapp.x11.NET_WM_STATE_FULLSCREEN };
+        XChangeProperty(_sapp.x11.display, _sapp.x11.window,
+                        _sapp.x11.NET_WM_STATE, XA_ATOM, 32,
+                        PropModeReplace, (unsigned char*)states, 1);
+    }
 
     // NOTE: PPosition and PSize are obsolete and ignored
     XSizeHints* hints = XAllocSizeHints();
@@ -14086,6 +14096,18 @@ _SOKOL_PRIVATE void _sapp_x11_on_focusin(XEvent* event) {
     // NOTE: ignoring NotifyGrab and NotifyUngrab is same behaviour as GLFW
     if ((event->xfocus.mode != NotifyGrab) && (event->xfocus.mode != NotifyUngrab)) {
         _sapp.x11.window_focused = true;
+        Window root_ret = 0, child_ret = 0;
+        int root_x = 0, root_y = 0, win_x = 0, win_y = 0;
+        unsigned int mask_ret = 0;
+        if (XQueryPointer(_sapp.x11.display, _sapp.x11.window,
+                          &root_ret, &child_ret, &root_x, &root_y,
+                          &win_x, &win_y, &mask_ret)) {
+            if (win_x >= 0 && win_y >= 0 &&
+                win_x < _sapp.window_width && win_y < _sapp.window_height) {
+                _sapp_x11_mouse_update(win_x, win_y, true);
+            }
+        }
+        _sapp_x11_update_cursor(_sapp.mouse.current_cursor, _sapp.mouse.shown);
         _sapp_x11_app_event(SAPP_EVENTTYPE_FOCUSED);
     }
 }
@@ -14167,6 +14189,7 @@ _SOKOL_PRIVATE void _sapp_x11_on_enternotify(XEvent* event) {
     // don't send enter/leave events while mouse button held down
     if (0 == _sapp.x11.mouse_buttons) {
         _sapp_x11_mouse_update(event->xcrossing.x, event->xcrossing.y, true);
+        _sapp_x11_update_cursor(_sapp.mouse.current_cursor, _sapp.mouse.shown);
         _sapp_x11_mouse_event(SAPP_EVENTTYPE_MOUSE_ENTER, SAPP_MOUSEBUTTON_INVALID, _sapp_x11_mods(event->xcrossing.state));
     }
 }

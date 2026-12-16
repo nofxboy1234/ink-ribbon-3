@@ -53,6 +53,8 @@ void items_world_init(IrItemWorld* world) {
     world->items[i].floor_id = src->floor_id;
     world->items[i].collected = false;
     world->items[i].revealed = false;
+    world->items[i].reveal_in_range = false;
+    world->items[i].reveal_pulse_timer = 0.0f;
     world->items[i].x = src->x;
     world->items[i].y = src->y;
     world->items[i].quantity = src->quantity;
@@ -61,20 +63,34 @@ void items_world_init(IrItemWorld* world) {
 }
 
 void items_reveal_near(IrItemWorld* world, uint8_t floor_id,
-                       float x, float y, float reveal_dist) {
+                       float x, float y, float reveal_dist, float dt) {
   if (world == NULL || reveal_dist <= 0.0f) {
     return;
   }
   const float max_d2 = reveal_dist * reveal_dist;
   for (uint32_t i = 0; i < world->count; ++i) {
     IrMapItem* it = &world->items[i];
-    if (it->revealed || it->collected || it->floor_id != floor_id) {
+    if (it->reveal_pulse_timer > 0.0f && dt > 0.0f) {
+      it->reveal_pulse_timer -= dt;
+      if (it->reveal_pulse_timer < 0.0f) {
+        it->reveal_pulse_timer = 0.0f;
+      }
+    }
+    if (it->collected || it->floor_id != floor_id) {
+      it->reveal_in_range = false;
       continue;
     }
     const float dx = it->x - x;
     const float dy = it->y - y;
-    if (dx * dx + dy * dy <= max_d2) {
-      it->revealed = true;
+    const bool in_range = (dx * dx + dy * dy) <= max_d2;
+    if (in_range) {
+      if (!it->reveal_in_range) {
+        it->revealed = true;
+        it->reveal_pulse_timer = 0.55f;
+      }
+      it->reveal_in_range = true;
+    } else {
+      it->reveal_in_range = false;
     }
   }
 }

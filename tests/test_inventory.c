@@ -151,14 +151,23 @@ static void test_map_pickup(void) {
 
   const IrMapItem* first = &world.items[0];
   CHECK(!first->revealed);
+  CHECK(!first->reveal_in_range);
   items_reveal_near(&world, first->floor_id,
                     first->x + IR_ITEM_REVEAL_RADIUS + 5.0f, first->y,
-                    IR_ITEM_REVEAL_RADIUS);
+                    IR_ITEM_REVEAL_RADIUS, 0.016f);
   CHECK(!first->revealed);
+  CHECK(!first->reveal_in_range);
   items_reveal_near(&world, first->floor_id,
                     first->x + IR_ITEM_REVEAL_RADIUS - 1.0f, first->y,
-                    IR_ITEM_REVEAL_RADIUS);
+                    IR_ITEM_REVEAL_RADIUS, 0.016f);
   CHECK(first->revealed);
+  CHECK(first->reveal_in_range);
+  CHECK(first->reveal_pulse_timer > 0.4f);
+  items_reveal_near(&world, first->floor_id,
+                    first->x + IR_ITEM_REVEAL_RADIUS - 1.0f, first->y,
+                    IR_ITEM_REVEAL_RADIUS, 0.60f);
+  CHECK(first->reveal_in_range);
+  CHECK(first->reveal_pulse_timer == 0.0f);
   const int32_t nearest = items_find_nearest_uncollected(
       &world, first->floor_id, first->x, first->y, IR_ITEM_PICKUP_RADIUS);
   CHECK(nearest >= 0);

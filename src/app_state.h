@@ -49,6 +49,8 @@ typedef struct AppState {
   int32_t nearby_item_id;
   int32_t hover_label_item_id;
   float hover_label_alpha;
+  int32_t floor_arrow_anim_dir;
+  float floor_arrow_anim_t;
 
   int selected_door_id;
   int hovered_door_id;

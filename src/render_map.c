@@ -355,32 +355,53 @@ static void emit_shutter_bar(const MapStroke* stroke, float ax, float ay,
   const IrVec2 n = ir_v2(-u.y, u.x);
   const float half = bar_px * 0.5f;
 
-  /* Dark filled bar. */
+  /* 1. Thick solid medium-light grey outer frame casing (matches shutter_1F_h.png
+        and shutter_2F_v.png from reference/in-game-map.mp4). */
   const IrVec2 p0 = ir_v2_add(origin, ir_v2_scale(n, -half));
   const IrVec2 p1 = ir_v2_add(ir_v2_add(origin, ir_v2_scale(u, len)),
-                             ir_v2_scale(n, -half));
+                              ir_v2_scale(n, -half));
   const IrVec2 p2 = ir_v2_add(ir_v2_add(origin, ir_v2_scale(u, len)),
-                             ir_v2_scale(n, half));
+                              ir_v2_scale(n, half));
   const IrVec2 p3 = ir_v2_add(origin, ir_v2_scale(n, half));
   emit_quad_xy(p0.x, p0.y, p1.x, p1.y, p2.x, p2.y, p3.x, p3.y,
+               IR_COLOR_SHUTTER_BORDER);
+
+  /* 2. Inset dark hollow channel inside the thick grey casing. */
+  const float frame = ir_clampf(bar_px * 0.24f, 1.0f, ir_minf(half * 0.72f, len * 0.22f));
+  const float inner_half = ir_maxf(half - frame, 0.5f);
+  const float x_lo = frame;
+  const float x_hi = ir_maxf(len - frame, x_lo + 0.5f);
+  const IrVec2 i0 = ir_v2_add(origin, ir_v2_add(ir_v2_scale(u, x_lo), ir_v2_scale(n, -inner_half)));
+  const IrVec2 i1 = ir_v2_add(origin, ir_v2_add(ir_v2_scale(u, x_hi), ir_v2_scale(n, -inner_half)));
+  const IrVec2 i2 = ir_v2_add(origin, ir_v2_add(ir_v2_scale(u, x_hi), ir_v2_scale(n, inner_half)));
+  const IrVec2 i3 = ir_v2_add(origin, ir_v2_add(ir_v2_scale(u, x_lo), ir_v2_scale(n, inner_half)));
+  emit_quad_xy(i0.x, i0.y, i1.x, i1.y, i2.x, i2.y, i3.x, i3.y,
                IR_COLOR_SHUTTER_BG);
 
-  /* Authentic RE9 red diagonal shutter design (sec_117.png / sec_125.png):
-     dark charcoal fill + sharp thin bright-red 45-deg stripes + light-grey border. */
-  const float period = ir_clampf(bar_px * 0.95f, 4.5f, 12.0f);
-  const float band = period * 0.28f;
-  const float d_lo = -half - period;
-  const float d_hi = len + half + period;
+  /* 3. Subtle thin center rail line lengthwise down the middle of the dark channel. */
+  const IrVec2 r0 = ir_v2_add(origin, ir_v2_scale(u, x_lo));
+  const IrVec2 r1 = ir_v2_add(origin, ir_v2_scale(u, x_hi));
+  emit_screen_segment(stroke, r0.x, r0.y, r1.x, r1.y,
+                      ir_maxf(bar_px * 0.08f, 0.9f), 0.0f,
+                      IR_COLOR_SHUTTER_RAIL);
+
+  /* 4. Bold crimson diagonal stripes clipped strictly inside the inner dark channel
+        (matching the exact slant direction in shutter_1F_h.png & shutter_2F_v.png). */
+  const float period = ir_clampf(bar_px * 1.12f, 5.0f, 24.0f);
+  const float band = period * 0.24f;
+  const float slant = inner_half * 0.72f;
+  const float d_lo = x_lo - slant - period;
+  const float d_hi = x_hi + slant + period;
   for (float c = d_lo; c <= d_hi; c += period) {
     IrVec2 poly[6];
     IrVec2 clipped[8];
     IrVec2 clipped2[8];
-    poly[0] = ir_v2(c + half, -half);
-    poly[1] = ir_v2(c + band + half, -half);
-    poly[2] = ir_v2(c + band - half, half);
-    poly[3] = ir_v2(c - half, half);
-    int count = clip_poly_x(poly, 4, true, 0.0f, clipped);
-    count = clip_poly_x(clipped, count, false, len, clipped2);
+    poly[0] = ir_v2(c - slant, -inner_half);
+    poly[1] = ir_v2(c + band - slant, -inner_half);
+    poly[2] = ir_v2(c + band + slant, inner_half);
+    poly[3] = ir_v2(c + slant, inner_half);
+    int count = clip_poly_x(poly, 4, true, x_lo, clipped);
+    count = clip_poly_x(clipped, count, false, x_hi, clipped2);
     if (count < 3) {
       continue;
     }
@@ -397,17 +418,6 @@ static void emit_shutter_bar(const MapStroke* stroke, float ax, float ay,
       sgl_v2f(pts[i + 1].x, pts[i + 1].y);
     }
   }
-
-  /* Crisp thin light-grey border around all 4 sides of the shutter bar. */
-  const float border_px = ir_clampf(bar_px * 0.14f, 1.0f, 1.6f);
-  emit_screen_segment(stroke, p0.x, p0.y, p1.x, p1.y, border_px, 0.4f,
-                      IR_COLOR_SHUTTER_BORDER);
-  emit_screen_segment(stroke, p1.x, p1.y, p2.x, p2.y, border_px, 0.4f,
-                      IR_COLOR_SHUTTER_BORDER);
-  emit_screen_segment(stroke, p2.x, p2.y, p3.x, p3.y, border_px, 0.4f,
-                      IR_COLOR_SHUTTER_BORDER);
-  emit_screen_segment(stroke, p3.x, p3.y, p0.x, p0.y, border_px, 0.4f,
-                      IR_COLOR_SHUTTER_BORDER);
 }
 
 static void emit_shutters(const MapStroke* stroke, uint32_t floor_id) {
@@ -423,7 +433,7 @@ static void emit_shutters(const MapStroke* stroke, uint32_t floor_id) {
     float sy1 = 0.0f;
     camera_world_to_screen(stroke->camera, sh->x0, sh->y0, &sx0, &sy0);
     camera_world_to_screen(stroke->camera, sh->x1, sh->y1, &sx1, &sy1);
-    const float bar_px = ir_clampf(6.4f * stroke->pixels_per_world, 4.0f, 18.0f);
+    const float bar_px = ir_clampf(6.6f * stroke->pixels_per_world, 4.5f, 30.0f);
     emit_shutter_bar(stroke, sx0, sy0, sx1, sy1, bar_px);
   }
 }
@@ -1656,9 +1666,7 @@ static void emit_item_icons(const MapStroke* stroke, const AppState* state,
   sgl_enable_texture();
   sgl_texture(item_atlas_view(), item_atlas_sampler());
   sgl_begin_triangles();
-  /* Dim base room/wall/detail layer to match RE9's moody slate brightness in
-     reference/in-game-map.mp4 so doors, Grace, and revealed items pop cleanly. */
-  sgl_c4f(0.56f, 0.56f, 0.54f, 0.96f);
+  sgl_c4f(1.0f, 1.0f, 1.0f, 0.98f);
 
   for (uint32_t i = 0; i < state->item_world.count; ++i) {
     const IrMapItem* it = &state->item_world.items[i];
@@ -1692,6 +1700,106 @@ static void emit_item_icons(const MapStroke* stroke, const AppState* state,
 
   sgl_end();
   sgl_disable_texture();
+  sgl_pop_pipeline();
+}
+
+/* Crisp white circle outline + single expanding white glow pulse when Grace is
+   within reveal distance (but not yet within pickup distance, where it switches
+   to the [X] pickup prompt). */
+static void emit_item_reveal_rings(const MapStroke* stroke, const AppState* state,
+                                   uint32_t floor_id) {
+  if (state->inventory_open || state->show_quit_modal ||
+      state->mode != IR_MODE_PLAY) {
+    return;
+  }
+  const float vh_scale = map_vh_scale(stroke->camera);
+  const float icon_px = map_item_icon_px(stroke->camera);
+  const float ring_r = icon_px * 0.56f;
+  const float ring_thick = 1.8f * vh_scale;
+  const float r_in = ring_r - ring_thick * 0.5f;
+  const float r_out = ring_r + ring_thick * 0.5f;
+  const IrRgba white = IR_COLOR_RE9_MENU_WHITE;
+  const float wr = (float)white.r / 255.0f;
+  const float wg = (float)white.g / 255.0f;
+  const float wb = (float)white.b / 255.0f;
+
+  bool any = false;
+  for (uint32_t i = 0; i < state->item_world.count; ++i) {
+    const IrMapItem* it = &state->item_world.items[i];
+    if (!it->collected && it->revealed && it->reveal_in_range &&
+        (uint32_t)it->floor_id == floor_id &&
+        (int32_t)i != state->nearby_item_id) {
+      any = true;
+      break;
+    }
+  }
+  if (!any) {
+    return;
+  }
+
+  sgl_push_pipeline();
+  sgl_load_pipeline(re9_assets_alpha_pipeline());
+  sgl_disable_texture();
+  sgl_begin_triangles();
+
+  const int segs = 40;
+  for (uint32_t i = 0; i < state->item_world.count; ++i) {
+    const IrMapItem* it = &state->item_world.items[i];
+    if (it->collected || !it->revealed || !it->reveal_in_range ||
+        (uint32_t)it->floor_id != floor_id ||
+        (int32_t)i == state->nearby_item_id) {
+      continue;
+    }
+    float sx = 0.0f;
+    float sy = 0.0f;
+    camera_world_to_screen(stroke->camera, it->x, it->y, &sx, &sy);
+
+    /* Single expanding soft white glow pulse when first entering reveal distance. */
+    if (it->reveal_pulse_timer > 0.0f) {
+      const float u = 1.0f - ir_clampf(it->reveal_pulse_timer / 0.55f, 0.0f, 1.0f);
+      const float pulse_outer = ring_r + (6.0f + 16.0f * u) * vh_scale;
+      const float fade = (1.0f - u) * (1.0f - u);
+      const float peak_a = 0.62f * fade;
+      const int bands = 4;
+      for (int bi = 0; bi < bands; ++bi) {
+        const float b0 = (float)bi / (float)bands;
+        const float b1 = (float)(bi + 1) / (float)bands;
+        const float pr0 = ring_r + (pulse_outer - ring_r) * b0;
+        const float pr1 = ring_r + (pulse_outer - ring_r) * b1;
+        const float a0 = peak_a * powf(1.0f - b0, 1.8f);
+        const float a1 = peak_a * powf(1.0f - b1, 1.8f);
+        for (int s = 0; s < segs; ++s) {
+          const float th0 = (float)s * (2.0f * IR_PI / (float)segs);
+          const float th1 = (float)(s + 1) * (2.0f * IR_PI / (float)segs);
+          const float c0 = cosf(th0), s0 = sinf(th0);
+          const float c1 = cosf(th1), s1 = sinf(th1);
+          sgl_c4f(wr, wg, wb, a0); sgl_v2f(sx + c0 * pr0, sy + s0 * pr0);
+          sgl_c4f(wr, wg, wb, a1); sgl_v2f(sx + c0 * pr1, sy + s0 * pr1);
+          sgl_v2f(sx + c1 * pr1, sy + s1 * pr1);
+          sgl_c4f(wr, wg, wb, a0); sgl_v2f(sx + c0 * pr0, sy + s0 * pr0);
+          sgl_c4f(wr, wg, wb, a1); sgl_v2f(sx + c1 * pr1, sy + s1 * pr1);
+          sgl_c4f(wr, wg, wb, a0); sgl_v2f(sx + c1 * pr0, sy + s1 * pr0);
+        }
+      }
+    }
+
+    /* Persistent crisp white circle outline while in reveal range. */
+    sgl_c4f(wr, wg, wb, 0.92f);
+    for (int s = 0; s < segs; ++s) {
+      const float th0 = (float)s * (2.0f * IR_PI / (float)segs);
+      const float th1 = (float)(s + 1) * (2.0f * IR_PI / (float)segs);
+      const float c0 = cosf(th0), s0 = sinf(th0);
+      const float c1 = cosf(th1), s1 = sinf(th1);
+      sgl_v2f(sx + c0 * r_in, sy + s0 * r_in);
+      sgl_v2f(sx + c0 * r_out, sy + s0 * r_out);
+      sgl_v2f(sx + c1 * r_out, sy + s1 * r_out);
+      sgl_v2f(sx + c0 * r_in, sy + s0 * r_in);
+      sgl_v2f(sx + c1 * r_out, sy + s1 * r_out);
+      sgl_v2f(sx + c1 * r_in, sy + s1 * r_in);
+    }
+  }
+
+  sgl_end();
   sgl_pop_pipeline();
 }
 
@@ -2073,6 +2181,7 @@ void render_map_draw(const AppState* state, FONScontext* fons, int font_id) {
   emit_re9_doors(&stroke, floor_id);
   emit_re9_portals(&stroke, floor_id);
   emit_item_icons(&stroke, state, floor_id);
+  emit_item_reveal_rings(&stroke, state, floor_id);
 
   emit_labels(&stroke, floor_id, fons, font_id);
 
