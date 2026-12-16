@@ -6,12 +6,12 @@
 #include "map_types.h"
 
 /* Authentic RE9 in-game map zoom bounds measured from reference/in-game-map.mp4
-   (1920x1080 baseline: default reset zoom = 3.112 px/world, min = 1.014 px/world,
-   max = 4.048 px/world). */
+   (1920x1080 baseline with 1386x719 map frame: default/reset zoom = 3.069 px/world,
+   min = 1.000 px/world [0.326x], max = 4.000 px/world [1.303x]). */
 #define IR_STANDARD_DOOR_WORLD 16.0f
-#define IR_UNIFIED_BASE_ZOOM 3.112f
+#define IR_UNIFIED_BASE_ZOOM 3.069f
 #define IR_MIN_ZOOM 0.326f
-#define IR_MAX_ZOOM 1.300f
+#define IR_MAX_ZOOM 1.303f
 
 /*
   2D map camera.

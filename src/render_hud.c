@@ -54,7 +54,7 @@ static Re9HudLayout hud_compute_layout(const IrCamera* camera) {
   Re9HudLayout l;
   l.vw = (camera != NULL && camera->viewport_w > 1.0f) ? camera->viewport_w : 1600.0f;
   l.vh = (camera != NULL && camera->viewport_h > 1.0f) ? camera->viewport_h : 900.0f;
-  l.s = ir_clampf(l.vh / 1080.0f, 0.72f, 1.25f);
+  l.s = ir_maxf(l.vh / 1080.0f, 0.55f);
   camera_map_frame_rect(camera, &l.fx0, &l.fy0, &l.fx1, &l.fy1);
 
   l.rail_w = 46.0f * l.s;
@@ -189,6 +189,108 @@ static void hud_ring(float cx, float cy, float r, float thick, IrRgba color) {
   }
 }
 
+static void hud_radial_glow(float cx, float cy, float rx, float ry,
+                            IrRgba color, float center_alpha) {
+  const int segs = 24;
+  const float r = (float)color.r / 255.0f;
+  const float g = (float)color.g / 255.0f;
+  const float b = (float)color.b / 255.0f;
+  for (int i = 0; i < segs; ++i) {
+    const float a0 = (float)i * (2.0f * IR_PI / (float)segs);
+    const float a1 = (float)(i + 1) * (2.0f * IR_PI / (float)segs);
+    sgl_c4f(r, g, b, center_alpha);
+    sgl_v2f(cx, cy);
+    sgl_c4f(r, g, b, 0.0f);
+    sgl_v2f(cx + cosf(a0) * rx, cy + sinf(a0) * ry);
+    sgl_v2f(cx + cosf(a1) * rx, cy + sinf(a1) * ry);
+  }
+}
+
+static void hud_faded_hline(float x0, float x1, float y, float thickness,
+                            float fade_l, float fade_r, IrRgba color) {
+  const float half = thickness * 0.5f;
+  const float r = (float)color.r / 255.0f;
+  const float g = (float)color.g / 255.0f;
+  const float b = (float)color.b / 255.0f;
+  const float a = (float)color.a / 255.0f;
+  const float xm0 = x0 + fade_l;
+  const float xm1 = x1 - fade_r;
+  if (xm1 <= xm0) {
+    return;
+  }
+  /* Left fade */
+  sgl_c4f(r, g, b, 0.0f); sgl_v2f(x0, y - half);
+  sgl_c4f(r, g, b, a);    sgl_v2f(xm0, y - half);
+  sgl_v2f(xm0, y + half);
+  sgl_c4f(r, g, b, 0.0f); sgl_v2f(x0, y - half);
+  sgl_c4f(r, g, b, a);    sgl_v2f(xm0, y + half);
+  sgl_c4f(r, g, b, 0.0f); sgl_v2f(x0, y + half);
+  /* Center solid */
+  sgl_c4f(r, g, b, a);
+  sgl_v2f(xm0, y - half); sgl_v2f(xm1, y - half); sgl_v2f(xm1, y + half);
+  sgl_v2f(xm0, y - half); sgl_v2f(xm1, y + half); sgl_v2f(xm0, y + half);
+  /* Right fade */
+  sgl_c4f(r, g, b, a);    sgl_v2f(xm1, y - half);
+  sgl_c4f(r, g, b, 0.0f); sgl_v2f(x1, y - half);
+  sgl_v2f(x1, y + half);
+  sgl_c4f(r, g, b, a);    sgl_v2f(xm1, y - half);
+  sgl_c4f(r, g, b, 0.0f); sgl_v2f(x1, y + half);
+  sgl_c4f(r, g, b, a);    sgl_v2f(xm1, y + half);
+}
+
+/* Full-screen subtle RE9 dotted grid behind the entire UI (17px period at 1080p),
+   smoothly fading opacity on the left and right edges of the screen. */
+void render_hud_draw_background(const AppState* state) {
+  if (state == NULL) {
+    return;
+  }
+  const Re9HudLayout l = hud_compute_layout(&state->camera);
+  const float step = 17.0f * l.s;
+  const float dot_half = ir_maxf(0.85f * l.s, 0.65f);
+  const float edge_w = l.vw * 0.16f;
+  const IrRgba dc = IR_COLOR_RE9_GRID_DOT;
+  const float dr = (float)dc.r / 255.0f;
+  const float dg = (float)dc.g / 255.0f;
+  const float db = (float)dc.b / 255.0f;
+  const float base_a = (float)dc.a / 255.0f;
+
+  sgl_push_pipeline();
+  sgl_load_pipeline(re9_assets_alpha_pipeline());
+  sgl_disable_texture();
+  sgl_begin_triangles();
+
+  const int cols = (int)(l.vw / step) + 1;
+  const int rows = (int)(l.vh / step) + 1;
+  for (int ix = 0; ix < cols; ++ix) {
+    const float x = ((float)ix + 0.5f) * step;
+    float fx = 1.0f;
+    if (x < edge_w) {
+      const float t = ir_clampf(x / edge_w, 0.0f, 1.0f);
+      fx = t * t * (3.0f - 2.0f * t);
+    } else if (x > l.vw - edge_w) {
+      const float t = ir_clampf((l.vw - x) / edge_w, 0.0f, 1.0f);
+      fx = t * t * (3.0f - 2.0f * t);
+    }
+    const float a = base_a * fx;
+    if (a < 0.008f) {
+      continue;
+    }
+    sgl_c4f(dr, dg, db, a);
+    for (int iy = 0; iy < rows; ++iy) {
+      const float y = ((float)iy + 0.5f) * step;
+      const float x0 = x - dot_half;
+      const float y0 = y - dot_half;
+      const float x1 = x + dot_half;
+      const float y1 = y + dot_half;
+      sgl_v2f(x0, y0); sgl_v2f(x1, y0); sgl_v2f(x1, y1);
+      sgl_v2f(x0, y0); sgl_v2f(x1, y1); sgl_v2f(x0, y1);
+    }
+  }
+
+  sgl_end();
+  sgl_pop_pipeline();
+}
+
 int render_hud_hit_test(const IrCamera* camera, float logical_x, float logical_y) {
   if (camera == NULL) {
     return IR_HUD_HIT_NONE;
@@ -196,7 +298,7 @@ int render_hud_hit_test(const IrCamera* camera, float logical_x, float logical_y
   const Re9HudLayout l = hud_compute_layout(camera);
 
   /* Left floor rail interactive controls. */
-  const float left_x0 = l.fx0 - l.rail_w - 38.0f * l.s;
+  const float left_x0 = l.fx0 - l.rail_w;
   const float left_x1 = l.fx0;
   if (logical_x >= left_x0 && logical_x <= left_x1 &&
       logical_y >= l.fy0 && logical_y <= l.fy1) {
@@ -388,35 +490,54 @@ void render_hud_draw(const AppState* state, FONScontext* fons, int font_id) {
   /* Fine ruler tick marks inside the map viewport border. */
   draw_frame_ruler_ticks(&l);
 
-  /* Top-left RE9 objective diamond & subtle underline. */
+  /* Top-left RE9 objective diamond (crisp white + subtle glow) & faded underline. */
   const float hdr_x = 64.0f * s;
   const float hdr_y = l.fy0 * 0.44f;
-  hud_diamond_outline(hdr_x, hdr_y, 11.0f * s, 1.2f, IR_COLOR_RE9_TEXT);
-  hud_diamond_fill(hdr_x, hdr_y, 5.2f * s, IR_COLOR_RE9_GOLD);
-  hud_line(hdr_x - 24.0f * s, hdr_y + 20.0f * s,
-           hdr_x + 390.0f * s, hdr_y + 20.0f * s, 1.0f, IR_COLOR_RE9_FRAME_DIM);
+  hud_radial_glow(hdr_x, hdr_y, 26.0f * s, 22.0f * s, IR_COLOR_RE9_MENU_GLOW, 0.24f);
+  hud_radial_glow(hdr_x + 130.0f * s, hdr_y, 140.0f * s, 26.0f * s,
+                  IR_COLOR_RE9_MENU_GLOW, 0.10f);
+  hud_diamond_outline(hdr_x, hdr_y, 11.0f * s, 1.4f * s, IR_COLOR_RE9_MENU_WHITE);
+  hud_diamond_fill(hdr_x, hdr_y, 4.8f * s, IR_COLOR_RE9_MENU_WHITE);
+  hud_faded_hline(hdr_x - 36.0f * s, hdr_x + 420.0f * s, hdr_y + 20.0f * s,
+                  1.1f * s, 32.0f * s, 90.0f * s, IR_COLOR_RE9_MENU_DIM);
 
-  /* Top-right tab boxes: [MAP] active with compass reticle, [INV], [PLAN], [DBG]. */
+  /* Top-right tab boxes: crisp white + luminous glow on active tab (crop_topmenu.png). */
   for (int t = 0; t < 4; ++t) {
     const bool is_active =
         (t == 0 && !plan_mode && !state->inventory_open) ||
         (t == 1 && state->inventory_open) ||
         (t == 2 && plan_mode);
-    const IrRgba border = is_active ? IR_COLOR_RE9_GOLD : IR_COLOR_RE9_FRAME_DIM;
-    const float thick = is_active ? 1.5f : 1.0f;
+    const IrRgba border = is_active ? IR_COLOR_RE9_MENU_WHITE : IR_COLOR_RE9_MENU_DIM;
+    const float thick = (is_active ? 1.3f : 0.9f) * s;
     if (is_active) {
+      hud_radial_glow(l.tab_x[t] + l.tab_w * 0.5f, l.tab_y + l.tab_h * 0.5f,
+                      l.tab_w * 0.68f, l.tab_h * 0.82f,
+                      IR_COLOR_RE9_MENU_GLOW, 0.26f);
       hud_quad(l.tab_x[t], l.tab_y, l.tab_w, l.tab_h, IR_COLOR_RE9_TAB_ACTIVE);
+      /* 4 tiny crisp white corner pips matching RE9's active MAP box */
+      const float pip = 2.0f * s;
+      hud_quad(l.tab_x[t] - pip * 0.5f, l.tab_y - pip * 0.5f, pip, pip,
+               IR_COLOR_RE9_MENU_WHITE);
+      hud_quad(l.tab_x[t] + l.tab_w - pip * 0.5f, l.tab_y - pip * 0.5f, pip, pip,
+               IR_COLOR_RE9_MENU_WHITE);
+      hud_quad(l.tab_x[t] - pip * 0.5f, l.tab_y + l.tab_h - pip * 0.5f, pip, pip,
+               IR_COLOR_RE9_MENU_WHITE);
+      hud_quad(l.tab_x[t] + l.tab_w - pip * 0.5f, l.tab_y + l.tab_h - pip * 0.5f,
+               pip, pip, IR_COLOR_RE9_MENU_WHITE);
     }
     hud_rect_outline(l.tab_x[t], l.tab_y, l.tab_w, l.tab_h, thick, border);
   }
-  /* Small compass reticle icon on the active MAP tab. */
-  const float compass_cx = l.tab_x[0] + 16.0f * s;
+  /* Small crisp white compass reticle icon on the active MAP tab. */
+  const float compass_cx = l.tab_x[0] + 17.0f * s;
   const float compass_cy = l.tab_y + l.tab_h * 0.5f;
-  hud_ring(compass_cx, compass_cy, 6.5f * s, 1.1f, IR_COLOR_RE9_GOLD);
-  hud_line(compass_cx - 9.0f * s, compass_cy, compass_cx + 9.0f * s, compass_cy,
-           1.0f, IR_COLOR_RE9_GOLD);
-  hud_line(compass_cx, compass_cy - 9.0f * s, compass_cx, compass_cy + 9.0f * s,
-           1.0f, IR_COLOR_RE9_GOLD);
+  const IrRgba compass_col =
+      (!plan_mode && !state->inventory_open) ? IR_COLOR_RE9_MENU_WHITE
+                                             : IR_COLOR_RE9_MENU_DIM;
+  hud_ring(compass_cx, compass_cy, 6.5f * s, 1.25f * s, compass_col);
+  hud_line(compass_cx - 9.5f * s, compass_cy, compass_cx + 9.5f * s, compass_cy,
+           1.1f * s, compass_col);
+  hud_line(compass_cx, compass_cy - 9.5f * s, compass_cx, compass_cy + 9.5f * s,
+           1.1f * s, compass_col);
 
   /* Left floor rail: ▲, 4 diamonds (3F, 2F, 1F, B), ▼. */
   hud_line(outer_lx + 6.0f * s, l.up_y - 16.0f * s,
@@ -485,28 +606,25 @@ void render_hud_draw(const AppState* state, FONScontext* fons, int font_id) {
   hud_line(l.rail_rx - 5.0f * s, l.zoom_out_y, l.rail_rx + 5.0f * s, l.zoom_out_y,
            1.3f, IR_COLOR_RE9_GOLD_MUTED);
 
-  /* Vertical zoom track + end caps + live log-scale indicator bar. */
+  /* Vertical zoom track + end caps + live linear indicator bar (matches RE9 video). */
   hud_line(l.rail_rx, l.track_y0, l.rail_rx, l.track_y1, 1.1f,
            IR_COLOR_RE9_FRAME_DIM);
   hud_line(l.rail_rx - 7.0f * s, l.track_y0, l.rail_rx + 7.0f * s, l.track_y0,
            1.1f, IR_COLOR_RE9_FRAME_LINE);
   hud_line(l.rail_rx - 7.0f * s, l.track_y1, l.rail_rx + 7.0f * s, l.track_y1,
            1.1f, IR_COLOR_RE9_FRAME_LINE);
-  const float log_min = logf(IR_MIN_ZOOM);
-  const float log_max = logf(IR_MAX_ZOOM);
   const float zf = ir_clampf(state->camera.zoom_factor, IR_MIN_ZOOM, IR_MAX_ZOOM);
-  const float z_norm = ir_clampf((logf(zf) - log_min) / (log_max - log_min),
+  const float z_norm = ir_clampf((zf - IR_MIN_ZOOM) / (IR_MAX_ZOOM - IR_MIN_ZOOM),
                                  0.0f, 1.0f);
   const float ind_y = l.track_y1 - z_norm * (l.track_y1 - l.track_y0);
   hud_line(l.rail_rx - 10.5f * s, ind_y, l.rail_rx + 10.5f * s, ind_y,
            2.4f * s, IR_COLOR_RE9_GOLD);
 
-  /* Inside-frame bottom-right boxed "AREA MAP" badge (matches sec_050.png). */
+  /* Inside-frame bottom-right transparent "AREA MAP" badge (map visible through it). */
   const float badge_w = 78.0f * s;
   const float badge_h = 20.0f * s;
   const float badge_x = l.fx1 - badge_w - 18.0f * s;
   const float badge_y = l.fy1 - badge_h - 14.0f * s;
-  hud_quad(badge_x, badge_y, badge_w, badge_h, IR_COLOR_RE9_TOOLTIP_BG);
   hud_rect_outline(badge_x, badge_y, badge_w, badge_h, 1.0f,
                    IR_COLOR_RE9_FRAME_LINE);
 
@@ -565,19 +683,21 @@ void render_hud_draw(const AppState* state, FONScontext* fons, int font_id) {
   snprintf(hdr_buf, sizeof(hdr_buf), "Care Center  \xE2\x80\xA2  %s", floor_full);
   fonsSetAlign(fons, FONS_ALIGN_LEFT | FONS_ALIGN_MIDDLE);
   fonsSetSize(fons, 22.0f * s);
-  fonsSetColor(fons, sfons_rgba(IR_COLOR_RE9_TEXT.r, IR_COLOR_RE9_TEXT.g,
-                                IR_COLOR_RE9_TEXT.b, IR_COLOR_RE9_TEXT.a));
+  fonsSetColor(fons, sfons_rgba(IR_COLOR_RE9_MENU_WHITE.r,
+                                IR_COLOR_RE9_MENU_WHITE.g,
+                                IR_COLOR_RE9_MENU_WHITE.b,
+                                IR_COLOR_RE9_MENU_WHITE.a));
   fonsDrawText(fons, hdr_x + 22.0f * s, hdr_y, hdr_buf, NULL);
 
   /* Subtle Walk / Run stance indicator just under the top-left underline. */
   const char* gait = state->player.running ? "RUNNING  [Shift]" : "WALKING  [Shift: Run]";
   const IrRgba gait_col =
-      state->player.running ? IR_COLOR_RE9_GOLD : IR_COLOR_RE9_TEXT_DIM;
+      state->player.running ? IR_COLOR_RE9_MENU_WHITE : IR_COLOR_RE9_MENU_DIM;
   fonsSetSize(fons, 12.5f * s);
   fonsSetColor(fons, sfons_rgba(gait_col.r, gait_col.g, gait_col.b, gait_col.a));
   fonsDrawText(fons, hdr_x + 22.0f * s, hdr_y + 33.0f * s, gait, NULL);
 
-  /* Top-right tab labels. */
+  /* Top-right tab labels (crisp white active + dim white inactive, matching video). */
   fonsSetAlign(fons, FONS_ALIGN_CENTER | FONS_ALIGN_MIDDLE);
   fonsSetSize(fons, 13.5f * s);
   char inv_tab[24];
@@ -590,7 +710,7 @@ void render_hud_draw(const AppState* state, FONScontext* fons, int font_id) {
         (t == 0 && !plan_mode && !state->inventory_open) ||
         (t == 1 && state->inventory_open) ||
         (t == 2 && plan_mode);
-    const IrRgba tc = is_active ? IR_COLOR_RE9_GOLD : IR_COLOR_RE9_TEXT_DIM;
+    const IrRgba tc = is_active ? IR_COLOR_RE9_MENU_WHITE : IR_COLOR_RE9_MENU_DIM;
     fonsSetColor(fons, sfons_rgba(tc.r, tc.g, tc.b, tc.a));
     const float tx = l.tab_x[t] + l.tab_w * 0.5f + (t == 0 ? 10.0f * s : 0.0f);
     fonsDrawText(fons, tx, l.tab_y + l.tab_h * 0.5f, tab_labels[t], NULL);
@@ -606,20 +726,6 @@ void render_hud_draw(const AppState* state, FONScontext* fons, int font_id) {
                                 IR_COLOR_RE9_FRAME_LINE.b, 165));
   fonsDrawText(fons, l.vw - 24.0f * s, l.tab_y + l.tab_h * 0.5f, fps_buf, NULL);
 
-  /* Left rail floor labels (3F, 2F, 1F, B). */
-  static const char* const kFloorFallback[4] = { "B", "1F", "2F", "3F" };
-  fonsSetAlign(fons, FONS_ALIGN_RIGHT | FONS_ALIGN_MIDDLE);
-  fonsSetSize(fons, 13.0f * s);
-  for (int f = 0; f < 4; ++f) {
-    const char* fl = (state->map_loaded && (uint32_t)f < state->map.floor_count)
-                         ? state->map.floors[f].short_name
-                         : kFloorFallback[f];
-    const bool active = state->map_loaded && (uint32_t)f == state->active_floor;
-    const IrRgba fc = active ? IR_COLOR_RE9_GOLD : IR_COLOR_RE9_TEXT_DIM;
-    fonsSetColor(fons, sfons_rgba(fc.r, fc.g, fc.b, fc.a));
-    fonsDrawText(fons, outer_lx - 10.0f * s, l.diamond_y[f], fl, NULL);
-  }
-
   /* Right rail "In" and "Out" labels. */
   fonsSetAlign(fons, FONS_ALIGN_CENTER | FONS_ALIGN_MIDDLE);
   fonsSetSize(fons, 14.0f * s);
@@ -631,9 +737,9 @@ void render_hud_draw(const AppState* state, FONScontext* fons, int font_id) {
   fonsDrawText(fons, l.rail_rx, l.zoom_out_y + 26.0f * s, "Out", NULL);
 
   /* Inside-frame "AREA MAP" & diagnostic mini-labels. */
-  fonsSetSize(fons, 10.0f * s);
-  fonsSetColor(fons, sfons_rgba(IR_COLOR_RE9_TEXT_DIM.r, IR_COLOR_RE9_TEXT_DIM.g,
-                                IR_COLOR_RE9_TEXT_DIM.b, IR_COLOR_RE9_TEXT_DIM.a));
+  fonsSetSize(fons, 10.5f * s);
+  fonsSetColor(fons, sfons_rgba(IR_COLOR_RE9_TEXT.r, IR_COLOR_RE9_TEXT.g,
+                                IR_COLOR_RE9_TEXT.b, 215));
   fonsDrawText(fons, badge_x + badge_w * 0.5f, badge_y + badge_h * 0.5f,
                "AREA MAP", NULL);
 

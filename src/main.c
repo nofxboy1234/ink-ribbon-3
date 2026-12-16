@@ -564,6 +564,7 @@ static void frame(void) {
   sgl_load_identity();
 
   if (state->map_loaded) {
+    render_hud_draw_background(state);
     render_map_draw(state, g_fons, g_ui_font);
     render_hud_draw(state, g_fons, g_ui_font);
     render_map_draw_overlay(state, g_fons, g_ui_font);

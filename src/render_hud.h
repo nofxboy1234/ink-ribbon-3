@@ -18,6 +18,9 @@
  * or IR_HUD_HIT_NONE inside the interactive map area. Coordinates are logical points. */
 int render_hud_hit_test(const IrCamera* camera, float logical_x, float logical_y);
 
+/* Draw the subtle full-screen RE9 dotted grid behind the entire UI (fading left/right). */
+void render_hud_draw_background(const AppState* state);
+
 void render_hud_draw(const AppState* state, FONScontext* fons, int font_id);
 
 /* True when the full RE9 HUD is visible (hidden when ImGui debug editor is open). */

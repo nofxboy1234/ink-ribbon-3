@@ -53,6 +53,19 @@ static bool load_real_map(void) {
   return false;
 }
 
+static bool label_matches_flat(const char* a, const char* b) {
+  while (*a != '\0' && *b != '\0') {
+    const char ca = (*a == '\n' || *a == '\r') ? ' ' : *a;
+    const char cb = (*b == '\n' || *b == '\r') ? ' ' : *b;
+    if (ca != cb) {
+      return false;
+    }
+    ++a;
+    ++b;
+  }
+  return *a == '\0' && *b == '\0';
+}
+
 static bool find_room_point(const char* label, uint8_t floor_id,
                             RoomPoint* out) {
   float lx = 0.0f;
@@ -64,7 +77,7 @@ static bool find_room_point(const char* label, uint8_t floor_id,
       continue;
     }
     const char* text = g_map.string_table + lab->text_offset;
-    if (strcmp(text, label) == 0) {
+    if (label_matches_flat(text, label)) {
       lx = lab->x;
       ly = lab->y;
       found_label = true;
@@ -713,7 +726,7 @@ static void test_plan_state_helpers(void) {
 }
 
 static void verify_all_doors_white(void) {
-  CHECK(g_map.door_count == 76u);
+  CHECK(g_map.door_count == 83u);
   for (uint32_t i = 0; i < g_map.door_count; ++i) {
     CHECK(g_map.doors[i].color == DOOR_WHITE);
   }
@@ -724,19 +737,19 @@ static void test_camera_unified_floor_scale(void) {
   IrCamera cam;
   camera_init(&cam);
   camera_set_viewport(&cam, 1920.0f, 1080.0f, 1.0f);
-  CHECK(fabsf(cam.base_zoom - IR_UNIFIED_BASE_ZOOM) < 1.0e-5f);
-  CHECK(fabsf(IR_UNIFIED_BASE_ZOOM - 3.112f) < 1.0e-5f);
+  CHECK(fabsf(cam.base_zoom - IR_UNIFIED_BASE_ZOOM) < 2.0e-3f);
+  CHECK(fabsf(IR_UNIFIED_BASE_ZOOM - 3.069f) < 1.0e-5f);
   CHECK(fabsf(IR_MIN_ZOOM - 0.326f) < 1.0e-5f);
-  CHECK(fabsf(IR_MAX_ZOOM - 1.300f) < 1.0e-5f);
+  CHECK(fabsf(IR_MAX_ZOOM - 1.303f) < 1.0e-5f);
   float first_ppw = 0.0f;
   for (uint32_t i = 0; i < g_map.floor_count; ++i) {
     camera_set_floor(&cam, &g_map.floors[i], true);
     cam.zoom_factor = IR_MAX_ZOOM;
     const float ppw_max = camera_pixels_per_world(&cam);
-    CHECK(fabsf(ppw_max - IR_UNIFIED_BASE_ZOOM * IR_MAX_ZOOM) < 1.0e-4f);
+    CHECK(fabsf(ppw_max - IR_UNIFIED_BASE_ZOOM * IR_MAX_ZOOM) < 2.0e-3f);
     cam.zoom_factor = IR_MIN_ZOOM;
     const float ppw_min = camera_pixels_per_world(&cam);
-    CHECK(fabsf(ppw_min - IR_UNIFIED_BASE_ZOOM * IR_MIN_ZOOM) < 1.0e-4f);
+    CHECK(fabsf(ppw_min - IR_UNIFIED_BASE_ZOOM * IR_MIN_ZOOM) < 2.0e-3f);
     if (i == 0) {
       first_ppw = ppw_max;
     } else {

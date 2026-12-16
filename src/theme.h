@@ -67,7 +67,13 @@ _Static_assert(sizeof(IrRgba) == 4, "IrRgba must stay tightly packed");
 #define IR_COLOR_RE9_TEXT          IR_RGBA(232, 232, 226, 245)
 #define IR_COLOR_RE9_TEXT_DIM      IR_RGBA(156, 154, 142, 215)
 #define IR_COLOR_RE9_TOOLTIP_BG    IR_RGBA(6, 8, 10, 218)
-#define IR_COLOR_RE9_TAB_ACTIVE    IR_RGBA(206, 198, 154, 24)
+#define IR_COLOR_RE9_TAB_ACTIVE    IR_RGBA(248, 248, 245, 22)
+#define IR_COLOR_RE9_MENU_WHITE    IR_RGBA(246, 246, 242, 255)
+#define IR_COLOR_RE9_MENU_DIM      IR_RGBA(178, 180, 174, 210)
+#define IR_COLOR_RE9_MENU_GLOW     IR_RGBA(245, 248, 255, 72)
+#define IR_COLOR_RE9_GRID_DOT      IR_RGBA(198, 200, 192, 56)
+#define IR_COLOR_RE9_EDGE_FADE     IR_RGBA(6, 7, 9, 255)
+#define IR_COLOR_RE9_PULSE_CORE    IR_RGBA(10, 11, 13, 255)
 
 /* Map item backing & inventory grid slot tints. */
 #define IR_COLOR_ITEM_BACKING      IR_RGBA(16, 18, 24, 210)

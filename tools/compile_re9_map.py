@@ -667,10 +667,14 @@ EXTRA_RE9_DOORS = [
     {"floor": "1F", "name": "EastWing_WaitingRoom", "x": 1002.5, "y": 536.5, "orient": "V"},
     {"floor": "1F", "name": "WaitingRoom_North", "x": 1128.0, "y": 486.5, "orient": "H"},
     {"floor": "1F", "name": "BloodLab_South", "x": 1192.0, "y": 404.0, "orient": "H"},
+    {"floor": "1F", "name": "BloodLab_NE", "x": 1248.5, "y": 376.5, "orient": "V"},
     {"floor": "1F", "name": "BloodLab_EastRoom", "x": 1268.0, "y": 404.0, "orient": "H"},
+    {"floor": "1F", "name": "WaitingRoom_East", "x": 1180.5, "y": 546.5, "orient": "V"},
+    {"floor": "1F", "name": "Parlor_North", "x": 648.5, "y": 433.0, "orient": "H"},
     {"floor": "1F", "name": "Medication_East", "x": 648.5, "y": 646.0, "orient": "V"},
-    {"floor": "1F", "name": "Medication_North", "x": 588.5, "y": 640.5, "orient": "H"},
-    {"floor": "1F", "name": "Custodian_South", "x": 401.5, "y": 665.0, "orient": "H"},
+    {"floor": "1F", "name": "Medication_West", "x": 588.5, "y": 646.5, "orient": "V"},
+    {"floor": "1F", "name": "Medication_South", "x": 634.0, "y": 695.0, "orient": "H"},
+    {"floor": "1F", "name": "Custodian_West", "x": 402.0, "y": 659.0, "orient": "V"},
     {"floor": "1F", "name": "DiningRoom_South", "x": 612.0, "y": 351.0, "orient": "H"},
     {"floor": "1F", "name": "Garage_North", "x": 386.5, "y": 755.5, "orient": "H"},
     {"floor": "1F", "name": "EastElevator_1F", "x": 1020.0, "y": 659.0, "orient": "V"},
@@ -751,9 +755,22 @@ def build_floor_walk_and_doors(fl: str, fid: int, raw_doors: list):
         return True
     return False
 
-  # 1. Carve every real RE9 door (from scene extract + verified EXTRA_RE9_DOORS)
+  # 1. Carve every real RE9 door (from scene extract + verified EXTRA_RE9_DOORS).
+  # In RE Engine scenes, single hinged/sliding doors (GmDoorV3 / GmSlideDoorV2)
+  # have their origin at the hinge/edge, offset by (-6*cos(yaw), +6*sin(yaw))
+  # from the doorway center; double doors (GmDoubleDoorV3) are already centered.
   candidate_doors = []
-  merged_raw = [d for d in raw_doors if d["floor"] == fl]
+  merged_raw = []
+  for d in raw_doors:
+    if d["floor"] != fl:
+      continue
+    entry = dict(d)
+    is_dbl = any("Double" in c for c in entry.get("comps", []))
+    if not is_dbl and "yaw" in entry:
+      yaw = float(entry["yaw"])
+      entry["x"] = float(entry["x"]) + 6.0 * math.cos(yaw)
+      entry["y"] = float(entry["y"]) - 6.0 * math.sin(yaw)
+    merged_raw.append(entry)
   for ed in EXTRA_RE9_DOORS:
     if ed["floor"] != fl:
       continue
@@ -1461,10 +1478,13 @@ def compile_care_center():
   for fid, fl in enumerate(FLOOR_NAMES):
     fmeta = gui_meta["floors"][fl]
     for lb in fmeta["labels"]:
-      text = " ".join(lb["text"].split())
+      text = "\n".join(
+          " ".join(line.split()) for line in lb["text"].splitlines() if line.strip()
+      )
       wx = (float(lb["x"]) - ox) * 0.5
       wy = (float(lb["y"]) - oy) * 0.5
-      scls = LABEL_MAJOR if text in ("Central Hall", "Courtyard", "Garage", "Rehabilitation Ward", "Attic") else LABEL_NORMAL
+      flat_name = " ".join(text.split())
+      scls = LABEL_MAJOR if flat_name in ("Central Hall", "Courtyard", "Garage", "Rehabilitation Ward", "Attic") else LABEL_NORMAL
       all_labels.append({
           "floor_id": fid,
           "size_class": scls,

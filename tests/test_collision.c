@@ -309,7 +309,7 @@ static void test_door_passability_all_doors(void) {
   CHECK(IR_PLAYER_RADIUS > 3.99f && IR_PLAYER_RADIUS < 4.01f);
   CHECK(IR_PLAYER_RADIUS / 16.0f <= 0.25f + 1.0e-4f);
   CHECK(IR_PLAYER_RADIUS * 2.0f <= 16.0f);
-  CHECK(g_map.door_count == 76u);
+  CHECK(g_map.door_count == 83u);
   for (uint32_t i = 0; i < g_map.door_count; ++i) {
     /* Save the original color; force white for the baseline tests. */
     const uint8_t original = g_map.doors[i].color;
