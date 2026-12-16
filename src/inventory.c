@@ -237,7 +237,7 @@ bool inventory_use_slot(IrInventory* inv, int32_t slot_idx) {
     }
     inv_consume_one(inv, slot_idx);
     char buf[160];
-    snprintf(buf, sizeof(buf), "Equipped Hip Pouch — inventory expanded to %u slots!",
+    snprintf(buf, sizeof(buf), "Equipped Hip Pouch - inventory expanded to %u slots!",
              (unsigned)inv->capacity);
     inv_set_status(inv, buf);
     return true;
@@ -249,7 +249,7 @@ bool inventory_use_slot(IrInventory* inv, int32_t slot_idx) {
     inv->health = inv->max_health;
     inv_consume_one(inv, slot_idx);
     char buf[160];
-    snprintf(buf, sizeof(buf), "Used Steroids — Max HP increased to %d!",
+    snprintf(buf, sizeof(buf), "Used Steroids - Max HP increased to %d!",
              (int)inv->max_health);
     inv_set_status(inv, buf);
     return true;
@@ -259,7 +259,7 @@ bool inventory_use_slot(IrInventory* inv, int32_t slot_idx) {
   if (s->def_id == IR_ITEM_STABILIZER) {
     inv->stabilizer_applied = true;
     inv_consume_one(inv, slot_idx);
-    inv_set_status(inv, "Used Stabilizer — weapon handling permanently improved.");
+    inv_set_status(inv, "Used Stabilizer - weapon handling permanently improved.");
     return true;
   }
 
@@ -267,7 +267,7 @@ bool inventory_use_slot(IrInventory* inv, int32_t slot_idx) {
   if (s->def_id == IR_ITEM_OVERRIDE_MANUAL) {
     inv->blood_capacity = 150u;
     inv_consume_one(inv, slot_idx);
-    inv_set_status(inv, "Read Override Manual — Blood Collector capacity is now 150.");
+    inv_set_status(inv, "Read Override Manual - Blood Collector capacity is now 150.");
     return true;
   }
 
@@ -303,7 +303,7 @@ bool inventory_use_slot(IrInventory* inv, int32_t slot_idx) {
   if (s->def_id == IR_ITEM_UNICORN_TRINKET_BOX) {
     s->def_id = IR_ITEM_RED_JEWEL;
     s->quantity = 1u;
-    inv_set_status(inv, "Opened Unicorn Trinket Box — obtained Red Jewel!");
+    inv_set_status(inv, "Opened Unicorn Trinket Box - obtained Red Jewel!");
     return true;
   }
 
@@ -311,7 +311,7 @@ bool inventory_use_slot(IrInventory* inv, int32_t slot_idx) {
   if (s->def_id == IR_ITEM_ORGAN_TRANSPORT_BOX) {
     s->def_id = IR_ITEM_ARTIFICIAL_LUNGS;
     s->quantity = 1u;
-    inv_set_status(inv, "Unlocked Organ Transport Box — obtained Artificial Lungs!");
+    inv_set_status(inv, "Unlocked Organ Transport Box - obtained Artificial Lungs!");
     return true;
   }
 
@@ -347,7 +347,7 @@ bool inventory_use_slot(IrInventory* inv, int32_t slot_idx) {
       s->def_id == IR_ITEM_RACCOON_ROUNDUP_MAP_RHODES_HILL) {
     snprintf(buf, sizeof(buf), "Consulted %s.", def->name);
   } else {
-    snprintf(buf, sizeof(buf), "Held out %s — use at matching lock or fixture.",
+    snprintf(buf, sizeof(buf), "Held out %s - use at matching lock or fixture.",
              def->name);
   }
   inv_set_status(inv, buf);
@@ -700,7 +700,7 @@ bool inventory_combine_slots(IrInventory* inv, int32_t slot_a, int32_t slot_b) {
       inv->chairman_code_revealed = true;
       inv_clear_slot(&inv->slots[pen_i]);
       inv_set_status(inv,
-                     "Shaded page with Pencil — revealed Chairman's Puzzle Box code!");
+                     "Shaded page with Pencil - revealed Chairman's Puzzle Box code!");
       return true;
     }
 
@@ -776,7 +776,7 @@ void inventory_damage_player(IrInventory* inv, int32_t amount) {
     inv->health = 1;
   }
   char buf[160];
-  snprintf(buf, sizeof(buf), "Took %d damage (HP %d/%d — %s).", (int)amount,
+  snprintf(buf, sizeof(buf), "Took %d damage (HP %d/%d - %s).", (int)amount,
            (int)inv->health, (int)inv->max_health,
            inventory_health_condition(inv));
   inv_set_status(inv, buf);

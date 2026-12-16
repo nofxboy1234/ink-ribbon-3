@@ -454,6 +454,19 @@ static void frame(void) {
   } else {
     state->hovered_item_id = -1;
   }
+  const bool over_hud =
+      !state->debug_open &&
+      render_hud_hit_test(&state->camera, state->mouse_x, state->mouse_y) !=
+          IR_HUD_HIT_NONE;
+  const bool over_editor_box =
+      state->debug_open && state->editor_x1 > state->editor_x0 &&
+      state->mouse_x >= state->editor_x0 && state->mouse_x <= state->editor_x1 &&
+      state->mouse_y >= state->editor_y0 && state->mouse_y <= state->editor_y1;
+  state->map_cursor_active =
+      state->map_loaded && state->mouse_seen && !state->show_quit_modal &&
+      !state->inventory_open && !over_hud && !over_editor_box &&
+      !state->imgui_wants_mouse;
+  sapp_show_mouse(!state->map_cursor_active);
   const float logical_w = state->camera.viewport_w;
   const float logical_h = state->camera.viewport_h;
 
@@ -543,6 +556,10 @@ static void event(const sapp_event* ev) {
   if (mouse_event) {
     g_state.mouse_x = mouse_x;
     g_state.mouse_y = mouse_y;
+    g_state.mouse_seen = true;
+  }
+  if (ev->type == SAPP_EVENTTYPE_MOUSE_LEAVE) {
+    g_state.mouse_seen = false;
   }
 
   const bool modal_open = g_state.show_quit_modal;

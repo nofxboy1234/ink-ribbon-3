@@ -72,6 +72,8 @@ typedef struct AppState {
 
   bool imgui_wants_mouse;
   bool imgui_wants_keyboard;
+  bool map_cursor_active;
+  bool mouse_seen;
 
   float fps;
   float frame_ms;

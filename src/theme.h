@@ -43,6 +43,22 @@ _Static_assert(sizeof(IrRgba) == 4, "IrRgba must stay tightly packed");
 #define DRACULA_RED                IR_RGBA(255, 85, 85, 255)
 #define DRACULA_YELLOW             IR_RGBA(241, 250, 140, 255)
 
+/* Authentic Resident Evil Requiem in-game map cursor & reticle palette. */
+#define IR_COLOR_RE9_CURSOR_FILL   IR_RGBA(207, 201, 155, 255)
+#define IR_COLOR_RE9_CURSOR_RING   IR_RGBA(154, 150, 118, 230)
+#define IR_COLOR_RE9_CURSOR_DISC   IR_RGBA(14, 15, 18, 220)
+#define IR_COLOR_RE9_CURSOR_GLOW   IR_RGBA(207, 201, 155, 56)
+
+/* Map item backing & inventory grid slot tints. */
+#define IR_COLOR_ITEM_BACKING      IR_RGBA(16, 18, 24, 210)
+#define IR_COLOR_INV_SLOT_LOCKED   IR_RGBA(28, 30, 38, 220)
+#define IR_COLOR_INV_LOCK_BORDER   IR_RGBA(68, 71, 90, 140)
+#define IR_COLOR_INV_SLOT_EMPTY    IR_RGBA(35, 37, 48, 255)
+#define IR_COLOR_INV_SLOT_USED     IR_RGBA(48, 51, 66, 255)
+#define IR_COLOR_INV_SLOT_HOVER    IR_RGBA(62, 66, 86, 255)
+#define IR_COLOR_INV_SLOT_COMBINE  IR_RGBA(42, 74, 58, 255)
+#define IR_COLOR_INV_BADGE_BG      IR_RGBA(20, 22, 29, 230)
+
 /*
   ImGui color conversion. Only expand these macros in translation units that
   include cimgui.h before theme.h (currently src/debug_ui.c).

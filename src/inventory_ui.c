@@ -75,14 +75,14 @@ static void draw_grid_slot(IrInventory* inv, int32_t slot_idx, bool locked,
   const bool hovered = igIsItemHovered(0);
 
   if (locked) {
-    ImDrawList_AddRectFilledEx(dl, p0, p1, rgba_u32((IrRgba){ 28, 30, 38, 220 }),
+    ImDrawList_AddRectFilledEx(dl, p0, p1, rgba_u32(IR_COLOR_INV_SLOT_LOCKED),
                                5.0f, 0);
-    ImDrawList_AddRectEx(dl, p0, p1, rgba_u32((IrRgba){ 68, 71, 90, 140 }),
+    ImDrawList_AddRectEx(dl, p0, p1, rgba_u32(IR_COLOR_INV_LOCK_BORDER),
                          5.0f, 1.0f, 0);
     ImDrawList_AddText(dl, (ImVec2){ p0.x + 17.0f, p0.y + 32.0f },
                        rgba_u32(DRACULA_COMMENT), "LOCKED");
     if (hovered && igBeginTooltip()) {
-      igText("Locked slot — collect and use a Hip Pouch to expand.");
+      igText("Locked slot - collect and use a Hip Pouch to expand.");
       igEndTooltip();
     }
     return;
@@ -101,12 +101,12 @@ static void draw_grid_slot(IrInventory* inv, int32_t slot_idx, bool locked,
       inventory_can_combine(inv, inv->combine_source_slot, slot_idx,
                             &comb_preview);
 
-  IrRgba bg = s->occupied ? (IrRgba){ 48, 51, 66, 255 } : (IrRgba){ 35, 37, 48, 255 };
+  IrRgba bg = s->occupied ? IR_COLOR_INV_SLOT_USED : IR_COLOR_INV_SLOT_EMPTY;
   if (hovered) {
-    bg = (IrRgba){ 62, 66, 86, 255 };
+    bg = IR_COLOR_INV_SLOT_HOVER;
   }
   if (is_comb_target) {
-    bg = (IrRgba){ 42, 74, 58, 255 };
+    bg = IR_COLOR_INV_SLOT_COMBINE;
   }
 
   IrRgba border = DRACULA_COMMENT;
@@ -172,7 +172,7 @@ static void draw_grid_slot(IrInventory* inv, int32_t slot_idx, bool locked,
       ImDrawList_AddRectFilledEx(dl,
                                  (ImVec2){ p1.x - bw - 3.0f, p1.y - 19.0f },
                                  (ImVec2){ p1.x - 3.0f, p1.y - 3.0f },
-                                 rgba_u32((IrRgba){ 20, 22, 29, 230 }), 3.0f, 0);
+                                 rgba_u32(IR_COLOR_INV_BADGE_BG), 3.0f, 0);
       ImDrawList_AddText(dl, (ImVec2){ p1.x - bw + 1.0f, p1.y - 18.0f },
                          rgba_u32(DRACULA_YELLOW), badge);
     }
@@ -250,7 +250,7 @@ void inventory_ui_build(AppState* state) {
   bool open = state->inventory_open;
   const ImGuiWindowFlags flags =
       ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse;
-  if (igBegin("Inventory \xE2\x80\x94 Rhodes Hill Care Center", &open, flags)) {
+  if (igBegin("Inventory - Rhodes Hill Care Center", &open, flags)) {
     const ImVec2 wp = igGetWindowPos();
     const ImVec2 ws = igGetWindowSize();
     state->inv_x0 = wp.x;
@@ -292,10 +292,10 @@ void inventory_ui_build(AppState* state) {
     if (igBeginChild("inv_grid_pane", (ImVec2){ grid_pane_w, -42.0f }, 0, 0)) {
       if (inv->combine_source_slot >= 0) {
         igTextColored(rgba_v4(DRACULA_GREEN),
-                      "COMBINE MODE — Select a green target slot");
+                      "COMBINE MODE - Select a green target slot");
       } else if (inv->move_source_slot >= 0) {
         igTextColored(rgba_v4(DRACULA_CYAN),
-                      "MOVE MODE — Select destination slot");
+                      "MOVE MODE - Select destination slot");
       } else {
         igTextColored(rgba_v4(DRACULA_COMMENT),
                       "4x%u Case Grid (Click slot for actions)",
@@ -429,7 +429,7 @@ void inventory_ui_build(AppState* state) {
           igSpacing();
           igSeparator();
           if (inv->examining) {
-            igTextColored(rgba_v4(DRACULA_YELLOW), "Examine — %s", def->name);
+            igTextColored(rgba_v4(DRACULA_YELLOW), "Examine - %s", def->name);
             igTextWrapped("%s", def->description);
             if (slot->def_id == IR_ITEM_LEATHERBOUND_NOTEBOOK &&
                 inv->chairman_code_revealed) {

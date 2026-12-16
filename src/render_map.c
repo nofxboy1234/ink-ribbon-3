@@ -877,7 +877,20 @@ static void emit_player_arrow(const MapStroke* stroke, const AppState* state) {
   const float rx = -fy;
   const float ry = fx;
 
-  const float local_x[4] = { 1.0f, -0.78f, -0.30f, -0.78f };
+  /* Authentic RE9 map player marker: dark center backing disc behind the dart. */
+  const float disc_r = size * 0.64f;
+  const int disc_segs = 20;
+  set_color(IR_COLOR_RE9_CURSOR_DISC);
+  for (int i = 0; i < disc_segs; ++i) {
+    const float a0 = (float)i * (2.0f * IR_PI / (float)disc_segs);
+    const float a1 = (float)(i + 1) * (2.0f * IR_PI / (float)disc_segs);
+    sgl_v2f(px, py);
+    sgl_v2f(px + cosf(a0) * disc_r, py + sinf(a0) * disc_r);
+    sgl_v2f(px + cosf(a1) * disc_r, py + sinf(a1) * disc_r);
+  }
+
+  /* Authentic RE9 swept directional dart (preserves 2*0.82*size max-zoom span). */
+  const float local_x[4] = { 1.05f, -0.58f, -0.22f, -0.58f };
   const float local_y[4] = { 0.0f, -0.82f, 0.0f, 0.82f };
   float sx[4];
   float sy[4];
@@ -888,32 +901,144 @@ static void emit_player_arrow(const MapStroke* stroke, const AppState* state) {
     sy[i] = py + fy * lx + ry * ly;
   }
 
-  /* Clean black outer border silhouette. */
-  const float border_scale = 1.20f;
-  float bx[4];
-  float by[4];
-  const float bpx = px - fx * 0.22f * size;
-  const float bpy = py - fy * 0.22f * size;
-  for (int i = 0; i < 4; ++i) {
-    const float lx = local_x[i] * size * border_scale;
-    const float ly = local_y[i] * size * border_scale;
-    bx[i] = bpx + fx * lx + rx * ly;
-    by[i] = bpy + fy * lx + ry * ly;
-  }
-  emit_screen_triangle(bx[0], by[0], bx[1], by[1], bx[2], by[2], IR_COLOR_BG);
-  emit_screen_triangle(bx[0], by[0], bx[2], by[2], bx[3], by[3], IR_COLOR_BG);
+  emit_screen_triangle(sx[0], sy[0], sx[1], sy[1], sx[2], sy[2],
+                       IR_COLOR_RE9_CURSOR_FILL);
+  emit_screen_triangle(sx[0], sy[0], sx[2], sy[2], sx[3], sy[3],
+                       IR_COLOR_RE9_CURSOR_FILL);
 
-  /* Dracula Yellow filled chevron/arrow. */
-  emit_screen_triangle(sx[0], sy[0], sx[1], sy[1], sx[2], sy[2], DRACULA_YELLOW);
-  emit_screen_triangle(sx[0], sy[0], sx[2], sy[2], sx[3], sy[3], DRACULA_YELLOW);
-
-  /* Crisp black outline over the yellow edges. */
-  const float outline_px = 1.4f;
+  const float outline_px = 1.2f;
   for (int i = 0; i < 4; ++i) {
     const int j = (i + 1) % 4;
     emit_screen_segment(stroke, sx[i], sy[i], sx[j], sy[j], outline_px, 0.0f,
-                        IR_COLOR_BG);
+                        IR_COLOR_RE9_CURSOR_DISC);
   }
+}
+
+static void emit_player_glow(const MapStroke* stroke, const AppState* state) {
+  if (!item_atlas_ready() || state->active_floor != state->player.floor_id) {
+    return;
+  }
+  sgl_push_pipeline();
+  sgl_load_pipeline(item_atlas_sgl_pipeline());
+  sgl_disable_texture();
+  sgl_begin_triangles();
+
+  float px = 0.0f;
+  float py = 0.0f;
+  camera_world_to_screen(stroke->camera, state->player.x, state->player.y,
+                         &px, &py);
+  const float zoom = stroke->camera->zoom_factor;
+  const float size = 19.0f * ir_clampf(0.75f + 0.25f * zoom, 0.78f, 1.35f);
+  const float glow_r = size * 1.65f;
+  const int segs = 24;
+  const float gr = (float)IR_COLOR_RE9_CURSOR_GLOW.r / 255.0f;
+  const float gg = (float)IR_COLOR_RE9_CURSOR_GLOW.g / 255.0f;
+  const float gb = (float)IR_COLOR_RE9_CURSOR_GLOW.b / 255.0f;
+  const float ga = (float)IR_COLOR_RE9_CURSOR_GLOW.a / 255.0f;
+  for (int i = 0; i < segs; ++i) {
+    const float a0 = (float)i * (2.0f * IR_PI / (float)segs);
+    const float a1 = (float)(i + 1) * (2.0f * IR_PI / (float)segs);
+    sgl_c4f(gr, gg, gb, ga);
+    sgl_v2f(px, py);
+    sgl_c4f(gr, gg, gb, 0.0f);
+    sgl_v2f(px + cosf(a0) * glow_r, py + sinf(a0) * glow_r);
+    sgl_v2f(px + cosf(a1) * glow_r, py + sinf(a1) * glow_r);
+  }
+
+  sgl_end();
+  sgl_pop_pipeline();
+}
+
+static void emit_map_reticle_cursor(const MapStroke* stroke,
+                                    const AppState* state) {
+  if (!item_atlas_ready() || !state->map_cursor_active || !state->mouse_seen) {
+    return;
+  }
+  sgl_push_pipeline();
+  sgl_load_pipeline(item_atlas_sgl_pipeline());
+  sgl_disable_texture();
+  sgl_begin_triangles();
+
+  /* Authentic RE9 circular crosshair map cursor at mouse position. */
+  {
+    const float mx = state->mouse_x;
+    const float my = state->mouse_y;
+    const bool over_target =
+        state->hovered_item_id >= 0 || state->hovered_door_id >= 0;
+    const IrRgba rcol =
+        over_target ? IR_COLOR_RE9_CURSOR_FILL : IR_COLOR_RE9_CURSOR_RING;
+    const float ring_r = over_target ? 25.0f : 28.0f;
+    const float ring_thick = over_target ? 1.8f : 1.5f;
+    const int ring_segs = 48;
+    for (int i = 0; i < ring_segs; ++i) {
+      const float a0 = (float)i * (2.0f * IR_PI / (float)ring_segs);
+      const float a1 = (float)(i + 1) * (2.0f * IR_PI / (float)ring_segs);
+      emit_screen_segment(stroke,
+                          mx + cosf(a0) * ring_r, my + sinf(a0) * ring_r,
+                          mx + cosf(a1) * ring_r, my + sinf(a1) * ring_r,
+                          ring_thick, 0.35f, rcol);
+    }
+
+    /* Four inner cardinal ticks & four fading outward crosshair rays. */
+    static const float dirs[4][2] = {
+      { 1.0f, 0.0f }, { -1.0f, 0.0f }, { 0.0f, 1.0f }, { 0.0f, -1.0f }
+    };
+    const float cr = (float)rcol.r / 255.0f;
+    const float cg = (float)rcol.g / 255.0f;
+    const float cb = (float)rcol.b / 255.0f;
+    const float ca = (float)rcol.a / 255.0f;
+    for (int d = 0; d < 4; ++d) {
+      const float ux = dirs[d][0];
+      const float uy = dirs[d][1];
+      const float nx = -uy * 0.75f;
+      const float ny = ux * 0.75f;
+      /* Inner notch inside circle */
+      emit_screen_segment(stroke,
+                          mx + ux * (ring_r - 5.0f), my + uy * (ring_r - 5.0f),
+                          mx + ux * (ring_r - 1.5f), my + uy * (ring_r - 1.5f),
+                          1.8f, 0.0f, rcol);
+      /* Outward fading crosshair ray */
+      const float r0 = ring_r;
+      const float r1 = ring_r + 28.0f;
+      const float ax = mx + ux * r0 + nx;
+      const float ay = my + uy * r0 + ny;
+      const float bx = mx + ux * r1 + nx * 0.6f;
+      const float by = my + uy * r1 + ny * 0.6f;
+      const float cx = mx + ux * r1 - nx * 0.6f;
+      const float cy = my + uy * r1 - ny * 0.6f;
+      const float dx = mx + ux * r0 - nx;
+      const float dy = my + uy * r0 - ny;
+
+      sgl_c4f(cr, cg, cb, ca * 0.85f);
+      sgl_v2f(ax, ay);
+      sgl_c4f(cr, cg, cb, 0.0f);
+      sgl_v2f(bx, by);
+      sgl_v2f(cx, cy);
+
+      sgl_c4f(cr, cg, cb, ca * 0.85f);
+      sgl_v2f(ax, ay);
+      sgl_c4f(cr, cg, cb, 0.0f);
+      sgl_v2f(cx, cy);
+      sgl_c4f(cr, cg, cb, ca * 0.85f);
+      sgl_v2f(dx, dy);
+    }
+
+    /* Fine center aiming pip when not hovering an item icon */
+    if (!over_target) {
+      const float dot_r = 1.6f;
+      set_color(rcol);
+      for (int i = 0; i < 8; ++i) {
+        const float a0 = (float)i * (2.0f * IR_PI / 8.0f);
+        const float a1 = (float)(i + 1) * (2.0f * IR_PI / 8.0f);
+        sgl_v2f(mx, my);
+        sgl_v2f(mx + cosf(a0) * dot_r, my + sinf(a0) * dot_r);
+        sgl_v2f(mx + cosf(a1) * dot_r, my + sinf(a1) * dot_r);
+      }
+    }
+  }
+
+  sgl_end();
+  sgl_pop_pipeline();
 }
 
 static void emit_player_debug_overlay(const MapStroke* stroke,
@@ -1283,7 +1408,7 @@ static void emit_item_backings(const MapStroke* stroke, const AppState* state,
   const float ring_r = half * 0.96f;
   const float vw = stroke->camera->viewport_w;
   const float vh = stroke->camera->viewport_h;
-  const IrRgba backing = { 16, 18, 24, 210 };
+  const IrRgba backing = IR_COLOR_ITEM_BACKING;
 
   for (uint32_t i = 0; i < state->item_world.count; ++i) {
     const IrMapItem* it = &state->item_world.items[i];
@@ -1505,10 +1630,13 @@ void render_map_draw(const AppState* state, FONScontext* fons, int font_id) {
 
   emit_route_text(&stroke, state, floor_id, fons, font_id);
 
+  emit_player_glow(&stroke, state);
+
   sgl_begin_triangles();
   emit_player_arrow(&stroke, state);
   emit_player_debug_overlay(&stroke, state);
   sgl_end();
 
+  emit_map_reticle_cursor(&stroke, state);
   emit_item_hover_tooltip(&stroke, state, fons, font_id);
 }
