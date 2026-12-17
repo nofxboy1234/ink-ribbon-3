@@ -420,11 +420,35 @@ static void emit_shutter_bar(const MapStroke* stroke, float ax, float ay,
   }
 }
 
+static bool stroke_reveal_bypass(const MapStroke* stroke) {
+  if (stroke == NULL || stroke->app == NULL) {
+    return true;
+  }
+  return stroke->app->debug_open || stroke->app->map_reveal.reveal_all;
+}
+
+static IrMapSectionStatus stroke_point_reveal_status(const MapStroke* stroke,
+                                                     uint32_t floor_id,
+                                                     float wx, float wy,
+                                                     float margin) {
+  if (stroke_reveal_bypass(stroke)) {
+    return IR_MAP_SEC_ENTERED;
+  }
+  return map_reveal_point_status(&stroke->app->map_reveal, floor_id,
+                                 wx, wy, margin);
+}
+
 static void emit_shutters(const MapStroke* stroke, uint32_t floor_id) {
   const IrMap* map = stroke->map;
   for (uint32_t i = 0; i < map->shutter_count; ++i) {
     const IrShutter* sh = &map->shutters[i];
     if (sh->floor_id != floor_id) {
+      continue;
+    }
+    const float mx = (sh->x0 + sh->x1) * 0.5f;
+    const float my = (sh->y0 + sh->y1) * 0.5f;
+    if (stroke_point_reveal_status(stroke, floor_id, mx, my, 12.0f) ==
+        IR_MAP_SEC_LOCKED) {
       continue;
     }
     float sx0 = 0.0f;
@@ -786,6 +810,14 @@ static void emit_labels(const MapStroke* stroke, uint32_t floor_id,
     if (text[0] == '\0') {
       continue;
     }
+    const IrMapSectionStatus rev_st =
+        stroke_point_reveal_status(stroke, floor_id, label->x, label->y, 14.0f);
+    if (rev_st == IR_MAP_SEC_LOCKED) {
+      continue;
+    }
+    const IrRgba lbl_col =
+        (rev_st == IR_MAP_SEC_UNLOCKED) ? IR_COLOR_RE9_LABEL_MAPPED
+                                        : IR_COLOR_LABEL;
     float sx = 0.0f;
     float sy = 0.0f;
     camera_world_to_screen(stroke->camera, label->x, label->y, &sx, &sy);
@@ -813,8 +845,7 @@ static void emit_labels(const MapStroke* stroke, uint32_t floor_id,
                                     IR_COLOR_LABEL_SHADOW.b,
                                     IR_COLOR_LABEL_SHADOW.a));
       fonsDrawText(fons, 1.4f, ly + 1.4f, lines[li], NULL);
-      fonsSetColor(fons, sfons_rgba(IR_COLOR_LABEL.r, IR_COLOR_LABEL.g,
-                                    IR_COLOR_LABEL.b, IR_COLOR_LABEL.a));
+      fonsSetColor(fons, sfons_rgba(lbl_col.r, lbl_col.g, lbl_col.b, lbl_col.a));
       fonsDrawText(fons, 0.0f, ly, lines[li], NULL);
     }
     sgl_pop_matrix();
@@ -849,7 +880,139 @@ static void emit_screen_triangle(float ax, float ay, float bx, float by,
   sgl_v2f(cx, cy);
 }
 
+static void emit_re9_section_piece(const MapStroke* stroke,
+                                   const IrRe9MapPiece* pc,
+                                   sg_view view,
+                                   float r, float g, float b, float a) {
+  if (a <= 0.002f) {
+    return;
+  }
+  float sx0 = 0.0f;
+  float sy0 = 0.0f;
+  float sx1 = 0.0f;
+  float sy1 = 0.0f;
+  camera_world_to_screen(stroke->camera, pc->wx0, pc->wy0, &sx0, &sy0);
+  camera_world_to_screen(stroke->camera, pc->wx1, pc->wy1, &sx1, &sy1);
+  if (sx1 < -20.0f || sy1 < -20.0f ||
+      sx0 > stroke->camera->viewport_w + 20.0f ||
+      sy0 > stroke->camera->viewport_h + 20.0f) {
+    return;
+  }
+
+  float tu0 = pc->u0;
+  float tv0 = pc->v0;
+  float tu1 = pc->u1;
+  float tv1 = pc->v0;
+  float tu2 = pc->u1;
+  float tv2 = pc->v1;
+  float tu3 = pc->u0;
+  float tv3 = pc->v1;
+  if (pc->uv_flags == 1u) {
+    /* 90-degree clockwise UV rotation for vertical atlas strips (M030_001_060). */
+    tu0 = pc->u0; tv0 = pc->v1;
+    tu1 = pc->u0; tv1 = pc->v0;
+    tu2 = pc->u1; tv2 = pc->v0;
+    tu3 = pc->u1; tv3 = pc->v1;
+  }
+
+  sgl_push_pipeline();
+  sgl_load_pipeline(re9_assets_alpha_pipeline());
+  sgl_enable_texture();
+  sgl_texture(view, re9_assets_sampler());
+  sgl_begin_triangles();
+  sgl_c4f(r, g, b, a);
+  sgl_v2f_t2f(sx0, sy0, tu0, tv0);
+  sgl_v2f_t2f(sx1, sy0, tu1, tv1);
+  sgl_v2f_t2f(sx1, sy1, tu2, tv2);
+  sgl_v2f_t2f(sx0, sy0, tu0, tv0);
+  sgl_v2f_t2f(sx1, sy1, tu2, tv2);
+  sgl_v2f_t2f(sx0, sy1, tu3, tv3);
+  sgl_end();
+  sgl_disable_texture();
+  sgl_pop_pipeline();
+}
+
 static void emit_re9_floor_map(const MapStroke* stroke, uint32_t floor_id) {
+  if (re9_assets_has_section_atlases()) {
+    const bool bypass = stroke_reveal_bypass(stroke);
+    const IrMapRevealState* rev =
+        stroke->app != NULL ? &stroke->app->map_reveal : NULL;
+
+    const float mr = (float)IR_COLOR_RE9_ROOM_MAPPED_FILL.r / 255.0f;
+    const float mg = (float)IR_COLOR_RE9_ROOM_MAPPED_FILL.g / 255.0f;
+    const float mb = (float)IR_COLOR_RE9_ROOM_MAPPED_FILL.b / 255.0f;
+    const float ma = (float)IR_COLOR_RE9_ROOM_MAPPED_FILL.a / 255.0f;
+
+    const float mwr = (float)IR_COLOR_RE9_ROOM_MAPPED_WALL.r / 255.0f;
+    const float mwg = (float)IR_COLOR_RE9_ROOM_MAPPED_WALL.g / 255.0f;
+    const float mwb = (float)IR_COLOR_RE9_ROOM_MAPPED_WALL.b / 255.0f;
+    const float mwa = (float)IR_COLOR_RE9_ROOM_MAPPED_WALL.a / 255.0f;
+
+    const float er = (float)IR_COLOR_RE9_ROOM_ENTERED_TINT.r / 255.0f;
+    const float eg = (float)IR_COLOR_RE9_ROOM_ENTERED_TINT.g / 255.0f;
+    const float eb = (float)IR_COLOR_RE9_ROOM_ENTERED_TINT.b / 255.0f;
+    const float ea = (float)IR_COLOR_RE9_ROOM_ENTERED_TINT.a / 255.0f;
+
+    /* Pass 1: Room interiors (blank flat color when UNLOCKED, detailed texture when ENTERED). */
+    for (uint32_t i = 0u; i < IR_RE9_SECTION_COUNT; ++i) {
+      const IrRe9MapSectionDef* sec = map_reveal_get_section(i);
+      if (sec == NULL || sec->floor_id != floor_id) {
+        continue;
+      }
+      const IrMapSectionStatus st =
+          bypass ? IR_MAP_SEC_ENTERED : map_reveal_section_status(rev, i);
+      if (st == IR_MAP_SEC_LOCKED) {
+        continue;
+      }
+      const float u_a = bypass ? 1.0f : (rev != NULL ? rev->unlock_alpha[i] : 1.0f);
+      const float e_a = bypass ? 1.0f : (rev != NULL ? rev->enter_alpha[i] : 1.0f);
+      const float blank_a = ma * u_a * (1.0f - e_a);
+      const float detail_a = ea * e_a;
+
+      for (uint32_t p = 0u; p < sec->fill_count; ++p) {
+        const IrRe9MapPiece* pc = &sec->fill_pieces[p];
+        if (blank_a > 0.004f) {
+          emit_re9_section_piece(stroke, pc,
+                                 re9_assets_section_mask_view(pc->atlas_id),
+                                 mr, mg, mb, blank_a);
+        }
+        if (st == IR_MAP_SEC_ENTERED && detail_a > 0.004f) {
+          emit_re9_section_piece(stroke, pc,
+                                 re9_assets_section_fill_view(pc->atlas_id),
+                                 er, eg, eb, detail_a);
+        }
+      }
+    }
+
+    /* Pass 2: Room wall outlines drawn crisply over all interiors. */
+    for (uint32_t i = 0u; i < IR_RE9_SECTION_COUNT; ++i) {
+      const IrRe9MapSectionDef* sec = map_reveal_get_section(i);
+      if (sec == NULL || sec->floor_id != floor_id) {
+        continue;
+      }
+      const IrMapSectionStatus st =
+          bypass ? IR_MAP_SEC_ENTERED : map_reveal_section_status(rev, i);
+      if (st == IR_MAP_SEC_LOCKED) {
+        continue;
+      }
+      const float u_a = bypass ? 1.0f : (rev != NULL ? rev->unlock_alpha[i] : 1.0f);
+      const float e_a = bypass ? 1.0f : (rev != NULL ? rev->enter_alpha[i] : 1.0f);
+      const float wr = mwr + (er - mwr) * e_a;
+      const float wg = mwg + (eg - mwg) * e_a;
+      const float wb = mwb + (eb - mwb) * e_a;
+      const float wa = (mwa + (ea - mwa) * e_a) * u_a;
+
+      for (uint32_t p = 0u; p < sec->line_count; ++p) {
+        const IrRe9MapPiece* pc = &sec->line_pieces[p];
+        emit_re9_section_piece(stroke, pc,
+                               re9_assets_section_line_view(pc->atlas_id),
+                               wr, wg, wb, wa);
+      }
+    }
+    return;
+  }
+
+  /* Fallback to single composite floor texture if per-room atlases are absent. */
   if (!re9_assets_has_floor(floor_id)) {
     return;
   }
@@ -866,8 +1029,6 @@ static void emit_re9_floor_map(const MapStroke* stroke, uint32_t floor_id) {
   sgl_enable_texture();
   sgl_texture(re9_assets_floor_view(floor_id), re9_assets_sampler());
   sgl_begin_triangles();
-  /* Dim base room/wall/detail layer to match RE9's moody slate brightness in
-     reference/in-game-map.mp4 so doors, Grace, and revealed items pop cleanly. */
   sgl_c4f(0.56f, 0.56f, 0.54f, 0.96f);
 
   sgl_v2f_t2f(sx0, sy0, 0.0f, 0.0f);
@@ -937,6 +1098,12 @@ static void emit_re9_doors(const MapStroke* stroke, uint32_t floor_id) {
     if (door->floor_id != floor_id) {
       continue;
     }
+    const float dmx = (door->x0 + door->x1) * 0.5f;
+    const float dmy = (door->y0 + door->y1) * 0.5f;
+    if (stroke_point_reveal_status(stroke, floor_id, dmx, dmy, 12.0f) ==
+        IR_MAP_SEC_LOCKED) {
+      continue;
+    }
     const float wdx = door->x1 - door->x0;
     const float wdy = door->y1 - door->y0;
     const float world_len = sqrtf(wdx * wdx + wdy * wdy);
@@ -983,6 +1150,10 @@ static void emit_re9_portals(const MapStroke* stroke, uint32_t floor_id) {
   for (uint32_t i = 0; i < map->portal_count; ++i) {
     const IrPortal* p = &map->portals[i];
     if (p->floor_id != floor_id || p->portal_kind != PORTAL_LADDER) {
+      continue;
+    }
+    if (stroke_point_reveal_status(stroke, floor_id, p->x, p->y, 12.0f) ==
+        IR_MAP_SEC_LOCKED) {
       continue;
     }
     float sx = 0.0f;

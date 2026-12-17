@@ -282,6 +282,32 @@ static void build_overlay_section(AppState* state) {
   igCheckbox("Show NavMesh Triangles & Door/Stair/Vertical Portals", &state->overlay_navmesh);
   igCheckbox("Show Pathfinding Raw Polyline vs Smoothed Spline", &state->overlay_path);
   igCheckbox("Show Player Collision Circle & Lookahead Point", &state->overlay_player);
+
+  igSeparatorText("Progressive Map Reveal");
+  const uint32_t entered =
+      map_reveal_count_min_status(&state->map_reveal, IR_MAP_SEC_ENTERED);
+  const uint32_t visible =
+      map_reveal_count_min_status(&state->map_reveal, IR_MAP_SEC_UNLOCKED);
+  igText("Sections: %u visited / %u mapped / %u total",
+         (unsigned)entered, (unsigned)visible, (unsigned)IR_RE9_SECTION_COUNT);
+  igCheckbox("Reveal All Rooms (Override)", &state->map_reveal.reveal_all);
+  if (igButton("West Wing Map")) {
+    (void)map_reveal_apply_bitmask(&state->map_reveal, IR_RE9_MAP_BIT_WEST_WING);
+  }
+  igSameLine();
+  if (igButton("East Wing Map")) {
+    (void)map_reveal_apply_bitmask(&state->map_reveal, IR_RE9_MAP_BIT_EAST_WING);
+  }
+  igSameLine();
+  if (igButton("Basement Plan")) {
+    (void)map_reveal_apply_bitmask(&state->map_reveal, IR_RE9_MAP_BIT_BASEMENT);
+  }
+  if (igButton("Reset Fog of War")) {
+    map_reveal_init(&state->map_reveal);
+    (void)map_reveal_update_player(&state->map_reveal, state->player.floor_id,
+                                   state->player.x, state->player.y,
+                                   0.0f, true);
+  }
 }
 
 static void build_editor_window(AppState* state) {

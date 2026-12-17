@@ -75,6 +75,7 @@ add_library(ir_sim STATIC
   src/plan_mode.c
   src/items.c
   src/inventory.c
+  src/map_reveal.c
 )
 target_include_directories(ir_sim PUBLIC src)
 target_compile_options(ir_sim PRIVATE ${IR_STRICT_C_FLAGS})

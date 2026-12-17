@@ -8,6 +8,7 @@
 #include "stb_image.h"
 
 #include "re9_assets.h"
+#include "re9_map_sections.h"
 
 typedef struct Re9Tex {
   bool ready;
@@ -30,6 +31,10 @@ typedef struct Re9AssetsState {
   Re9Tex hud_divider;
   Re9Tex hud_knife;
   Re9Tex hud_atlas;
+  Re9Tex section_line[IR_RE9_MAP_ATLAS_COUNT];
+  Re9Tex section_fill[IR_RE9_MAP_ATLAS_COUNT];
+  Re9Tex section_mask[IR_RE9_MAP_ATLAS_COUNT];
+  bool sections_ready;
 } Re9AssetsState;
 
 static Re9AssetsState g_re9;
@@ -90,6 +95,84 @@ static bool load_tex_candidates_ex(Re9Tex* dst, const char* const* paths,
 static bool load_tex_candidates(Re9Tex* dst, const char* const* paths,
                                 size_t count, const char* label) {
   return load_tex_candidates_ex(dst, paths, count, false, label);
+}
+
+static bool load_tex_pair_with_mask(Re9Tex* dst_color, Re9Tex* dst_mask,
+                                    const char* const* paths, size_t count,
+                                    const char* color_label,
+                                    const char* mask_label) {
+  int w = 0;
+  int h = 0;
+  int comp = 0;
+  unsigned char* pixels = NULL;
+  for (size_t i = 0; i < count; ++i) {
+    pixels = stbi_load(paths[i], &w, &h, &comp, 4);
+    if (pixels != NULL) {
+      break;
+    }
+  }
+  if (pixels == NULL || w <= 0 || h <= 0) {
+    if (pixels != NULL) {
+      stbi_image_free(pixels);
+    }
+    return false;
+  }
+
+  const size_t byte_size = (size_t)w * (size_t)h * 4u;
+  dst_color->image = sg_make_image(&(sg_image_desc){
+    .width = w,
+    .height = h,
+    .pixel_format = SG_PIXELFORMAT_RGBA8,
+    .data = {
+      .ptr = pixels,
+      .size = byte_size,
+    },
+    .label = color_label,
+  });
+
+  /* Overwrite RGB -> 255 in-place while keeping exact interior alpha mask
+     so unvisited mapped rooms render with a smooth uniform blank fill. */
+  const size_t pixel_count = (size_t)w * (size_t)h;
+  for (size_t i = 0; i < pixel_count; ++i) {
+    unsigned char* px = pixels + i * 4u;
+    px[0] = 255u;
+    px[1] = 255u;
+    px[2] = 255u;
+  }
+
+  dst_mask->image = sg_make_image(&(sg_image_desc){
+    .width = w,
+    .height = h,
+    .pixel_format = SG_PIXELFORMAT_RGBA8,
+    .data = {
+      .ptr = pixels,
+      .size = byte_size,
+    },
+    .label = mask_label,
+  });
+  stbi_image_free(pixels);
+
+  if (sg_query_image_state(dst_color->image) != SG_RESOURCESTATE_VALID ||
+      sg_query_image_state(dst_mask->image) != SG_RESOURCESTATE_VALID) {
+    if (sg_query_image_state(dst_color->image) == SG_RESOURCESTATE_VALID) {
+      sg_destroy_image(dst_color->image);
+    }
+    if (sg_query_image_state(dst_mask->image) == SG_RESOURCESTATE_VALID) {
+      sg_destroy_image(dst_mask->image);
+    }
+    return false;
+  }
+  dst_color->view = sg_make_view(&(sg_view_desc){
+    .texture.image = dst_color->image,
+    .label = color_label,
+  });
+  dst_mask->view = sg_make_view(&(sg_view_desc){
+    .texture.image = dst_mask->image,
+    .label = mask_label,
+  });
+  dst_color->ready = true;
+  dst_mask->ready = true;
+  return true;
 }
 
 static void destroy_tex(Re9Tex* tex) {
@@ -211,6 +294,56 @@ bool re9_assets_init(void) {
   (void)load_tex_candidates(&g_re9.hud_atlas, hud_atlas_paths, 2u,
                             "re9-hud-ui2020-atlas");
 
+  static const char* const kLinePaths[IR_RE9_MAP_ATLAS_COUNT][2] = {
+    { "assets/re9/raw_textures/ui2500_m030_102_0_iam.png",
+      "../assets/re9/raw_textures/ui2500_m030_102_0_iam.png" },
+    { "assets/re9/raw_textures/ui2500_m030_001_0_0_iam.png",
+      "../assets/re9/raw_textures/ui2500_m030_001_0_0_iam.png" },
+    { "assets/re9/raw_textures/ui2500_m030_001_1_0_iam.png",
+      "../assets/re9/raw_textures/ui2500_m030_001_1_0_iam.png" },
+    { "assets/re9/raw_textures/ui2500_m030_002_0_iam.png",
+      "../assets/re9/raw_textures/ui2500_m030_002_0_iam.png" },
+    { "assets/re9/raw_textures/ui2500_m030_003_0_iam.png",
+      "../assets/re9/raw_textures/ui2500_m030_003_0_iam.png" },
+  };
+  static const char* const kFillPaths[IR_RE9_MAP_ATLAS_COUNT][2] = {
+    { "assets/re9/raw_textures/ui2500_m030_102_1_iam.png",
+      "../assets/re9/raw_textures/ui2500_m030_102_1_iam.png" },
+    { "assets/re9/raw_textures/ui2500_m030_001_0_1_iam.png",
+      "../assets/re9/raw_textures/ui2500_m030_001_0_1_iam.png" },
+    { "assets/re9/raw_textures/ui2500_m030_001_1_1_iam.png",
+      "../assets/re9/raw_textures/ui2500_m030_001_1_1_iam.png" },
+    { "assets/re9/raw_textures/ui2500_m030_002_1_iam.png",
+      "../assets/re9/raw_textures/ui2500_m030_002_1_iam.png" },
+    { "assets/re9/raw_textures/ui2500_m030_003_1_iam.png",
+      "../assets/re9/raw_textures/ui2500_m030_003_1_iam.png" },
+  };
+  static const char* const kLineLabels[IR_RE9_MAP_ATLAS_COUNT] = {
+    "re9-sec-line-B", "re9-sec-line-1F-0", "re9-sec-line-1F-1",
+    "re9-sec-line-2F", "re9-sec-line-3F"
+  };
+  static const char* const kFillLabels[IR_RE9_MAP_ATLAS_COUNT] = {
+    "re9-sec-fill-B", "re9-sec-fill-1F-0", "re9-sec-fill-1F-1",
+    "re9-sec-fill-2F", "re9-sec-fill-3F"
+  };
+  static const char* const kMaskLabels[IR_RE9_MAP_ATLAS_COUNT] = {
+    "re9-sec-mask-B", "re9-sec-mask-1F-0", "re9-sec-mask-1F-1",
+    "re9-sec-mask-2F", "re9-sec-mask-3F"
+  };
+  bool all_sec_ok = true;
+  for (uint32_t i = 0u; i < IR_RE9_MAP_ATLAS_COUNT; ++i) {
+    if (!load_tex_candidates(&g_re9.section_line[i], kLinePaths[i], 2u,
+                             kLineLabels[i])) {
+      all_sec_ok = false;
+    }
+    if (!load_tex_pair_with_mask(&g_re9.section_fill[i], &g_re9.section_mask[i],
+                                 kFillPaths[i], 2u,
+                                 kFillLabels[i], kMaskLabels[i])) {
+      all_sec_ok = false;
+    }
+  }
+  g_re9.sections_ready = all_sec_ok;
+
   g_re9.initialized = true;
   return g_re9.floors[1].ready;
 }
@@ -232,6 +365,12 @@ void re9_assets_shutdown(void) {
   destroy_tex(&g_re9.hud_divider);
   destroy_tex(&g_re9.hud_knife);
   destroy_tex(&g_re9.hud_atlas);
+  for (uint32_t i = 0u; i < IR_RE9_MAP_ATLAS_COUNT; ++i) {
+    destroy_tex(&g_re9.section_line[i]);
+    destroy_tex(&g_re9.section_fill[i]);
+    destroy_tex(&g_re9.section_mask[i]);
+  }
+  g_re9.sections_ready = false;
   sgl_destroy_pipeline(g_re9.alpha_pip);
   sg_destroy_sampler(g_re9.sampler);
   g_re9.initialized = false;
@@ -323,6 +462,22 @@ bool re9_assets_has_hud_atlas(void) {
 
 sg_view re9_assets_hud_atlas_view(void) {
   return g_re9.hud_atlas.view;
+}
+
+bool re9_assets_has_section_atlases(void) {
+  return g_re9.initialized && g_re9.sections_ready;
+}
+
+sg_view re9_assets_section_line_view(uint32_t atlas_id) {
+  return g_re9.section_line[atlas_id].view;
+}
+
+sg_view re9_assets_section_fill_view(uint32_t atlas_id) {
+  return g_re9.section_fill[atlas_id].view;
+}
+
+sg_view re9_assets_section_mask_view(uint32_t atlas_id) {
+  return g_re9.section_mask[atlas_id].view;
 }
 
 sg_sampler re9_assets_sampler(void) {

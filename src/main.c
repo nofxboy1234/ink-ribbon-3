@@ -1074,6 +1074,10 @@ static void init(void) {
       g_state.player.floor_id < g_state.map.floor_count) {
     g_state.active_floor = g_state.player.floor_id;
   }
+  map_reveal_init(&g_state.map_reveal);
+  (void)map_reveal_update_player(&g_state.map_reveal, g_state.player.floor_id,
+                                 g_state.player.x, g_state.player.y,
+                                 0.0f, true);
   camera_init(&g_state.camera);
   camera_set_viewport(&g_state.camera, sapp_widthf(), sapp_heightf(),
                       g_state.dpi_scale);
@@ -1160,6 +1164,9 @@ static void frame(void) {
                   state->player.x, state->player.y);
   }
   if (state->map_loaded) {
+    (void)map_reveal_update_player(&state->map_reveal, state->player.floor_id,
+                                   state->player.x, state->player.y,
+                                   frame_dt, false);
     items_reveal_near(&state->item_world, state->player.floor_id,
                       state->player.x, state->player.y, IR_ITEM_REVEAL_RADIUS,
                       frame_dt);
@@ -1473,9 +1480,12 @@ static void event(const sapp_event* ev) {
                 pick = g_state.hovered_item_id;
               }
             }
-            if (pick >= 0) {
-              (void)inventory_pickup_map_item(&g_state.inventory,
-                                              &g_state.item_world, pick);
+            if (pick >= 0 && (uint32_t)pick < g_state.item_world.count) {
+              const uint16_t pick_def = g_state.item_world.items[pick].def_id;
+              if (inventory_pickup_map_item(&g_state.inventory,
+                                            &g_state.item_world, pick)) {
+                (void)map_reveal_apply_map_item(&g_state.map_reveal, pick_def);
+              }
             }
           }
           break;
@@ -1775,8 +1785,11 @@ static void event(const sapp_event* ev) {
               it->floor_id == g_state.player.floor_id &&
               hypotf(it->x - g_state.player.x, it->y - g_state.player.y) <=
                   IR_ITEM_PICKUP_RADIUS) {
-            (void)inventory_pickup_map_item(&g_state.inventory,
-                                            &g_state.item_world, item_hit);
+            const uint16_t pick_def = it->def_id;
+            if (inventory_pickup_map_item(&g_state.inventory,
+                                          &g_state.item_world, item_hit)) {
+              (void)map_reveal_apply_map_item(&g_state.map_reveal, pick_def);
+            }
             picked_item = true;
           }
         }

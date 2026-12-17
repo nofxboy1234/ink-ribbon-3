@@ -7,6 +7,7 @@
 #include "inventory.h"
 #include "items.h"
 #include "items_data.h"
+#include "map_reveal.h"
 #include "map_io.h"
 #include "nav.h"
 
@@ -413,6 +414,45 @@ static void test_reload_and_quick_switch(void) {
   CHECK(inventory_get_equipped_weapon(&qs_inv)->def_id == IR_ITEM_B934);
 }
 
+static void test_progressive_map_reveal(void) {
+  IrMapRevealState rev;
+  map_reveal_init(&rev);
+  CHECK(map_reveal_count_min_status(&rev, IR_MAP_SEC_UNLOCKED) == 0u);
+  CHECK(map_reveal_count_min_status(&rev, IR_MAP_SEC_ENTERED) == 0u);
+
+  /* Grace's 2F Central Hall spawn immediately enters Central Hall (M030_002_110). */
+  CHECK(map_reveal_update_player(&rev, 2u, 879.9f, 547.5f, 0.0f, true));
+  CHECK(map_reveal_count_min_status(&rev, IR_MAP_SEC_ENTERED) == 1u);
+  CHECK(map_reveal_point_status(&rev, 2u, 879.9f, 547.5f, 0.0f) ==
+        IR_MAP_SEC_ENTERED);
+  /* Far-away 2F room (e.g. Room 203 at ~1340, 220) is still LOCKED. */
+  CHECK(map_reveal_point_status(&rev, 2u, 1340.0f, 220.0f, 0.0f) ==
+        IR_MAP_SEC_LOCKED);
+
+  /* East Wing Map unlocks 18 sections on 1F + 16 additional on 2F (Central Hall
+     2F is already ENTERED and must NOT be downgraded to UNLOCKED). */
+  const uint32_t east_new =
+      map_reveal_apply_map_item(&rev, IR_ITEM_CARE_CENTER_EAST_WING_MAP);
+  CHECK(east_new == 34u);
+  CHECK(map_reveal_point_status(&rev, 2u, 879.9f, 547.5f, 0.0f) ==
+        IR_MAP_SEC_ENTERED);
+  CHECK(map_reveal_point_status(&rev, 2u, 1340.0f, 220.0f, 0.0f) ==
+        IR_MAP_SEC_UNLOCKED);
+
+  /* Walking into Room 203 promotes it from UNLOCKED -> ENTERED. */
+  CHECK(map_reveal_update_player(&rev, 2u, 1340.0f, 220.0f, 0.5f, false));
+  CHECK(map_reveal_point_status(&rev, 2u, 1340.0f, 220.0f, 0.0f) ==
+        IR_MAP_SEC_ENTERED);
+
+  /* West Wing Map & Basement Floor Plan unlock their respective wings cleanly. */
+  const uint32_t west_new =
+      map_reveal_apply_map_item(&rev, IR_ITEM_CARE_CENTER_WEST_WING_MAP);
+  CHECK(west_new > 15u);
+  const uint32_t bsmt_new =
+      map_reveal_apply_map_item(&rev, IR_ITEM_CARE_CENTER_BASEMENT_FLOOR_PLAN);
+  CHECK(bsmt_new == 20u);
+}
+
 int main(void) {
   test_world_spawns_valid();
   test_4x4_capacity_and_hip_pouch();
@@ -421,6 +461,7 @@ int main(void) {
   test_reserve_ammo_helpers();
   test_weapon_hud_uv();
   test_reload_and_quick_switch();
+  test_progressive_map_reveal();
   if (g_failures != 0) {
     printf("test_inventory: %d check(s) failed\n", g_failures);
     return 1;

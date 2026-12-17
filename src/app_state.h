@@ -7,6 +7,7 @@
 #include "camera.h"
 #include "inventory.h"
 #include "items.h"
+#include "map_reveal.h"
 #include "map_types.h"
 #include "nav.h"
 #include "player.h"
@@ -98,6 +99,7 @@ typedef struct AppState {
   IrPlanState plan;
   IrItemWorld item_world;
   IrInventory inventory;
+  IrMapRevealState map_reveal;
   bool inventory_open;
   int32_t hovered_item_id;
   int32_t nearby_item_id;

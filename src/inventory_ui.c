@@ -62,7 +62,8 @@ static const char* equipped_weapon_label(const IrInventory* inv, char* buf,
   return buf;
 }
 
-static void draw_grid_slot(IrInventory* inv, int32_t slot_idx, bool locked,
+static void draw_grid_slot(IrInventory* inv, IrMapRevealState* map_reveal,
+                           int32_t slot_idx, bool locked,
                            ImTextureRef atlas_ref, bool atlas_ok) {
   ImDrawList* dl = igGetWindowDrawList();
   const ImVec2 p0 = igGetCursorScreenPos();
@@ -199,9 +200,12 @@ static void draw_grid_slot(IrInventory* inv, int32_t slot_idx, bool locked,
       const bool moving_this = inv->move_source_slot == slot_idx;
 
       if (igMenuItemEx("Use", NULL, false, can_use)) {
+        const uint16_t used_def = s->def_id;
         inv->combine_source_slot = -1;
         inv->move_source_slot = -1;
-        (void)inventory_use_slot(inv, slot_idx);
+        if (inventory_use_slot(inv, slot_idx)) {
+          (void)map_reveal_apply_map_item(map_reveal, used_def);
+        }
       }
       if (igMenuItemEx(s->equipped ? "Unequip" : "Equip", NULL, s->equipped,
                        can_equip)) {
@@ -365,8 +369,8 @@ void inventory_ui_build(AppState* state) {
           if (c > 0u) {
             igSameLineEx(0.0f, IR_INV_SLOT_GAP);
           }
-          draw_grid_slot(inv, (int32_t)idx, idx >= inv->capacity, atlas_ref,
-                         atlas_ok);
+          draw_grid_slot(inv, &state->map_reveal, (int32_t)idx,
+                         idx >= inv->capacity, atlas_ref, atlas_ok);
         }
         if (r + 1u < total_rows) {
           igDummy((ImVec2){ 0.0f, 2.0f });
