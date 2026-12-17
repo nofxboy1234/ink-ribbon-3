@@ -66,6 +66,19 @@ _Static_assert(sizeof(IrRgba) == 4, "IrRgba must stay tightly packed");
 #define IR_COLOR_FLASH_MID         IR_RGBA(255, 232, 145, 235)
 #define IR_COLOR_FLASH_OUTER       IR_RGBA(255, 148, 52, 165)
 
+/* Official RE9 bottom-right weapon & ammo HUD palette. */
+#define IR_COLOR_HUD_AMMO_OK        IR_RGBA(236, 242, 244, 255)
+#define IR_COLOR_HUD_AMMO_EMPTY     IR_RGBA(228, 74, 85, 255)
+#define IR_COLOR_HUD_AMMO_RESERVE   IR_RGBA(146, 150, 152, 255)
+#define IR_COLOR_HUD_AMMO_SHADOW    IR_RGBA(0, 0, 0, 210)
+#define IR_COLOR_HUD_DURAB_FILL     IR_RGBA(120, 150, 126, 220)
+#define IR_COLOR_HUD_DURAB_BG       IR_RGBA(104, 108, 106, 200)
+#define IR_COLOR_HUD_DURAB_BORDER   IR_RGBA(0, 0, 0, 180)
+#define IR_COLOR_HUD_INFINITY       IR_RGBA(246, 250, 250, 255)
+#define IR_COLOR_HUD_KNIFE_TINT     IR_RGBA(242, 245, 245, 255)
+#define IR_COLOR_HUD_DIVIDER_TINT   IR_RGBA(145, 150, 148, 215)
+#define IR_COLOR_HUD_WEAPON_TINT    IR_RGBA(245, 247, 250, 255)
+
 /* Authentic RE9 Map Screen frame & HUD palette. */
 #define IR_COLOR_RE9_SURROUND      IR_RGBA(8, 9, 11, 238)
 #define IR_COLOR_RE9_FRAME_LINE    IR_RGBA(126, 124, 104, 220)
@@ -109,4 +122,3 @@ _Static_assert(sizeof(IrRgba) == 4, "IrRgba must stay tightly packed");
 #define DRACULA_GREEN_VEC4 IR_RGBA_TO_IMVEC4(DRACULA_GREEN)
 
 #endif
-

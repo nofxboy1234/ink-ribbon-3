@@ -23,6 +23,11 @@ void render_hud_draw_background(const AppState* state);
 
 void render_hud_draw(const AppState* state, FONScontext* fons, int font_id);
 
+/* Draw the official RE9 bottom-right weapon silhouette, ammo counter,
+   sub-weapon knife, durability bar, and diagonal divider. */
+void render_hud_draw_weapon_ammo(const AppState* state, FONScontext* fons,
+                                 int ammo_font_id);
+
 /* True when the full RE9 HUD is visible (hidden when ImGui debug editor is open). */
 bool render_hud_is_visible(const AppState* state);
 

@@ -57,6 +57,10 @@ static AppState g_state;
 static InputState g_input;
 static FONScontext* g_fons = NULL;
 static int g_ui_font = FONS_INVALID;
+static int g_ammo_font = FONS_INVALID;
+static uint16_t g_weapon_hud_last_def = 0xFFFFu;
+static uint16_t g_weapon_hud_last_loaded = 0u;
+static uint32_t g_weapon_hud_last_reserve = 0u;
 
 static void copy_cstr(char* dst, size_t cap, const char* src) {
   if (dst == NULL || cap == 0) {
@@ -460,6 +464,122 @@ static void aim_update(AppState* state, float dt) {
   aim->alpha = ir_maxf(0.0f, aim->alpha - dt * 14.0f);
 }
 
+static void weapon_hud_reset(IrWeaponHudState* hud) {
+  if (hud == NULL) {
+    return;
+  }
+  hud->primary_alpha = 0.0f;
+  hud->sub_alpha = 0.0f;
+  hud->hold_timer = 0.0f;
+  hud->show_elapsed = 0.0f;
+  hud->showing = false;
+}
+
+static void weapon_hud_snapshot(const AppState* state, uint16_t* out_def,
+                                uint16_t* out_loaded, uint32_t* out_reserve) {
+  const IrInvSlot* wep =
+      state != NULL ? inventory_get_equipped_weapon(&state->inventory) : NULL;
+  *out_def = wep != NULL ? wep->def_id : (uint16_t)0xFFFFu;
+  *out_loaded = wep != NULL ? wep->loaded_ammo : (uint16_t)0u;
+  *out_reserve =
+      (wep != NULL && state != NULL)
+          ? inventory_count_reserve_ammo(&state->inventory, wep->def_id)
+          : 0u;
+}
+
+static void weapon_hud_update(AppState* state, float dt) {
+  if (state == NULL) {
+    return;
+  }
+  IrWeaponHudState* hud = &state->weapon_hud;
+  const bool hidden =
+      state->inventory_open || state->show_quit_modal || state->debug_open ||
+      !render_hud_is_visible(state);
+  if (hidden) {
+    weapon_hud_reset(hud);
+    return;
+  }
+  if (!(dt > 0.0f)) {
+    dt = 0.0f;
+  }
+
+  uint16_t wep_def = 0u;
+  uint16_t loaded = 0u;
+  uint32_t reserve = 0u;
+  weapon_hud_snapshot(state, &wep_def, &loaded, &reserve);
+  const bool changed = wep_def != g_weapon_hud_last_def ||
+                       loaded != g_weapon_hud_last_loaded ||
+                       reserve != g_weapon_hud_last_reserve;
+  g_weapon_hud_last_def = wep_def;
+  g_weapon_hud_last_loaded = loaded;
+  g_weapon_hud_last_reserve = reserve;
+
+  const bool active = g_input.aim_held || state->aim.active ||
+                      state->aim.shot_anim_active ||
+                      state->aim.flash_timer > 0.0f;
+  if (active || changed) {
+    if (!hud->showing) {
+      hud->showing = true;
+      hud->show_elapsed = 0.0f;
+      hud->primary_alpha = 0.0f;
+      hud->sub_alpha = 0.0f;
+    } else if (hud->hold_timer <= 0.0f) {
+      /* Re-triggering mid-fade-out: resume from the current primary opacity
+         so the staggered fade-in never snaps forward in a single frame. */
+      hud->show_elapsed = hud->primary_alpha * 0.14f;
+    }
+    hud->hold_timer = 3.1f;
+  }
+
+  if (!hud->showing) {
+    return;
+  }
+
+  hud->show_elapsed += dt;
+  if (hud->hold_timer > 0.0f) {
+    hud->primary_alpha = ir_maxf(
+        hud->primary_alpha,
+        ir_clampf(hud->show_elapsed / 0.14f, 0.0f, 1.0f));
+    hud->sub_alpha = ir_maxf(
+        hud->sub_alpha,
+        ir_clampf((hud->show_elapsed - 0.07f) / 0.20f, 0.0f, 1.0f));
+    if (!active && !changed) {
+      hud->hold_timer -= dt;
+      if (hud->hold_timer < 0.0f) {
+        hud->hold_timer = 0.0f;
+      }
+    }
+  } else {
+    const float fade = dt / 0.20f;
+    hud->primary_alpha = ir_maxf(0.0f, hud->primary_alpha - fade);
+    hud->sub_alpha = ir_maxf(0.0f, hud->sub_alpha - fade);
+    if (hud->primary_alpha <= 0.0f && hud->sub_alpha <= 0.0f) {
+      hud->primary_alpha = 0.0f;
+      hud->sub_alpha = 0.0f;
+      hud->show_elapsed = 0.0f;
+      hud->showing = false;
+    }
+  }
+}
+
+static void prewarm_weapon_hud_font(FONScontext* fons, int font_id) {
+  if (fons == NULL || font_id == FONS_INVALID) {
+    return;
+  }
+  static const char kGlyphs[] = "0123456789/ \xE2\x88\x9E";
+  static const float kPrewarmSizes[] = {
+    12.1f, 13.2f, 18.7f, 19.8f, 22.0f, 24.0f, 34.0f, 36.0f
+  };
+  fonsSetFont(fons, font_id);
+  fonsSetAlign(fons, FONS_ALIGN_LEFT | FONS_ALIGN_BASELINE);
+  for (size_t i = 0;
+       i < sizeof(kPrewarmSizes) / sizeof(kPrewarmSizes[0]); ++i) {
+    fonsSetSize(fons, kPrewarmSizes[i]);
+    float bounds[4];
+    fonsTextBounds(fons, 0.0f, 0.0f, kGlyphs, NULL, bounds);
+  }
+}
+
 static void fixed_step(AppState* state) {
   state->sim_time += (double)IR_FIXED_DT;
   state->sim_tick += 1;
@@ -667,6 +787,21 @@ static void init(void) {
       }
     }
     render_map_prewarm_font(g_fons, g_ui_font);
+    static const char* const ammo_candidates[] = {
+      "assets/re9/fonts/UniversNextPro-Cond.otf",
+      "../assets/re9/fonts/UniversNextPro-Cond.otf",
+    };
+    for (size_t i = 0; i < sizeof(ammo_candidates) / sizeof(ammo_candidates[0]);
+         ++i) {
+      g_ammo_font = fonsAddFont(g_fons, "ammo", ammo_candidates[i]);
+      if (g_ammo_font != FONS_INVALID) {
+        break;
+      }
+    }
+    if (g_ammo_font == FONS_INVALID) {
+      g_ammo_font = g_ui_font;
+    }
+    prewarm_weapon_hud_font(g_fons, g_ammo_font);
   }
 
   stm_setup();
@@ -723,6 +858,9 @@ static void init(void) {
   if (!(g_state.dpi_scale > 0.0f)) {
     g_state.dpi_scale = 1.0f;
   }
+  weapon_hud_reset(&g_state.weapon_hud);
+  weapon_hud_snapshot(&g_state, &g_weapon_hud_last_def,
+                      &g_weapon_hud_last_loaded, &g_weapon_hud_last_reserve);
   plan_mode_reset(&g_state.plan);
   nav_route_reset(&g_state.route);
 
@@ -814,6 +952,7 @@ static void frame(void) {
 
   inventory_tick(&state->inventory, frame_dt);
   aim_update(state, frame_dt);
+  weapon_hud_update(state, frame_dt);
 
   if (state->saved_toast_timer > 0.0f) {
     state->saved_toast_timer -= frame_dt;
@@ -946,6 +1085,7 @@ static void frame(void) {
     render_hud_draw_background(state);
     render_map_draw(state, g_fons, g_ui_font);
     render_hud_draw(state, g_fons, g_ui_font);
+    render_hud_draw_weapon_ammo(state, g_fons, g_ammo_font);
     render_map_draw_overlay(state, g_fons, g_ui_font);
   }
   if (g_fons) {
@@ -989,6 +1129,7 @@ static void cleanup(void) {
     g_fons = NULL;
   }
   g_ui_font = FONS_INVALID;
+  g_ammo_font = FONS_INVALID;
   simgui_shutdown();
   sgl_shutdown();
   sg_shutdown();

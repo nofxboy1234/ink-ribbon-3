@@ -64,6 +64,12 @@ bool inventory_use_slot(IrInventory* inv, int32_t slot_idx);
 bool inventory_equip_slot(IrInventory* inv, int32_t slot_idx);
 const IrInvSlot* inventory_get_equipped_weapon(const IrInventory* inv);
 bool inventory_fire_equipped_weapon(IrInventory* inv);
+uint32_t inventory_count_reserve_ammo(const IrInventory* inv,
+                                      uint16_t weapon_def_id);
+bool inventory_get_weapon_hud_uv(uint16_t weapon_def_id,
+                                 float* u0, float* v0,
+                                 float* u1, float* v1,
+                                 float* out_aspect);
 bool inventory_can_combine(const IrInventory* inv, int32_t slot_a,
                            int32_t slot_b, const char** out_preview);
 bool inventory_combine_slots(IrInventory* inv, int32_t slot_a, int32_t slot_b);

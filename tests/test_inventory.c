@@ -181,11 +181,143 @@ static void test_map_pickup(void) {
   CHECK(inv.items_collected == 1u);
 }
 
+static void test_reserve_ammo_helpers(void) {
+  IrInventory inv;
+  inventory_init(&inv);
+  CHECK(inventory_count_reserve_ammo(NULL, IR_ITEM_REQUIEM) == 0u);
+  CHECK(inventory_count_reserve_ammo(&inv, IR_ITEM_REQUIEM) == 0u);
+  CHECK(inventory_count_reserve_ammo(&inv, IR_ITEM_B934) == 0u);
+  CHECK(inventory_count_reserve_ammo(&inv, IR_ITEM_S_AND_S_M232) == 0u);
+  CHECK(inventory_count_reserve_ammo(&inv, IR_ITEM_MSBG_500) == 0u);
+  CHECK(inventory_count_reserve_ammo(&inv, IR_ITEM_GREEN_HERB) == 0u);
+  CHECK(inventory_count_reserve_ammo(&inv, (uint16_t)65000u) == 0u);
+
+  /* Stacked handgun ammo is shared by B934 and S&S M232. */
+  CHECK(inventory_add_item(&inv, IR_ITEM_HANDGUN_AMMO, 10u));
+  CHECK(inventory_add_item(&inv, IR_ITEM_HANDGUN_AMMO, 5u));
+  CHECK(inventory_count_reserve_ammo(&inv, IR_ITEM_B934) == 15u);
+  CHECK(inventory_count_reserve_ammo(&inv, IR_ITEM_S_AND_S_M232) == 15u);
+  CHECK(inventory_count_reserve_ammo(&inv, IR_ITEM_REQUIEM) == 0u);
+  CHECK(inventory_count_reserve_ammo(&inv, IR_ITEM_MSBG_500) == 0u);
+
+  /* Multi-slot handgun ammo (stacks max 60 + remainder in a second slot). */
+  CHECK(inventory_add_item(&inv, IR_ITEM_HANDGUN_AMMO, 70u));
+  CHECK(inventory_count_reserve_ammo(&inv, IR_ITEM_B934) == 85u);
+  CHECK(inventory_count_reserve_ammo(&inv, IR_ITEM_S_AND_S_M232) == 85u);
+
+  /* Other ammo types never leak into a weapon's reserve count. */
+  CHECK(inventory_add_item(&inv, IR_ITEM_SHOTGUN_SHELLS, 30u));
+  CHECK(inventory_count_reserve_ammo(&inv, IR_ITEM_MSBG_500) == 30u);
+  CHECK(inventory_count_reserve_ammo(&inv, IR_ITEM_B934) == 85u);
+  CHECK(inventory_add_item(&inv, IR_ITEM_127X55MM_AMMO, 15u));
+  CHECK(inventory_count_reserve_ammo(&inv, IR_ITEM_REQUIEM) == 15u);
+  CHECK(inventory_count_reserve_ammo(&inv, IR_ITEM_B934) == 85u);
+
+  /* B934 after reloading from a reserve slot: loaded ammo is not reserve ammo. */
+  IrInventory reload_inv;
+  inventory_init(&reload_inv);
+  CHECK(inventory_add_item(&reload_inv, IR_ITEM_B934, 1u));
+  CHECK(inventory_add_item(&reload_inv, IR_ITEM_HANDGUN_AMMO, 20u));
+  CHECK(reload_inv.slots[0].loaded_ammo == 12u);
+  CHECK(inventory_count_reserve_ammo(&reload_inv, IR_ITEM_B934) == 20u);
+  reload_inv.slots[0].loaded_ammo = 4u;
+  CHECK(inventory_count_reserve_ammo(&reload_inv, IR_ITEM_B934) == 20u);
+  CHECK(inventory_combine_slots(&reload_inv, 0, 1));
+  CHECK(reload_inv.slots[0].loaded_ammo == 12u);
+  CHECK(reload_inv.slots[1].quantity == 12u);
+  CHECK(inventory_count_reserve_ammo(&reload_inv, IR_ITEM_B934) == 12u);
+  CHECK(inventory_count_reserve_ammo(&reload_inv, IR_ITEM_S_AND_S_M232) ==
+        12u);
+
+  /* S&S M232 after reloading. */
+  IrInventory sms_inv;
+  inventory_init(&sms_inv);
+  CHECK(inventory_add_item(&sms_inv, IR_ITEM_S_AND_S_M232, 1u));
+  CHECK(inventory_add_item(&sms_inv, IR_ITEM_HANDGUN_AMMO, 7u));
+  CHECK(inventory_count_reserve_ammo(&sms_inv, IR_ITEM_S_AND_S_M232) == 7u);
+  CHECK(inventory_count_reserve_ammo(&sms_inv, IR_ITEM_B934) == 7u);
+  sms_inv.slots[0].loaded_ammo = 6u;
+  CHECK(inventory_combine_slots(&sms_inv, 0, 1));
+  CHECK(sms_inv.slots[0].loaded_ammo == 10u);
+  CHECK(sms_inv.slots[1].quantity == 3u);
+  CHECK(inventory_count_reserve_ammo(&sms_inv, IR_ITEM_S_AND_S_M232) == 3u);
+
+  /* Requiem after reloading. */
+  IrInventory req_inv;
+  inventory_init(&req_inv);
+  CHECK(inventory_add_item(&req_inv, IR_ITEM_REQUIEM, 1u));
+  CHECK(inventory_add_item(&req_inv, IR_ITEM_127X55MM_AMMO, 8u));
+  CHECK(inventory_count_reserve_ammo(&req_inv, IR_ITEM_REQUIEM) == 8u);
+  req_inv.slots[0].loaded_ammo = 2u;
+  CHECK(inventory_combine_slots(&req_inv, 0, 1));
+  CHECK(req_inv.slots[0].loaded_ammo == 5u);
+  CHECK(req_inv.slots[1].quantity == 5u);
+  CHECK(inventory_count_reserve_ammo(&req_inv, IR_ITEM_REQUIEM) == 5u);
+  CHECK(inventory_count_reserve_ammo(&req_inv, IR_ITEM_B934) == 0u);
+
+  /* MSBG 500 after reloading. */
+  IrInventory shotgun_inv;
+  inventory_init(&shotgun_inv);
+  CHECK(inventory_add_item(&shotgun_inv, IR_ITEM_MSBG_500, 1u));
+  CHECK(inventory_add_item(&shotgun_inv, IR_ITEM_SHOTGUN_SHELLS, 10u));
+  CHECK(inventory_count_reserve_ammo(&shotgun_inv, IR_ITEM_MSBG_500) == 10u);
+  shotgun_inv.slots[0].loaded_ammo = 1u;
+  CHECK(inventory_combine_slots(&shotgun_inv, 0, 1));
+  CHECK(shotgun_inv.slots[0].loaded_ammo == 6u);
+  CHECK(shotgun_inv.slots[1].quantity == 5u);
+  CHECK(inventory_count_reserve_ammo(&shotgun_inv, IR_ITEM_MSBG_500) == 5u);
+  CHECK(inventory_count_reserve_ammo(&shotgun_inv, IR_ITEM_REQUIEM) == 0u);
+}
+
+static void test_weapon_hud_uv(void) {
+  static const struct {
+    uint16_t def_id;
+    float u0;
+    float v0;
+    float u1;
+    float v1;
+    float aspect;
+  } expected[] = {
+    { IR_ITEM_REQUIEM, 0.000488f, 0.704590f, 0.062500f, 0.734863f, 2.048f },
+    { IR_ITEM_B934, 0.196777f, 0.639160f, 0.243164f, 0.676758f, 1.234f },
+    { IR_ITEM_S_AND_S_M232, 0.071777f, 0.641113f, 0.117676f, 0.675293f,
+      1.343f },
+    { IR_ITEM_MSBG_500, 0.505859f, 0.639648f, 0.619629f, 0.680664f,
+      2.774f },
+  };
+  for (size_t i = 0; i < sizeof(expected) / sizeof(expected[0]); ++i) {
+    float u0 = -1.0f;
+    float v0 = -1.0f;
+    float u1 = -1.0f;
+    float v1 = -1.0f;
+    float aspect = -1.0f;
+    CHECK(inventory_get_weapon_hud_uv(expected[i].def_id,
+                                      &u0, &v0, &u1, &v1, &aspect));
+    CHECK(fabsf(u0 - expected[i].u0) < 1e-6f);
+    CHECK(fabsf(v0 - expected[i].v0) < 1e-6f);
+    CHECK(fabsf(u1 - expected[i].u1) < 1e-6f);
+    CHECK(fabsf(v1 - expected[i].v1) < 1e-6f);
+    CHECK(fabsf(aspect - expected[i].aspect) < 1e-6f);
+  }
+  CHECK(inventory_get_weapon_hud_uv(IR_ITEM_REQUIEM,
+                                    NULL, NULL, NULL, NULL, NULL));
+  float aspect = 0.0f;
+  CHECK(inventory_get_weapon_hud_uv(IR_ITEM_B934,
+                                    NULL, NULL, NULL, NULL, &aspect));
+  CHECK(fabsf(aspect - 1.234f) < 1e-6f);
+  CHECK(!inventory_get_weapon_hud_uv(IR_ITEM_GREEN_HERB,
+                                     NULL, NULL, NULL, NULL, NULL));
+  CHECK(!inventory_get_weapon_hud_uv((uint16_t)65000u,
+                                     NULL, NULL, NULL, NULL, NULL));
+}
+
 int main(void) {
   test_world_spawns_valid();
   test_4x4_capacity_and_hip_pouch();
   test_actions_and_recipes();
   test_map_pickup();
+  test_reserve_ammo_helpers();
+  test_weapon_hud_uv();
   if (g_failures != 0) {
     printf("test_inventory: %d check(s) failed\n", g_failures);
     return 1;

@@ -26,12 +26,16 @@ typedef struct Re9AssetsState {
   Re9Tex door_bar;
   Re9Tex door_bar_long;
   Re9Tex ladder;
+  Re9Tex weapons_atlas;
+  Re9Tex hud_divider;
+  Re9Tex hud_knife;
 } Re9AssetsState;
 
 static Re9AssetsState g_re9;
 
-static bool load_tex_candidates(Re9Tex* dst, const char* const* paths,
-                                size_t count, const char* label) {
+static bool load_tex_candidates_ex(Re9Tex* dst, const char* const* paths,
+                                   size_t count, bool alpha_mask_white,
+                                   const char* label) {
   int w = 0;
   int h = 0;
   int comp = 0;
@@ -47,6 +51,16 @@ static bool load_tex_candidates(Re9Tex* dst, const char* const* paths,
       stbi_image_free(pixels);
     }
     return false;
+  }
+
+  if (alpha_mask_white) {
+    const size_t pixel_count = (size_t)w * (size_t)h;
+    for (size_t i = 0; i < pixel_count; ++i) {
+      unsigned char* px = pixels + i * 4u;
+      px[0] = 255u;
+      px[1] = 255u;
+      px[2] = 255u;
+    }
   }
 
   dst->image = sg_make_image(&(sg_image_desc){
@@ -70,6 +84,11 @@ static bool load_tex_candidates(Re9Tex* dst, const char* const* paths,
   });
   dst->ready = true;
   return true;
+}
+
+static bool load_tex_candidates(Re9Tex* dst, const char* const* paths,
+                                size_t count, const char* label) {
+  return load_tex_candidates_ex(dst, paths, count, false, label);
 }
 
 static void destroy_tex(Re9Tex* tex) {
@@ -163,6 +182,27 @@ bool re9_assets_init(void) {
   (void)load_tex_candidates(&g_re9.ladder, ladder_paths, 2u,
                             "re9-ladder-icon");
 
+  static const char* const weapons_paths[2] = {
+    "assets/re9/sprites/ui0100_weapons.png",
+    "../assets/re9/sprites/ui0100_weapons.png",
+  };
+  (void)load_tex_candidates(&g_re9.weapons_atlas, weapons_paths, 2u,
+                            "re9-weapons-atlas");
+
+  static const char* const divider_paths[2] = {
+    "assets/re9/sprites/hud_weapon_divider.png",
+    "../assets/re9/sprites/hud_weapon_divider.png",
+  };
+  (void)load_tex_candidates_ex(&g_re9.hud_divider, divider_paths, 2u, true,
+                               "re9-hud-weapon-divider");
+
+  static const char* const knife_paths[2] = {
+    "assets/re9/sprites/hud_knife_kotetsu.png",
+    "../assets/re9/sprites/hud_knife_kotetsu.png",
+  };
+  (void)load_tex_candidates(&g_re9.hud_knife, knife_paths, 2u,
+                            "re9-hud-knife-kotetsu");
+
   g_re9.initialized = true;
   return g_re9.floors[1].ready;
 }
@@ -180,6 +220,9 @@ void re9_assets_shutdown(void) {
   destroy_tex(&g_re9.door_bar);
   destroy_tex(&g_re9.door_bar_long);
   destroy_tex(&g_re9.ladder);
+  destroy_tex(&g_re9.weapons_atlas);
+  destroy_tex(&g_re9.hud_divider);
+  destroy_tex(&g_re9.hud_knife);
   sgl_destroy_pipeline(g_re9.alpha_pip);
   sg_destroy_sampler(g_re9.sampler);
   g_re9.initialized = false;
@@ -239,6 +282,30 @@ bool re9_assets_has_ladder(void) {
 
 sg_view re9_assets_ladder_view(void) {
   return g_re9.ladder.view;
+}
+
+bool re9_assets_has_weapons_atlas(void) {
+  return g_re9.initialized && g_re9.weapons_atlas.ready;
+}
+
+sg_view re9_assets_weapons_atlas_view(void) {
+  return g_re9.weapons_atlas.view;
+}
+
+bool re9_assets_has_hud_divider(void) {
+  return g_re9.initialized && g_re9.hud_divider.ready;
+}
+
+sg_view re9_assets_hud_divider_view(void) {
+  return g_re9.hud_divider.view;
+}
+
+bool re9_assets_has_hud_knife(void) {
+  return g_re9.initialized && g_re9.hud_knife.ready;
+}
+
+sg_view re9_assets_hud_knife_view(void) {
+  return g_re9.hud_knife.view;
 }
 
 sg_sampler re9_assets_sampler(void) {

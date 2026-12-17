@@ -428,6 +428,98 @@ bool inventory_fire_equipped_weapon(IrInventory* inv) {
   return false;
 }
 
+uint32_t inventory_count_reserve_ammo(const IrInventory* inv,
+                                      uint16_t weapon_def_id) {
+  if (inv == NULL) {
+    return 0u;
+  }
+  uint16_t ammo_def_id = 0u;
+  switch (weapon_def_id) {
+    case IR_ITEM_REQUIEM:
+      ammo_def_id = (uint16_t)IR_ITEM_127X55MM_AMMO;
+      break;
+    case IR_ITEM_B934:
+    case IR_ITEM_S_AND_S_M232:
+      ammo_def_id = (uint16_t)IR_ITEM_HANDGUN_AMMO;
+      break;
+    case IR_ITEM_MSBG_500:
+      ammo_def_id = (uint16_t)IR_ITEM_SHOTGUN_SHELLS;
+      break;
+    default:
+      return 0u;
+  }
+  const uint32_t limit = inv->capacity < IR_INV_MAX_SLOTS
+                             ? inv->capacity
+                             : IR_INV_MAX_SLOTS;
+  uint32_t total = 0u;
+  for (uint32_t i = 0; i < limit; ++i) {
+    const IrInvSlot* s = &inv->slots[i];
+    if (s->occupied && s->def_id == ammo_def_id) {
+      total += (uint32_t)s->quantity;
+    }
+  }
+  return total;
+}
+
+bool inventory_get_weapon_hud_uv(uint16_t weapon_def_id,
+                                 float* u0, float* v0,
+                                 float* u1, float* v1,
+                                 float* out_aspect) {
+  float a_u0 = 0.0f;
+  float a_v0 = 0.0f;
+  float a_u1 = 0.0f;
+  float a_v1 = 0.0f;
+  float aspect = 1.0f;
+  switch (weapon_def_id) {
+    case IR_ITEM_REQUIEM:
+      a_u0 = 0.000488f;
+      a_v0 = 0.704590f;
+      a_u1 = 0.062500f;
+      a_v1 = 0.734863f;
+      aspect = 2.048f;
+      break;
+    case IR_ITEM_B934:
+      a_u0 = 0.196777f;
+      a_v0 = 0.639160f;
+      a_u1 = 0.243164f;
+      a_v1 = 0.676758f;
+      aspect = 1.234f;
+      break;
+    case IR_ITEM_S_AND_S_M232:
+      a_u0 = 0.071777f;
+      a_v0 = 0.641113f;
+      a_u1 = 0.117676f;
+      a_v1 = 0.675293f;
+      aspect = 1.343f;
+      break;
+    case IR_ITEM_MSBG_500:
+      a_u0 = 0.505859f;
+      a_v0 = 0.639648f;
+      a_u1 = 0.619629f;
+      a_v1 = 0.680664f;
+      aspect = 2.774f;
+      break;
+    default:
+      return false;
+  }
+  if (u0 != NULL) {
+    *u0 = a_u0;
+  }
+  if (v0 != NULL) {
+    *v0 = a_v0;
+  }
+  if (u1 != NULL) {
+    *u1 = a_u1;
+  }
+  if (v1 != NULL) {
+    *v1 = a_v1;
+  }
+  if (out_aspect != NULL) {
+    *out_aspect = aspect;
+  }
+  return true;
+}
+
 typedef enum CombineKind {
   COMB_NONE = 0,
   COMB_STACK_MERGE,

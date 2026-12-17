@@ -35,6 +35,15 @@ sg_view re9_assets_door_bar_long_view(void);
 bool re9_assets_has_ladder(void);
 sg_view re9_assets_ladder_view(void);
 
+bool re9_assets_has_weapons_atlas(void);
+sg_view re9_assets_weapons_atlas_view(void);
+
+bool re9_assets_has_hud_divider(void);
+sg_view re9_assets_hud_divider_view(void);
+
+bool re9_assets_has_hud_knife(void);
+sg_view re9_assets_hud_knife_view(void);
+
 sg_sampler re9_assets_sampler(void);
 sgl_pipeline re9_assets_alpha_pipeline(void);
 

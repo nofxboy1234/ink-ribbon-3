@@ -99,6 +99,57 @@ static void hud_color(IrRgba c) {
           (float)c.b / 255.0f, (float)c.a / 255.0f);
 }
 
+static IrRgba hud_rgba_scale(IrRgba c, float alpha_mul) {
+  float a = (float)c.a * alpha_mul;
+  if (a < 0.0f) {
+    a = 0.0f;
+  } else if (a > 255.0f) {
+    a = 255.0f;
+  }
+  c.a = (uint8_t)(a + 0.5f);
+  return c;
+}
+
+static IrRgba hud_rgba_with_alpha(IrRgba c, float alpha01) {
+  float a = alpha01 * 255.0f;
+  if (a < 0.0f) {
+    a = 0.0f;
+  } else if (a > 255.0f) {
+    a = 255.0f;
+  }
+  c.a = (uint8_t)(a + 0.5f);
+  return c;
+}
+
+static void fons_set_rgba_scaled(FONScontext* fons, IrRgba c,
+                                  float alpha_mul) {
+  const IrRgba scaled = hud_rgba_scale(c, alpha_mul);
+  fonsSetColor(fons, sfons_rgba(scaled.r, scaled.g, scaled.b, scaled.a));
+}
+
+static void hud_textured_quad(sg_view view, float x, float y, float w, float h,
+                              float u0, float v0, float u1, float v1,
+                              IrRgba tint) {
+  if (w <= 0.0f || h <= 0.0f || tint.a == 0u) {
+    return;
+  }
+  sgl_push_pipeline();
+  sgl_load_pipeline(re9_assets_alpha_pipeline());
+  sgl_enable_texture();
+  sgl_texture(view, re9_assets_sampler());
+  sgl_begin_triangles();
+  hud_color(tint);
+  sgl_v2f_t2f(x, y, u0, v0);
+  sgl_v2f_t2f(x + w, y, u1, v0);
+  sgl_v2f_t2f(x + w, y + h, u1, v1);
+  sgl_v2f_t2f(x, y, u0, v0);
+  sgl_v2f_t2f(x + w, y + h, u1, v1);
+  sgl_v2f_t2f(x, y + h, u0, v1);
+  sgl_end();
+  sgl_disable_texture();
+  sgl_pop_pipeline();
+}
+
 static void hud_quad(float x, float y, float w, float h, IrRgba color) {
   if (w <= 0.0f || h <= 0.0f) {
     return;
@@ -805,5 +856,204 @@ void render_hud_draw(const AppState* state, FONScontext* fons, int font_id) {
                                   IR_COLOR_RE9_TEXT.b, 255));
     fonsDrawText(fons, toast_x + toast_w * 0.5f, toast_y + toast_h * 0.5f,
                  toast_buf, NULL);
+  }
+}
+
+static void hud_draw_ammo_text_pieces(FONScontext* fons, int font_id, float s,
+                                      float slash_x, float y,
+                                      const char* loaded, const char* reserve,
+                                      IrRgba loaded_col, IrRgba slash_col,
+                                      IrRgba reserve_col, float alpha_mul) {
+  fonsSetFont(fons, font_id);
+  fonsSetSize(fons, 36.0f * s);
+  fonsSetAlign(fons, FONS_ALIGN_RIGHT | FONS_ALIGN_BASELINE);
+  fons_set_rgba_scaled(fons, loaded_col, alpha_mul);
+  fonsDrawText(fons, slash_x - 4.5f * s, y, loaded, NULL);
+
+  fonsSetSize(fons, 24.0f * s);
+  fonsSetAlign(fons, FONS_ALIGN_CENTER | FONS_ALIGN_BASELINE);
+  fons_set_rgba_scaled(fons, slash_col, alpha_mul);
+  fonsDrawText(fons, slash_x, y, "/", NULL);
+
+  fonsSetSize(fons, 22.0f * s);
+  fonsSetAlign(fons, FONS_ALIGN_LEFT | FONS_ALIGN_BASELINE);
+  fons_set_rgba_scaled(fons, reserve_col, alpha_mul);
+  fonsDrawText(fons, slash_x + 5.5f * s, y, reserve, NULL);
+}
+
+void render_hud_draw_weapon_ammo(const AppState* state, FONScontext* fons,
+                                 int ammo_font_id) {
+  if (state == NULL || !render_hud_is_visible(state) ||
+      state->inventory_open || state->show_quit_modal) {
+    return;
+  }
+  const IrWeaponHudState* hud = &state->weapon_hud;
+  const float primary_alpha = ir_clampf(hud->primary_alpha, 0.0f, 1.0f);
+  const float sub_alpha = ir_clampf(hud->sub_alpha, 0.0f, 1.0f);
+  if (primary_alpha <= 0.0f && sub_alpha <= 0.0f) {
+    return;
+  }
+
+  const Re9HudLayout l = hud_compute_layout(&state->camera);
+  const float s = l.s;
+  const float outer_rx = l.fx1 + l.rail_w;
+  float base_x = l.vw - 202.0f * s;
+  if (base_x < outer_rx + 10.0f * s) {
+    base_x = outer_rx + 10.0f * s;
+  }
+  if (base_x + 166.0f * s > l.vw - 12.0f * s) {
+    base_x = l.vw - 12.0f * s - 166.0f * s;
+  }
+  const float base_y = l.vh - 218.0f * s;
+
+  /* 1. Sub-weapon knife silhouette + subtle dark drop shadow. */
+  if (re9_assets_has_hud_knife() && sub_alpha > 0.001f) {
+    const float knife_h = 35.0f * s;
+    const float knife_w = knife_h * (88.0f / 93.0f);
+    const float knife_x = base_x + 30.0f * s - knife_w * 0.5f;
+    const float knife_y = base_y + 21.0f * s - knife_h * 0.5f;
+    const float shadow_off = 1.5f * s;
+    const IrRgba knife_shadow =
+        hud_rgba_with_alpha(IR_COLOR_HUD_AMMO_SHADOW, 0.45f * sub_alpha);
+    const IrRgba knife_tint =
+        hud_rgba_scale(IR_COLOR_HUD_KNIFE_TINT, sub_alpha);
+    const sg_view view = re9_assets_hud_knife_view();
+    hud_textured_quad(view, knife_x + shadow_off, knife_y + shadow_off,
+                      knife_w, knife_h, 0.0f, 0.0f, 1.0f, 1.0f,
+                      knife_shadow);
+    hud_textured_quad(view, knife_x, knife_y, knife_w, knife_h,
+                      0.0f, 0.0f, 1.0f, 1.0f, knife_tint);
+  }
+
+  /* 2. Sub-weapon durability bar: dark border, sage left half, slate right half. */
+  if (sub_alpha > 0.001f) {
+    const float bar_x = base_x;
+    const float bar_y = base_y + 42.0f * s;
+    const float bar_w = 62.0f * s;
+    const float bar_h = 7.0f * s;
+    sgl_push_pipeline();
+    sgl_load_pipeline(re9_assets_alpha_pipeline());
+    sgl_disable_texture();
+    sgl_begin_triangles();
+    hud_quad(bar_x, bar_y, bar_w, bar_h,
+             hud_rgba_scale(IR_COLOR_HUD_DURAB_BG, sub_alpha));
+    hud_quad(bar_x, bar_y, bar_w * 0.5f, bar_h,
+             hud_rgba_scale(IR_COLOR_HUD_DURAB_FILL, sub_alpha));
+    hud_rect_outline(bar_x, bar_y, bar_w, bar_h, 1.0f * s,
+                     hud_rgba_scale(IR_COLOR_HUD_DURAB_BORDER, sub_alpha));
+    sgl_end();
+    sgl_pop_pipeline();
+  }
+
+  /* 3. Tapered diagonal separator line. */
+  if (re9_assets_has_hud_divider() && sub_alpha > 0.001f) {
+    const IrRgba divider_tint =
+        hud_rgba_scale(IR_COLOR_HUD_DIVIDER_TINT, sub_alpha);
+    hud_textured_quad(re9_assets_hud_divider_view(),
+                      base_x + 36.0f * s, base_y + 26.0f * s,
+                      100.0f * s, 62.5f * s,
+                      0.0f, 0.0f, 1.0f, 1.0f, divider_tint);
+  }
+
+  /* 4. Primary equipped weapon silhouette, fitted inside 96x42 * s. */
+  const IrInvSlot* equipped = inventory_get_equipped_weapon(&state->inventory);
+  if (equipped != NULL && re9_assets_has_weapons_atlas() &&
+      primary_alpha > 0.001f) {
+    float u0 = 0.0f;
+    float v0 = 0.0f;
+    float u1 = 0.0f;
+    float v1 = 0.0f;
+    float aspect = 1.0f;
+    if (inventory_get_weapon_hud_uv(equipped->def_id, &u0, &v0, &u1, &v1,
+                                    &aspect) && aspect > 0.0f) {
+      float w = 96.0f * s;
+      float h = w / aspect;
+      if (h > 42.0f * s) {
+        h = 42.0f * s;
+        w = h * aspect;
+      }
+      const float cx = base_x + 114.0f * s;
+      const float cy = base_y + 92.0f * s;
+      const float weapon_x = cx - w * 0.5f;
+      const float weapon_y = cy - h * 0.5f;
+      const float shadow_off = 1.5f * s;
+      const IrRgba weapon_shadow =
+          hud_rgba_with_alpha(IR_COLOR_HUD_AMMO_SHADOW,
+                              0.55f * primary_alpha);
+      const IrRgba weapon_tint =
+          hud_rgba_scale(IR_COLOR_HUD_WEAPON_TINT, primary_alpha);
+      const sg_view atlas_view = re9_assets_weapons_atlas_view();
+      hud_textured_quad(atlas_view, weapon_x + shadow_off,
+                        weapon_y + shadow_off, w, h,
+                        u0, v0, u1, v1, weapon_shadow);
+      hud_textured_quad(atlas_view, weapon_x, weapon_y, w, h,
+                        u0, v0, u1, v1, weapon_tint);
+    }
+  }
+
+  if (fons == NULL || ammo_font_id == FONS_INVALID) {
+    return;
+  }
+
+  /* 5a. Crisp white infinity symbol over the durability bar with tight halo. */
+  if (sub_alpha > 0.001f) {
+    static const char kInfinity[] = "\xE2\x88\x9E";
+    const float inf_x = base_x + 31.0f * s;
+    const float inf_y = base_y + 45.2f * s;
+    const float halo_r = 1.4f * s;
+    fonsSetFont(fons, ammo_font_id);
+    fonsSetAlign(fons, FONS_ALIGN_CENTER | FONS_ALIGN_MIDDLE);
+    fonsSetSize(fons, 34.0f * s);
+    fons_set_rgba_scaled(fons, IR_COLOR_HUD_AMMO_SHADOW, sub_alpha);
+    for (int i = 0; i < 8; ++i) {
+      const float angle = (float)i * (2.0f * IR_PI / 8.0f);
+      fonsDrawText(fons, inf_x + cosf(angle) * halo_r,
+                   inf_y + sinf(angle) * halo_r, kInfinity, NULL);
+    }
+    fons_set_rgba_scaled(fons, IR_COLOR_HUD_INFINITY, sub_alpha);
+    fonsDrawText(fons, inf_x, inf_y, kInfinity, NULL);
+  }
+
+  /* 5b. Ammo counter <loaded> / <reserve> with drop shadow + soft glow. */
+  if (primary_alpha > 0.001f) {
+    const uint16_t loaded =
+        equipped != NULL ? equipped->loaded_ammo : (uint16_t)0u;
+    const uint32_t reserve =
+        equipped != NULL
+            ? inventory_count_reserve_ammo(&state->inventory,
+                                           equipped->def_id)
+            : 0u;
+    char loaded_buf[16];
+    char reserve_buf[16];
+    snprintf(loaded_buf, sizeof(loaded_buf), "%u", (unsigned)loaded);
+    snprintf(reserve_buf, sizeof(reserve_buf), "%u", (unsigned)reserve);
+    const float cx = base_x + 114.0f * s;
+    const float slash_x = cx + 2.0f * s;
+    const float ammo_y = base_y + 146.0f * s;
+
+    static const float kShadowPasses[5][3] = {
+      { 1.5f, 1.5f, 1.00f },
+      { 1.3f, 0.0f, 0.35f },
+      { -1.3f, 0.0f, 0.35f },
+      { 0.0f, 1.3f, 0.35f },
+      { 0.0f, -1.3f, 0.35f },
+    };
+    for (size_t i = 0; i < sizeof(kShadowPasses) / sizeof(kShadowPasses[0]);
+         ++i) {
+      hud_draw_ammo_text_pieces(
+          fons, ammo_font_id, s,
+          slash_x + kShadowPasses[i][0] * s,
+          ammo_y + kShadowPasses[i][1] * s,
+          loaded_buf, reserve_buf,
+          IR_COLOR_HUD_AMMO_SHADOW, IR_COLOR_HUD_AMMO_SHADOW,
+          IR_COLOR_HUD_AMMO_SHADOW, primary_alpha * kShadowPasses[i][2]);
+    }
+
+    const IrRgba loaded_col = loaded == 0u ? IR_COLOR_HUD_AMMO_EMPTY
+                                           : IR_COLOR_HUD_AMMO_OK;
+    hud_draw_ammo_text_pieces(fons, ammo_font_id, s, slash_x, ammo_y,
+                              loaded_buf, reserve_buf, loaded_col,
+                              IR_COLOR_HUD_AMMO_RESERVE,
+                              IR_COLOR_HUD_AMMO_RESERVE, primary_alpha);
   }
 }

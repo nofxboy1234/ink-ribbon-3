@@ -51,6 +51,14 @@ typedef struct IrAimState {
   float recoil_rot_offset;/* clockwise kick + damped sway/recovery rad on Grace */
 } IrAimState;
 
+typedef struct IrWeaponHudState {
+  float primary_alpha;    /* 0..1 primary weapon + ammo opacity */
+  float sub_alpha;        /* 0..1 knife + durability + divider opacity */
+  float hold_timer;       /* holds ~3.1s after aiming/firing/equipping stops */
+  float show_elapsed;     /* elapsed time since becoming visible (stagger) */
+  bool showing;
+} IrWeaponHudState;
+
 /*
   Central application state. Zero heap allocations are made by the frame loop;
   all persistent data lives in this static struct or in module-owned statics.
@@ -70,6 +78,7 @@ typedef struct AppState {
 
   IrPlayer player;
   IrAimState aim;
+  IrWeaponHudState weapon_hud;
   IrRoute route;
   IrPlanState plan;
   IrItemWorld item_world;
