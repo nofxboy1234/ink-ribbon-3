@@ -73,8 +73,8 @@ static Re9HudLayout hud_compute_layout(const IrCamera* camera) {
   l.down_y = l.mid_y + 2.65f * step;
 
   l.zoom_btn_r = 10.0f * l.s;
-  l.zoom_in_y = l.fy0 + 168.0f * l.s;
-  l.zoom_out_y = l.fy1 - 168.0f * l.s;
+  l.zoom_in_y = l.fy0 + 240.0f * l.s;
+  l.zoom_out_y = l.fy1 - 240.0f * l.s;
   if (l.zoom_out_y < l.zoom_in_y + 90.0f * l.s) {
     l.zoom_in_y = l.fy0 + (l.fy1 - l.fy0) * 0.22f;
     l.zoom_out_y = l.fy1 - (l.fy1 - l.fy0) * 0.22f;
@@ -84,10 +84,10 @@ static Re9HudLayout hud_compute_layout(const IrCamera* camera) {
 
   l.tab_w = 78.0f * l.s;
   l.tab_h = 40.0f * l.s;
-  l.tab_y = l.fy0 * 0.28f;
+  l.tab_y = l.fy0 + 22.0f * l.s;
   const float tab_gap = 10.0f * l.s;
   const float total_tabs_w = 4.0f * l.tab_w + 3.0f * tab_gap;
-  const float tabs_x0 = l.fx1 - total_tabs_w - 40.0f * l.s;
+  const float tabs_x0 = l.fx1 - total_tabs_w - 86.0f * l.s;
   for (int i = 0; i < 4; ++i) {
     l.tab_x[i] = tabs_x0 + (float)i * (l.tab_w + tab_gap);
   }
@@ -489,7 +489,7 @@ void render_hud_draw(const AppState* state, FONScontext* fons, int font_id) {
   }
 
   float toast_x = 0.0f;
-  float toast_y = l.fy1 - 44.0f * s;
+  float toast_y = l.fy1 - 80.0f * s;
   float toast_w = 0.0f;
   const float toast_h = 30.0f * s;
   if (toast_buf[0] != '\0') {
@@ -503,16 +503,13 @@ void render_hud_draw(const AppState* state, FONScontext* fons, int font_id) {
     toast_x = (l.fx0 + l.fx1 - toast_w) * 0.5f;
   }
 
-  float plan_x = l.fx0;
-  float plan_y = l.fy0 - 44.0f * s;
-  float plan_w = l.fx1 - l.fx0;
-  float plan_h = blocked ? 50.0f * s : 30.0f * s;
-  if (plan_mode) {
-    plan_y = l.fy0 - plan_h - 10.0f * s;
-    if (plan_y < 6.0f) {
-      plan_y = 6.0f;
-    }
+  float plan_w = ir_minf((l.fx1 - l.fx0) - 320.0f * s, 920.0f * s);
+  if (plan_w < 260.0f * s) {
+    plan_w = l.fx1 - l.fx0;
   }
+  float plan_x = (l.fx0 + l.fx1 - plan_w) * 0.5f;
+  float plan_y = l.tab_y + l.tab_h + 14.0f * s;
+  float plan_h = blocked ? 50.0f * s : 30.0f * s;
 
   /* 1. Geometry pass with alpha blending. */
   sgl_push_pipeline();
@@ -523,27 +520,29 @@ void render_hud_draw(const AppState* state, FONScontext* fons, int font_id) {
   /* Framed map border & outer left/right rail brackets (matches sec_050.png). */
   hud_rect_outline(l.fx0, l.fy0, l.fx1 - l.fx0, l.fy1 - l.fy0, 1.3f,
                    IR_COLOR_RE9_FRAME_LINE);
-  /* Left rail outer line & corner extensions. */
+  /* Left rail outer line (flush against screen left) & corner extensions. */
   const float outer_lx = l.fx0 - l.rail_w;
   const float outer_rx = l.fx1 + l.rail_w;
-  hud_line(outer_lx, l.fy0, outer_lx, l.fy1, 1.0f, IR_COLOR_RE9_FRAME_DIM);
+  hud_line(outer_lx + 0.5f, l.fy0, outer_lx + 0.5f, l.fy1, 1.0f,
+           IR_COLOR_RE9_FRAME_DIM);
   hud_line(outer_lx, l.fy0, l.fx0, l.fy0, 1.0f, IR_COLOR_RE9_FRAME_DIM);
   hud_line(outer_lx, l.fy1, l.fx0, l.fy1, 1.0f, IR_COLOR_RE9_FRAME_DIM);
-  /* Right rail outer line & corner extensions. */
-  hud_line(outer_rx, l.fy0, outer_rx, l.fy1, 1.0f, IR_COLOR_RE9_FRAME_DIM);
+  /* Right rail outer line (flush against screen right) & corner extensions. */
+  hud_line(outer_rx - 0.5f, l.fy0, outer_rx - 0.5f, l.fy1, 1.0f,
+           IR_COLOR_RE9_FRAME_DIM);
   hud_line(l.fx1, l.fy0, outer_rx, l.fy0, 1.0f, IR_COLOR_RE9_FRAME_DIM);
   hud_line(l.fx1, l.fy1, outer_rx, l.fy1, 1.0f, IR_COLOR_RE9_FRAME_DIM);
-  /* Bottom-left vertical tick drops framing "Care Center". */
-  hud_line(l.fx0, l.fy1, l.fx0, l.fy1 + 42.0f * s, 1.0f, IR_COLOR_RE9_FRAME_DIM);
-  hud_line(l.fx0 + 210.0f * s, l.fy1, l.fx0 + 210.0f * s, l.fy1 + 42.0f * s,
-           1.0f, IR_COLOR_RE9_FRAME_DIM);
+  /* Bottom-left vertical tick brackets framing "Care Center" over map area. */
+  hud_line(l.fx0 + 210.0f * s, l.fy1 - 44.0f * s,
+           l.fx0 + 210.0f * s, l.fy1, 1.0f, IR_COLOR_RE9_FRAME_DIM);
 
   /* Fine ruler tick marks inside the map viewport border. */
   draw_frame_ruler_ticks(&l);
 
-  /* Top-left RE9 objective diamond (crisp white + subtle glow) & faded underline. */
-  const float hdr_x = 64.0f * s;
-  const float hdr_y = l.fy0 * 0.44f;
+  /* Top-left RE9 objective diamond (crisp white + subtle glow) & faded underline,
+     drawn over the expanded map area cleanly to the right of the floor rail. */
+  const float hdr_x = l.fx0 + 38.0f * s;
+  const float hdr_y = l.tab_y + l.tab_h * 0.5f;
   hud_radial_glow(hdr_x, hdr_y, 26.0f * s, 22.0f * s, IR_COLOR_RE9_MENU_GLOW, 0.24f);
   hud_radial_glow(hdr_x + 130.0f * s, hdr_y, 140.0f * s, 26.0f * s,
                   IR_COLOR_RE9_MENU_GLOW, 0.10f);
@@ -692,13 +691,14 @@ void render_hud_draw(const AppState* state, FONScontext* fons, int font_id) {
   const float badge_w = 78.0f * s;
   const float badge_h = 20.0f * s;
   const float badge_x = l.fx1 - badge_w - 18.0f * s;
-  const float badge_y = l.fy1 - badge_h - 14.0f * s;
+  const float badge_y = l.fy1 - badge_h - 18.0f * s;
   hud_rect_outline(badge_x, badge_y, badge_w, badge_h, 1.0f,
                    IR_COLOR_RE9_FRAME_LINE);
 
-  /* Inside-frame top-right subtle BATTERY / MEMORY / DISC diagnostic bars. */
+  /* Inside-frame top-right subtle BATTERY / MEMORY / DISC diagnostic bars,
+     tucked cleanly below the top-right tab bar over the map area. */
   const float diag_x = l.fx1 - 140.0f * s;
-  const float diag_y = l.fy0 + 22.0f * s;
+  const float diag_y = l.tab_y + l.tab_h + 20.0f * s;
   for (int b = 0; b < 3; ++b) {
     const float by = diag_y + (float)b * 13.0f * s;
     const float bx0 = diag_x + 56.0f * s;
@@ -776,7 +776,7 @@ void render_hud_draw(const AppState* state, FONScontext* fons, int font_id) {
     fonsDrawText(fons, tx, l.tab_y + l.tab_h * 0.5f, tab_labels[t], NULL);
   }
 
-  /* Subtle top-right FPS readout. */
+  /* Subtle top-right FPS readout inside the map area left of the zoom rail. */
   char fps_buf[24];
   snprintf(fps_buf, sizeof(fps_buf), "%.0f FPS",
            state->fps > 0.0 ? state->fps : 60.0);
@@ -784,7 +784,7 @@ void render_hud_draw(const AppState* state, FONScontext* fons, int font_id) {
   fonsSetSize(fons, 11.5f * s);
   fonsSetColor(fons, sfons_rgba(IR_COLOR_RE9_FRAME_LINE.r, IR_COLOR_RE9_FRAME_LINE.g,
                                 IR_COLOR_RE9_FRAME_LINE.b, 165));
-  fonsDrawText(fons, l.vw - 24.0f * s, l.tab_y + l.tab_h * 0.5f, fps_buf, NULL);
+  fonsDrawText(fons, l.fx1 - 18.0f * s, l.tab_y + l.tab_h * 0.5f, fps_buf, NULL);
 
   /* Right rail "In" and "Out" labels. */
   fonsSetAlign(fons, FONS_ALIGN_CENTER | FONS_ALIGN_MIDDLE);
@@ -814,14 +814,14 @@ void render_hud_draw(const AppState* state, FONScontext* fons, int font_id) {
                  kDiagLabels[b], NULL);
   }
 
-  /* Bottom-left "Care Center" area title under map frame (matches sec_050.png). */
+  /* Bottom-left "Care Center" area title drawn over bottom-left of map area. */
   fonsSetAlign(fons, FONS_ALIGN_LEFT | FONS_ALIGN_MIDDLE);
   fonsSetSize(fons, 21.0f * s);
   fonsSetColor(fons, sfons_rgba(IR_COLOR_RE9_GOLD.r, IR_COLOR_RE9_GOLD.g,
                                 IR_COLOR_RE9_GOLD.b, IR_COLOR_RE9_GOLD.a));
-  fonsDrawText(fons, l.fx0 + 28.0f * s, l.fy1 + 26.0f * s, "Care Center", NULL);
+  fonsDrawText(fons, l.fx0 + 26.0f * s, l.fy1 - 28.0f * s, "Care Center", NULL);
 
-  /* Bottom-center keybind legend matching sec_050.png. */
+  /* Bottom-center keybind legend drawn over bottom of map area. */
   static const char kLegend[] =
       "[MMB] Current Location     [WASD] Move     [Shift] Run     "
       "[R] Reload     [Arrows] Quick Switch     [1-4] Floor     [I] Inventory";
@@ -829,7 +829,7 @@ void render_hud_draw(const AppState* state, FONScontext* fons, int font_id) {
   fonsSetSize(fons, 14.5f * s);
   fonsSetColor(fons, sfons_rgba(IR_COLOR_RE9_TEXT.r, IR_COLOR_RE9_TEXT.g,
                                 IR_COLOR_RE9_TEXT.b, 225));
-  fonsDrawText(fons, l.vw * 0.5f, l.vh - 30.0f * s, kLegend, NULL);
+  fonsDrawText(fons, l.vw * 0.5f, l.fy1 - 28.0f * s, kLegend, NULL);
 
   /* Optional Plan Mode text. */
   if (plan_mode) {
@@ -943,15 +943,13 @@ void render_hud_draw_weapon_ammo(const AppState* state, FONScontext* fons,
 
   const Re9HudLayout l = hud_compute_layout(&state->camera);
   const float s = l.s;
-  const float outer_rx = l.fx1 + l.rail_w;
-  float base_x = l.vw - 202.0f * s;
-  if (base_x < outer_rx + 10.0f * s) {
-    base_x = outer_rx + 10.0f * s;
+  /* Draw over the bottom-right of the expanded map area, cleanly clear of the
+     right zoom rail (fx1) and bottom-right AREA MAP badge. */
+  float base_x = l.fx1 - 190.0f * s;
+  if (base_x < l.fx0 + 16.0f * s) {
+    base_x = l.fx0 + 16.0f * s;
   }
-  if (base_x + 166.0f * s > l.vw - 12.0f * s) {
-    base_x = l.vw - 12.0f * s - 166.0f * s;
-  }
-  const float base_y = l.vh - 218.0f * s;
+  const float base_y = l.fy1 - 224.0f * s;
 
   /* 1. Sub-weapon knife silhouette + subtle dark drop shadow. */
   if (re9_assets_has_hud_knife() && sub_alpha > 0.001f) {
@@ -1300,17 +1298,17 @@ void render_hud_draw_quick_switch(const AppState* state, FONScontext* fons,
   const Re9HudLayout l = hud_compute_layout(&state->camera);
   const float s = l.s;
 
-  /* Match exact RE9 1080p position (cx=1480, cy=640) while clamping cleanly
-     inside the viewport at compact resolutions. */
-  float cx = l.vw - 440.0f * s;
-  float cy = l.vh - 440.0f * s;
+  /* Match RE9 1080p cross position while keeping the outer right slot cleanly
+     inside the map area to the left of the right zoom rail (fx1). */
+  float cx = l.fx1 - 394.0f * s;
+  float cy = l.fy1 - 440.0f * s;
   const float right_extent = 56.0f * s + 140.0f * s + 8.0f * s + 140.0f * s;
   const float bottom_extent = 61.0f * s + 70.0f * s + 8.0f * s + 70.0f * s;
-  if (cx + right_extent > l.vw - 18.0f * s) {
-    cx = l.vw - 18.0f * s - right_extent;
+  if (cx + right_extent > l.fx1 - 18.0f * s) {
+    cx = l.fx1 - 18.0f * s - right_extent;
   }
-  if (cy + bottom_extent > l.vh - 54.0f * s) {
-    cy = l.vh - 54.0f * s - bottom_extent;
+  if (cy + bottom_extent > l.fy1 - 58.0f * s) {
+    cy = l.fy1 - 58.0f * s - bottom_extent;
   }
 
   /* 1. Geometry pass: D-pad wedges + 7 slot panels + glows + borders. */

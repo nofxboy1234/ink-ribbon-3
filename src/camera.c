@@ -13,20 +13,23 @@ void camera_map_frame_rect(const IrCamera* camera, float* x0, float* y0,
   const float vh = (camera != NULL && camera->viewport_h > 0.0f)
                        ? camera->viewport_h
                        : 900.0f;
-  /* Exact RE9 framed map proportions measured from reference/in-game-map.mp4
-     (1920x1080 -> x:[267..1653] = 72.19% W, y:[228..947] = 66.57% H),
-     scaling proportionally to 1440p/4K without upper pixel caps. */
-  const float pad_x = ir_maxf(vw * 0.1391f, 80.0f);
-  const float top = ir_maxf(vh * 0.2111f, 80.0f);
-  const float bot = vh - ir_maxf(vh * 0.1231f, 64.0f);
+  /* Full-window map viewport: left floor rail flush against screen left,
+     right zoom rail flush against screen right, top & bottom borders at
+     window top & bottom. */
+  const float s = ir_maxf(vh / 1080.0f, 0.55f);
+  const float rail_w = 46.0f * s;
+  const float left = rail_w;
+  const float right = vw - rail_w;
+  const float top = 1.0f;
+  const float bot = vh - 1.0f;
   if (x0 != NULL) {
-    *x0 = pad_x;
+    *x0 = left;
   }
   if (y0 != NULL) {
     *y0 = top;
   }
   if (x1 != NULL) {
-    *x1 = vw - pad_x;
+    *x1 = right > left + 80.0f ? right : left + 80.0f;
   }
   if (y1 != NULL) {
     *y1 = bot > top + 80.0f ? bot : top + 80.0f;
@@ -47,11 +50,9 @@ static float camera_scaled_base_zoom(const IrCamera* camera) {
   if (camera == NULL || !camera->has_viewport || !(camera->viewport_h > 1.0f)) {
     return IR_UNIFIED_BASE_ZOOM;
   }
-  float y0 = 0.0f;
-  float y1 = 0.0f;
-  camera_map_frame_rect(camera, NULL, &y0, NULL, &y1);
-  const float frame_h = ir_maxf(y1 - y0, 1.0f);
-  return IR_UNIFIED_BASE_ZOOM * (frame_h / 719.0f);
+  /* Scale world-to-pixel zoom proportionally to viewport height (1080p = 1.0x)
+     so expanding the map frame reveals more of the floor at the same scale. */
+  return IR_UNIFIED_BASE_ZOOM * (camera->viewport_h / 1080.0f);
 }
 
 static void camera_center_on_floor(IrCamera* camera) {
