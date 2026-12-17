@@ -49,6 +49,10 @@ typedef struct IrAimState {
   float shot_dir_y;       /* unit aim direction Y when shot fired */
   float recoil_offset;    /* current screen px kick along shot_dir */
   float recoil_rot_offset;/* clockwise kick + damped sway/recovery rad on Grace */
+  bool reloading;         /* true while manual or automatic reload is active */
+  float reload_timer;     /* remaining reload time (sec) */
+  float reload_duration;  /* total duration of current reload (sec) */
+  float auto_reload_delay;/* countdown after emptying mag before auto-reload */
 } IrAimState;
 
 typedef struct IrWeaponHudState {
@@ -58,6 +62,16 @@ typedef struct IrWeaponHudState {
   float show_elapsed;     /* elapsed time since becoming visible (stagger) */
   bool showing;
 } IrWeaponHudState;
+
+typedef struct IrQuickSwitchState {
+  int32_t slots[IR_QS_DIR_COUNT][IR_QS_SUB_COUNT];
+  int32_t active_dir;     /* IR_QS_DIR_UP .. IR_QS_DIR_LEFT */
+  int32_t active_sub;     /* 0 = inner (closest to center), 1 = outer */
+  bool flashlight_on;
+  bool visible;
+  float alpha;            /* 0..1 fade opacity */
+  float hold_timer;       /* holds ~2.0s after last arrow press */
+} IrQuickSwitchState;
 
 /*
   Central application state. Zero heap allocations are made by the frame loop;
@@ -79,6 +93,7 @@ typedef struct AppState {
   IrPlayer player;
   IrAimState aim;
   IrWeaponHudState weapon_hud;
+  IrQuickSwitchState quick_switch;
   IrRoute route;
   IrPlanState plan;
   IrItemWorld item_world;

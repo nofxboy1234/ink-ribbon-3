@@ -823,8 +823,8 @@ void render_hud_draw(const AppState* state, FONScontext* fons, int font_id) {
 
   /* Bottom-center keybind legend matching sec_050.png. */
   static const char kLegend[] =
-      "[R] Current Location     [WASD] Move     [Shift] Run     "
-      "[Scroll / +-] Zoom Out/In     [Up/Down] Change Floor     [I] Inventory";
+      "[MMB] Current Location     [WASD] Move     [Shift] Run     "
+      "[R] Reload     [Arrows] Quick Switch     [1-4] Floor     [I] Inventory";
   fonsSetAlign(fons, FONS_ALIGN_CENTER | FONS_ALIGN_MIDDLE);
   fonsSetSize(fons, 14.5f * s);
   fonsSetColor(fons, sfons_rgba(IR_COLOR_RE9_TEXT.r, IR_COLOR_RE9_TEXT.g,
@@ -857,6 +857,53 @@ void render_hud_draw(const AppState* state, FONScontext* fons, int font_id) {
     fonsDrawText(fons, toast_x + toast_w * 0.5f, toast_y + toast_h * 0.5f,
                  toast_buf, NULL);
   }
+}
+
+static void hud_textured_quad_rot(sg_view view, float cx, float cy,
+                                  float w, float h, float angle_rad,
+                                  float u0, float v0, float u1, float v1,
+                                  IrRgba tint) {
+  if (w <= 0.0f || h <= 0.0f || tint.a == 0u) {
+    return;
+  }
+  const float hw = w * 0.5f;
+  const float hh = h * 0.5f;
+  const float ca = cosf(angle_rad);
+  const float sa = sinf(angle_rad);
+  const float x0 = cx + (-hw) * ca - (-hh) * sa;
+  const float y0 = cy + (-hw) * sa + (-hh) * ca;
+  const float x1 = cx + (hw) * ca - (-hh) * sa;
+  const float y1 = cy + (hw) * sa + (-hh) * ca;
+  const float x2 = cx + (hw) * ca - (hh) * sa;
+  const float y2 = cy + (hw) * sa + (hh) * ca;
+  const float x3 = cx + (-hw) * ca - (hh) * sa;
+  const float y3 = cy + (-hw) * sa + (hh) * ca;
+
+  sgl_push_pipeline();
+  sgl_load_pipeline(re9_assets_alpha_pipeline());
+  sgl_enable_texture();
+  sgl_texture(view, re9_assets_sampler());
+  sgl_begin_triangles();
+  hud_color(tint);
+  sgl_v2f_t2f(x0, y0, u0, v0);
+  sgl_v2f_t2f(x1, y1, u1, v0);
+  sgl_v2f_t2f(x2, y2, u1, v1);
+  sgl_v2f_t2f(x0, y0, u0, v0);
+  sgl_v2f_t2f(x2, y2, u1, v1);
+  sgl_v2f_t2f(x3, y3, u0, v1);
+  sgl_end();
+  sgl_disable_texture();
+  sgl_pop_pipeline();
+}
+
+static IrRgba hud_loaded_ammo_color(uint16_t loaded, uint16_t mag_cap) {
+  if (loaded == 0u) {
+    return IR_COLOR_HUD_AMMO_EMPTY;
+  }
+  if (mag_cap > 0u && loaded >= mag_cap) {
+    return IR_COLOR_HUD_AMMO_FULL;
+  }
+  return IR_COLOR_HUD_AMMO_OK;
 }
 
 static void hud_draw_ammo_text_pieces(FONScontext* fons, int font_id, float s,
@@ -1014,22 +1061,25 @@ void render_hud_draw_weapon_ammo(const AppState* state, FONScontext* fons,
     fonsDrawText(fons, inf_x, inf_y, kInfinity, NULL);
   }
 
-  /* 5b. Ammo counter <loaded> / <reserve> with drop shadow + soft glow. */
+  /* 5b. Ammo counter <loaded> / <reserve> (or stack qty) with drop shadow. */
   if (primary_alpha > 0.001f) {
-    const uint16_t loaded =
-        equipped != NULL ? equipped->loaded_ammo : (uint16_t)0u;
-    const uint32_t reserve =
-        equipped != NULL
-            ? inventory_count_reserve_ammo(&state->inventory,
-                                           equipped->def_id)
-            : 0u;
-    char loaded_buf[16];
-    char reserve_buf[16];
-    snprintf(loaded_buf, sizeof(loaded_buf), "%u", (unsigned)loaded);
-    snprintf(reserve_buf, sizeof(reserve_buf), "%u", (unsigned)reserve);
+    const IrItemDef* eq_def =
+        equipped != NULL ? items_get_def(equipped->def_id) : NULL;
+    const uint16_t mag_cap = eq_def != NULL ? eq_def->mag_capacity : 0u;
     const float cx = base_x + 114.0f * s;
-    const float slash_x = cx + 2.0f * s;
     const float ammo_y = base_y + 146.0f * s;
+
+    /* Subtle rotating RE9 reload arrows icon while reloading. */
+    if (state->aim.reloading && re9_assets_has_hud_atlas()) {
+      const float icon_sz = 24.0f * s;
+      const float spin = (float)state->sim_time * 4.5f;
+      hud_textured_quad_rot(
+          re9_assets_hud_atlas_view(),
+          cx - 56.0f * s, ammo_y - 12.0f * s,
+          icon_sz, icon_sz, spin,
+          0.50f, 0.3125f, 0.5625f, 0.375f,
+          hud_rgba_scale(IR_COLOR_HUD_RELOAD_ICON, primary_alpha));
+    }
 
     static const float kShadowPasses[5][3] = {
       { 1.5f, 1.5f, 1.00f },
@@ -1038,22 +1088,417 @@ void render_hud_draw_weapon_ammo(const AppState* state, FONScontext* fons,
       { 0.0f, 1.3f, 0.35f },
       { 0.0f, -1.3f, 0.35f },
     };
-    for (size_t i = 0; i < sizeof(kShadowPasses) / sizeof(kShadowPasses[0]);
-         ++i) {
-      hud_draw_ammo_text_pieces(
-          fons, ammo_font_id, s,
-          slash_x + kShadowPasses[i][0] * s,
-          ammo_y + kShadowPasses[i][1] * s,
-          loaded_buf, reserve_buf,
-          IR_COLOR_HUD_AMMO_SHADOW, IR_COLOR_HUD_AMMO_SHADOW,
-          IR_COLOR_HUD_AMMO_SHADOW, primary_alpha * kShadowPasses[i][2]);
-    }
 
-    const IrRgba loaded_col = loaded == 0u ? IR_COLOR_HUD_AMMO_EMPTY
-                                           : IR_COLOR_HUD_AMMO_OK;
-    hud_draw_ammo_text_pieces(fons, ammo_font_id, s, slash_x, ammo_y,
-                              loaded_buf, reserve_buf, loaded_col,
-                              IR_COLOR_HUD_AMMO_RESERVE,
-                              IR_COLOR_HUD_AMMO_RESERVE, primary_alpha);
+    if (equipped == NULL || mag_cap > 0u) {
+      const uint16_t loaded =
+          equipped != NULL ? equipped->loaded_ammo : (uint16_t)0u;
+      const uint32_t reserve =
+          equipped != NULL
+              ? inventory_count_reserve_ammo(&state->inventory,
+                                             equipped->def_id)
+              : 0u;
+      char loaded_buf[16];
+      char reserve_buf[16];
+      snprintf(loaded_buf, sizeof(loaded_buf), "%u", (unsigned)loaded);
+      snprintf(reserve_buf, sizeof(reserve_buf), "%u", (unsigned)reserve);
+      const float slash_x = cx + 2.0f * s;
+
+      for (size_t i = 0; i < sizeof(kShadowPasses) / sizeof(kShadowPasses[0]);
+           ++i) {
+        hud_draw_ammo_text_pieces(
+            fons, ammo_font_id, s,
+            slash_x + kShadowPasses[i][0] * s,
+            ammo_y + kShadowPasses[i][1] * s,
+            loaded_buf, reserve_buf,
+            IR_COLOR_HUD_AMMO_SHADOW, IR_COLOR_HUD_AMMO_SHADOW,
+            IR_COLOR_HUD_AMMO_SHADOW, primary_alpha * kShadowPasses[i][2]);
+      }
+
+      const IrRgba loaded_col = hud_loaded_ammo_color(loaded, mag_cap);
+      hud_draw_ammo_text_pieces(fons, ammo_font_id, s, slash_x, ammo_y,
+                                loaded_buf, reserve_buf, loaded_col,
+                                IR_COLOR_HUD_AMMO_RESERVE,
+                                IR_COLOR_HUD_AMMO_RESERVE, primary_alpha);
+    } else if (eq_def != NULL && eq_def->max_stack > 1u) {
+      char qty_buf[16];
+      snprintf(qty_buf, sizeof(qty_buf), "%u", (unsigned)equipped->quantity);
+      fonsSetFont(fons, ammo_font_id);
+      fonsSetSize(fons, 32.0f * s);
+      fonsSetAlign(fons, FONS_ALIGN_CENTER | FONS_ALIGN_BASELINE);
+      for (size_t i = 0; i < sizeof(kShadowPasses) / sizeof(kShadowPasses[0]);
+           ++i) {
+        fons_set_rgba_scaled(fons, IR_COLOR_HUD_AMMO_SHADOW,
+                             primary_alpha * kShadowPasses[i][2]);
+        fonsDrawText(fons, cx + kShadowPasses[i][0] * s,
+                     ammo_y + kShadowPasses[i][1] * s, qty_buf, NULL);
+      }
+      fons_set_rgba_scaled(fons, IR_COLOR_HUD_AMMO_OK, primary_alpha);
+      fonsDrawText(fons, cx, ammo_y, qty_buf, NULL);
+    }
+  }
+}
+
+/* Draw one inward-pointing D-pad home-plate pentagon wedge around (cx, cy). */
+static void hud_dpad_wedge(float cx, float cy, int32_t dir, float s,
+                           IrRgba color) {
+  if (color.a == 0u) {
+    return;
+  }
+  /* Local coordinates pointing right (+X) toward center from outer base:
+     tip = (r_tip, 0), shoulders = (r_sh, +-hw), outer base = (r_out, +-hw). */
+  const float r_tip = 4.5f * s;
+  const float r_sh = 12.5f * s;
+  const float r_out = 25.0f * s;
+  const float hw = 7.8f * s;
+  float dx = 0.0f;
+  float dy = 0.0f;
+  if (dir == IR_QS_DIR_UP) {
+    dx = 0.0f;
+    dy = -1.0f;
+  } else if (dir == IR_QS_DIR_RIGHT) {
+    dx = 1.0f;
+    dy = 0.0f;
+  } else if (dir == IR_QS_DIR_DOWN) {
+    dx = 0.0f;
+    dy = 1.0f;
+  } else {
+    dx = -1.0f;
+    dy = 0.0f;
+  }
+  const float px = -dy;
+  const float py = dx;
+
+  const float tip_x = cx + dx * r_tip;
+  const float tip_y = cy + dy * r_tip;
+  const float sh1_x = cx + dx * r_sh + px * hw;
+  const float sh1_y = cy + dy * r_sh + py * hw;
+  const float sh2_x = cx + dx * r_sh - px * hw;
+  const float sh2_y = cy + dy * r_sh - py * hw;
+  const float out1_x = cx + dx * r_out + px * hw;
+  const float out1_y = cy + dy * r_out + py * hw;
+  const float out2_x = cx + dx * r_out - px * hw;
+  const float out2_y = cy + dy * r_out - py * hw;
+
+  hud_color(color);
+  /* Triangle tip + two triangles forming the outer rectangular body. */
+  sgl_v2f(tip_x, tip_y);
+  sgl_v2f(sh1_x, sh1_y);
+  sgl_v2f(sh2_x, sh2_y);
+
+  sgl_v2f(sh1_x, sh1_y);
+  sgl_v2f(out1_x, out1_y);
+  sgl_v2f(out2_x, out2_y);
+
+  sgl_v2f(sh1_x, sh1_y);
+  sgl_v2f(out2_x, out2_y);
+  sgl_v2f(sh2_x, sh2_y);
+}
+
+static void hud_rect_soft_glow(float x, float y, float w, float h,
+                               float max_spread, IrRgba glow_col,
+                               float alpha_mul) {
+  if (alpha_mul <= 0.001f || glow_col.a == 0u) {
+    return;
+  }
+  static const int kLayers = 6;
+  for (int i = 1; i <= kLayers; ++i) {
+    const float t = (float)i / (float)kLayers;
+    const float pad = t * max_spread;
+    const float falloff = (1.0f - t) * (1.0f - t) * 0.42f;
+    const IrRgba col = hud_rgba_scale(glow_col, alpha_mul * falloff);
+    hud_rect_outline(x - pad, y - pad, w + pad * 2.0f, h + pad * 2.0f,
+                     max_spread / (float)kLayers + 0.9f, col);
+  }
+}
+
+static void qs_slot_rect(float cx, float cy, float s, int32_t dir, int32_t sub,
+                         float* out_x, float* out_y,
+                         float* out_w, float* out_h) {
+  const float bw = 140.0f * s;
+  const float bh = 70.0f * s;
+  const float gap = 8.0f * s;
+  const float arm_hx = 56.0f * s;
+  const float arm_vy = 61.0f * s;
+  float x = cx - bw * 0.5f;
+  float y = cy - bh * 0.5f;
+  if (dir == IR_QS_DIR_UP) {
+    x = cx - bw * 0.5f;
+    y = cy - arm_vy - bh - (float)sub * (bh + gap);
+  } else if (dir == IR_QS_DIR_DOWN) {
+    x = cx - bw * 0.5f;
+    y = cy + arm_vy + (float)sub * (bh + gap);
+  } else if (dir == IR_QS_DIR_RIGHT) {
+    x = cx + arm_hx + (float)sub * (bw + gap);
+    y = cy - bh * 0.5f;
+  } else {
+    x = cx - arm_hx - bw - (float)sub * (bw + gap);
+    y = cy - bh * 0.5f;
+  }
+  *out_x = x;
+  *out_y = y;
+  *out_w = bw;
+  *out_h = bh;
+}
+
+static void qs_draw_box_ammo(FONScontext* fons, int font_id, float s,
+                             float right_x, float baseline_y,
+                             const char* loaded, const char* reserve,
+                             IrRgba loaded_col, IrRgba reserve_col,
+                             float alpha_mul) {
+  fonsSetFont(fons, font_id);
+  fonsSetSize(fons, 18.0f * s);
+  const float res_w = fonsTextBounds(fons, 0.0f, 0.0f, reserve, NULL, NULL);
+  fonsSetSize(fons, 19.0f * s);
+  const float slash_w = fonsTextBounds(fons, 0.0f, 0.0f, "/", NULL, NULL);
+  const float res_x = right_x - res_w;
+  const float slash_x = res_x - 3.0f * s - slash_w * 0.5f;
+  const float loaded_x = slash_x - slash_w * 0.5f - 2.5f * s;
+
+  /* Crisp dark drop shadow. */
+  const float so = 1.2f * s;
+  fons_set_rgba_scaled(fons, IR_COLOR_HUD_AMMO_SHADOW, alpha_mul * 0.9f);
+  fonsSetSize(fons, 26.0f * s);
+  fonsSetAlign(fons, FONS_ALIGN_RIGHT | FONS_ALIGN_BASELINE);
+  fonsDrawText(fons, loaded_x + so, baseline_y + so, loaded, NULL);
+  fonsSetSize(fons, 19.0f * s);
+  fonsSetAlign(fons, FONS_ALIGN_CENTER | FONS_ALIGN_BASELINE);
+  fonsDrawText(fons, slash_x + so, baseline_y + so, "/", NULL);
+  fonsSetSize(fons, 18.0f * s);
+  fonsSetAlign(fons, FONS_ALIGN_LEFT | FONS_ALIGN_BASELINE);
+  fonsDrawText(fons, res_x + so, baseline_y + so, reserve, NULL);
+
+  /* Foreground digits. */
+  fonsSetSize(fons, 26.0f * s);
+  fonsSetAlign(fons, FONS_ALIGN_RIGHT | FONS_ALIGN_BASELINE);
+  fons_set_rgba_scaled(fons, loaded_col, alpha_mul);
+  fonsDrawText(fons, loaded_x, baseline_y, loaded, NULL);
+
+  fonsSetSize(fons, 19.0f * s);
+  fonsSetAlign(fons, FONS_ALIGN_CENTER | FONS_ALIGN_BASELINE);
+  fons_set_rgba_scaled(fons, reserve_col, alpha_mul);
+  fonsDrawText(fons, slash_x, baseline_y, "/", NULL);
+
+  fonsSetSize(fons, 18.0f * s);
+  fonsSetAlign(fons, FONS_ALIGN_LEFT | FONS_ALIGN_BASELINE);
+  fons_set_rgba_scaled(fons, reserve_col, alpha_mul);
+  fonsDrawText(fons, res_x, baseline_y, reserve, NULL);
+}
+
+void render_hud_draw_quick_switch(const AppState* state, FONScontext* fons,
+                                  int ammo_font_id) {
+  if (state == NULL || !render_hud_is_visible(state) ||
+      state->inventory_open || state->show_quit_modal ||
+      state->mode != IR_MODE_PLAY) {
+    return;
+  }
+  const IrQuickSwitchState* qs = &state->quick_switch;
+  const float alpha = ir_clampf(qs->alpha, 0.0f, 1.0f);
+  if (!qs->visible || alpha <= 0.001f) {
+    return;
+  }
+
+  const Re9HudLayout l = hud_compute_layout(&state->camera);
+  const float s = l.s;
+
+  /* Match exact RE9 1080p position (cx=1480, cy=640) while clamping cleanly
+     inside the viewport at compact resolutions. */
+  float cx = l.vw - 440.0f * s;
+  float cy = l.vh - 440.0f * s;
+  const float right_extent = 56.0f * s + 140.0f * s + 8.0f * s + 140.0f * s;
+  const float bottom_extent = 61.0f * s + 70.0f * s + 8.0f * s + 70.0f * s;
+  if (cx + right_extent > l.vw - 18.0f * s) {
+    cx = l.vw - 18.0f * s - right_extent;
+  }
+  if (cy + bottom_extent > l.vh - 54.0f * s) {
+    cy = l.vh - 54.0f * s - bottom_extent;
+  }
+
+  /* 1. Geometry pass: D-pad wedges + 7 slot panels + glows + borders. */
+  sgl_push_pipeline();
+  sgl_load_pipeline(re9_assets_alpha_pipeline());
+  sgl_disable_texture();
+  sgl_begin_triangles();
+
+  for (int32_t d = 0; d < IR_QS_DIR_COUNT; ++d) {
+    const IrRgba col = (d == qs->active_dir)
+                           ? hud_rgba_scale(IR_COLOR_QS_DPAD_LIT, alpha)
+                           : hud_rgba_scale(IR_COLOR_QS_DPAD_DIM, alpha);
+    hud_dpad_wedge(cx, cy, d, s, col);
+  }
+
+  for (int32_t d = 0; d < IR_QS_DIR_COUNT; ++d) {
+    const int32_t sub_count = (d == IR_QS_DIR_UP) ? 1 : IR_QS_SUB_COUNT;
+    for (int32_t sub = 0; sub < sub_count; ++sub) {
+      float bx = 0.0f;
+      float by = 0.0f;
+      float bw = 0.0f;
+      float bh = 0.0f;
+      qs_slot_rect(cx, cy, s, d, sub, &bx, &by, &bw, &bh);
+
+      const bool is_sel = (d == qs->active_dir && sub == qs->active_sub);
+      const bool is_sib = (d == qs->active_dir && sub != qs->active_sub);
+      const bool is_ghost = (d != qs->active_dir && sub == 1);
+
+      if (is_sel) {
+        hud_rect_soft_glow(bx, by, bw, bh, 11.0f * s,
+                           IR_COLOR_QS_BOX_SEL_GLOW, alpha);
+        hud_quad(bx, by, bw, bh, hud_rgba_scale(IR_COLOR_QS_BOX_SEL_BG, alpha));
+        hud_rect_outline(bx, by, bw, bh, 1.6f * s,
+                         hud_rgba_scale(IR_COLOR_QS_BOX_SEL_BORDER, alpha));
+      } else if (is_sib) {
+        hud_rect_soft_glow(bx, by, bw, bh, 8.0f * s,
+                           IR_COLOR_QS_BOX_SIB_GLOW, alpha);
+        hud_quad(bx, by, bw, bh, hud_rgba_scale(IR_COLOR_QS_BOX_SIB_BG, alpha));
+        hud_rect_outline(bx, by, bw, bh, 1.2f * s,
+                         hud_rgba_scale(IR_COLOR_QS_BOX_SIB_BORDER, alpha));
+      } else if (is_ghost) {
+        hud_quad(bx, by, bw, bh,
+                 hud_rgba_scale(IR_COLOR_QS_BOX_GHOST_BG, alpha));
+        hud_rect_outline(bx, by, bw, bh, 1.0f * s,
+                         hud_rgba_scale(IR_COLOR_QS_BOX_GHOST_BORDER, alpha));
+      } else {
+        hud_quad(bx, by, bw, bh, hud_rgba_scale(IR_COLOR_QS_BOX_BG, alpha));
+        hud_rect_outline(bx, by, bw, bh, 1.0f * s,
+                         hud_rgba_scale(IR_COLOR_QS_BOX_BORDER, alpha));
+      }
+    }
+  }
+
+  sgl_end();
+  sgl_pop_pipeline();
+
+  /* 2. Weapon / item silhouettes from official ui0100_weapons.png atlas. */
+  if (re9_assets_has_weapons_atlas()) {
+    const sg_view atlas = re9_assets_weapons_atlas_view();
+    for (int32_t d = 0; d < IR_QS_DIR_COUNT; ++d) {
+      const int32_t sub_count = (d == IR_QS_DIR_UP) ? 1 : IR_QS_SUB_COUNT;
+      for (int32_t sub = 0; sub < sub_count; ++sub) {
+        float bx = 0.0f;
+        float by = 0.0f;
+        float bw = 0.0f;
+        float bh = 0.0f;
+        qs_slot_rect(cx, cy, s, d, sub, &bx, &by, &bw, &bh);
+        const bool is_sel = (d == qs->active_dir && sub == qs->active_sub);
+        const bool is_ghost = (d != qs->active_dir && sub == 1);
+        const float icon_alpha =
+            is_sel ? alpha : (is_ghost ? alpha * 0.42f : alpha * 0.85f);
+
+        float u0 = 0.0f;
+        float v0 = 0.0f;
+        float u1 = 0.0f;
+        float v1 = 0.0f;
+        float aspect = 1.0f;
+        float max_w = 88.0f * s;
+        float max_h = 46.0f * s;
+        float icx = bx + bw * 0.5f;
+        float icy = by + bh * 0.5f;
+        bool has_icon = false;
+
+        if (d == IR_QS_DIR_UP && sub == 0) {
+          inventory_get_flashlight_hud_uv(&u0, &v0, &u1, &v1, &aspect);
+          max_w = 78.0f * s;
+          max_h = 22.0f * s;
+          has_icon = true;
+        } else {
+          const int32_t inv_idx = qs->slots[d][sub];
+          if (inv_idx >= 0 && (uint32_t)inv_idx < state->inventory.capacity &&
+              state->inventory.slots[inv_idx].occupied) {
+            const IrInvSlot* slot = &state->inventory.slots[inv_idx];
+            const IrItemDef* def = items_get_def(slot->def_id);
+            if (inventory_get_weapon_hud_uv(slot->def_id, &u0, &v0, &u1, &v1,
+                                            &aspect) && aspect > 0.0f) {
+              has_icon = true;
+              if (def != NULL && def->mag_capacity > 0u) {
+                /* Slightly above center so bottom-right ammo fits cleanly. */
+                max_w = 84.0f * s;
+                max_h = 38.0f * s;
+                icy = by + bh * 0.43f;
+              } else {
+                max_w = 78.0f * s;
+                max_h = 52.0f * s;
+              }
+            }
+          }
+        }
+
+        if (has_icon && aspect > 0.0f) {
+          float iw = max_w;
+          float ih = iw / aspect;
+          if (ih > max_h) {
+            ih = max_h;
+            iw = ih * aspect;
+          }
+          const float ix = icx - iw * 0.5f;
+          const float iy = icy - ih * 0.5f;
+          const float so = 1.4f * s;
+          const IrRgba base_tint =
+              (is_sel || (d == IR_QS_DIR_UP && qs->flashlight_on))
+                  ? IR_COLOR_QS_ICON_LIT
+                  : IR_COLOR_QS_ICON_DIM;
+          hud_textured_quad(
+              atlas, ix + so, iy + so, iw, ih, u0, v0, u1, v1,
+              hud_rgba_with_alpha(IR_COLOR_HUD_AMMO_SHADOW, 0.45f * icon_alpha));
+          hud_textured_quad(
+              atlas, ix, iy, iw, ih, u0, v0, u1, v1,
+              hud_rgba_scale(base_tint, icon_alpha));
+        }
+      }
+    }
+  }
+
+  /* 3. Ammo / quantity numbers in bottom-right of occupied slots. */
+  if (fons == NULL || ammo_font_id == FONS_INVALID) {
+    return;
+  }
+  for (int32_t d = 1; d < IR_QS_DIR_COUNT; ++d) {
+    for (int32_t sub = 0; sub < IR_QS_SUB_COUNT; ++sub) {
+      const int32_t inv_idx = qs->slots[d][sub];
+      if (inv_idx < 0 || (uint32_t)inv_idx >= state->inventory.capacity ||
+          !state->inventory.slots[inv_idx].occupied) {
+        continue;
+      }
+      const IrInvSlot* slot = &state->inventory.slots[inv_idx];
+      const IrItemDef* def = items_get_def(slot->def_id);
+      if (def == NULL) {
+        continue;
+      }
+      float bx = 0.0f;
+      float by = 0.0f;
+      float bw = 0.0f;
+      float bh = 0.0f;
+      qs_slot_rect(cx, cy, s, d, sub, &bx, &by, &bw, &bh);
+      const bool is_sel = (d == qs->active_dir && sub == qs->active_sub);
+      const bool is_ghost = (d != qs->active_dir && sub == 1);
+      const float txt_alpha =
+          is_sel ? alpha : (is_ghost ? alpha * 0.42f : alpha * 0.90f);
+
+      if (def->mag_capacity > 0u) {
+        const uint32_t reserve =
+            inventory_count_reserve_ammo(&state->inventory, slot->def_id);
+        char loaded_buf[16];
+        char reserve_buf[16];
+        snprintf(loaded_buf, sizeof(loaded_buf), "%u",
+                 (unsigned)slot->loaded_ammo);
+        snprintf(reserve_buf, sizeof(reserve_buf), "%u", (unsigned)reserve);
+        const IrRgba loaded_col =
+            hud_loaded_ammo_color(slot->loaded_ammo, def->mag_capacity);
+        qs_draw_box_ammo(fons, ammo_font_id, s,
+                         bx + bw - 10.0f * s, by + bh - 6.0f * s,
+                         loaded_buf, reserve_buf, loaded_col,
+                         IR_COLOR_HUD_AMMO_RESERVE, txt_alpha);
+      } else if (def->max_stack > 1u) {
+        char qty_buf[16];
+        snprintf(qty_buf, sizeof(qty_buf), "%u", (unsigned)slot->quantity);
+        const float qx = bx + bw * 0.5f + 22.0f * s;
+        const float qy = by + bh - 7.0f * s;
+        fonsSetFont(fons, ammo_font_id);
+        fonsSetSize(fons, 24.0f * s);
+        fonsSetAlign(fons, FONS_ALIGN_LEFT | FONS_ALIGN_BASELINE);
+        fons_set_rgba_scaled(fons, IR_COLOR_HUD_AMMO_SHADOW, txt_alpha * 0.9f);
+        fonsDrawText(fons, qx + 1.2f * s, qy + 1.2f * s, qty_buf, NULL);
+        fons_set_rgba_scaled(fons, IR_COLOR_HUD_AMMO_OK, txt_alpha);
+        fonsDrawText(fons, qx, qy, qty_buf, NULL);
+      }
+    }
   }
 }

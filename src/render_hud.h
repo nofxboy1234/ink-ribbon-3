@@ -28,6 +28,10 @@ void render_hud_draw(const AppState* state, FONScontext* fons, int font_id);
 void render_hud_draw_weapon_ammo(const AppState* state, FONScontext* fons,
                                  int ammo_font_id);
 
+/* Draw the official RE9 quick-weapon-switch cross overlay. */
+void render_hud_draw_quick_switch(const AppState* state, FONScontext* fons,
+                                  int ammo_font_id);
+
 /* True when the full RE9 HUD is visible (hidden when ImGui debug editor is open). */
 bool render_hud_is_visible(const AppState* state);
 

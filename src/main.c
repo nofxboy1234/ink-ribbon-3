@@ -219,10 +219,68 @@ static void aim_reset_state(IrAimState* aim) {
   aim->shot_dir_y = 0.0f;
   aim->recoil_offset = 0.0f;
   aim->recoil_rot_offset = 0.0f;
+  aim->reloading = false;
+  aim->reload_timer = 0.0f;
+  aim->reload_duration = 0.0f;
+  aim->auto_reload_delay = 0.0f;
+}
+
+static void weapon_hud_wake(IrWeaponHudState* hud) {
+  if (hud == NULL) {
+    return;
+  }
+  if (!hud->showing) {
+    hud->showing = true;
+    hud->show_elapsed = 0.0f;
+    hud->primary_alpha = 0.0f;
+    hud->sub_alpha = 0.0f;
+  } else if (hud->hold_timer <= 0.0f) {
+    hud->show_elapsed = hud->primary_alpha * 0.14f;
+  }
+  hud->hold_timer = 3.1f;
+}
+
+static void aim_cancel_reload(AppState* state) {
+  if (state == NULL) {
+    return;
+  }
+  state->aim.reloading = false;
+  state->aim.reload_timer = 0.0f;
+  state->aim.reload_duration = 0.0f;
+  state->aim.auto_reload_delay = 0.0f;
+}
+
+static bool aim_try_reload(AppState* state) {
+  if (state == NULL || !state->map_loaded || state->mode != IR_MODE_PLAY ||
+      state->inventory_open || state->show_quit_modal) {
+    return false;
+  }
+  IrAimState* aim = &state->aim;
+  weapon_hud_wake(&state->weapon_hud);
+  if (aim->reloading || aim->shot_anim_active) {
+    return false;
+  }
+  if (!inventory_can_reload_equipped(&state->inventory)) {
+    return false;
+  }
+  const IrInvSlot* wep = inventory_get_equipped_weapon(&state->inventory);
+  if (wep == NULL) {
+    return false;
+  }
+  aim->reloading = true;
+  aim->reload_duration = inventory_get_weapon_reload_time(wep->def_id);
+  aim->reload_timer = aim->reload_duration;
+  aim->auto_reload_delay = 0.0f;
+  aim->active = false;
+  state->player.running = false;
+  return true;
 }
 
 static void aim_begin(AppState* state, float mouse_x, float mouse_y) {
   if (state == NULL || !state->map_loaded) {
+    return;
+  }
+  if (state->aim.reloading) {
     return;
   }
   if (inventory_get_equipped_weapon(&state->inventory) == NULL) {
@@ -253,11 +311,26 @@ static void aim_try_fire(AppState* state) {
     return;
   }
   IrAimState* aim = &state->aim;
-  if (!aim->active || aim->shot_anim_active || aim->shoot_lock_timer > 0.0f) {
+  if (!aim->active || aim->shot_anim_active || aim->shoot_lock_timer > 0.0f ||
+      aim->reloading) {
     return;
   }
   if (!inventory_fire_equipped_weapon(&state->inventory)) {
+    /* Dry-fire on 0 bullets with reserve available immediately triggers
+       automatic reload (matches reference/bullets-and-reloading.mp4). */
+    if (inventory_can_reload_equipped(&state->inventory)) {
+      (void)aim_try_reload(state);
+    } else {
+      weapon_hud_wake(&state->weapon_hud);
+    }
     return;
+  }
+  const IrInvSlot* wep = inventory_get_equipped_weapon(&state->inventory);
+  if (wep != NULL && wep->loaded_ammo == 0u &&
+      inventory_can_reload_equipped(&state->inventory)) {
+    aim->auto_reload_delay = 0.85f;
+  } else {
+    aim->auto_reload_delay = 0.0f;
   }
   float px = 0.0f;
   float py = 0.0f;
@@ -316,9 +389,26 @@ static void aim_update(AppState* state, float dt) {
   if (!aim_allowed) {
     g_input.aim_held = false;
     aim->active = false;
+    aim_cancel_reload(state);
     if (!aim->shot_anim_active) {
       aim->alpha = ir_maxf(0.0f, aim->alpha - dt * 14.0f);
     }
+  }
+
+  if (aim->reloading) {
+    aim->active = false;
+    aim->alpha = ir_maxf(0.0f, aim->alpha - dt * 14.0f);
+    aim->recoil_rot_offset = 0.0f;
+    aim->reload_timer -= dt;
+    if (aim->reload_timer <= 0.0f) {
+      aim->reloading = false;
+      aim->reload_timer = 0.0f;
+      aim->reload_duration = 0.0f;
+      aim->auto_reload_delay = 0.0f;
+      (void)inventory_reload_equipped_weapon(&state->inventory);
+      aim->reaim_cooldown = 0.08f;
+    }
+    return;
   }
 
   if (aim->shot_anim_active) {
@@ -385,6 +475,19 @@ static void aim_update(AppState* state, float dt) {
   }
 
   aim->recoil_rot_offset = 0.0f;
+  if (aim->auto_reload_delay > 0.0f) {
+    if (!inventory_can_reload_equipped(&state->inventory)) {
+      aim->auto_reload_delay = 0.0f;
+    } else {
+      aim->auto_reload_delay -= dt;
+      if (aim->auto_reload_delay <= 0.0f) {
+        aim->auto_reload_delay = 0.0f;
+        if (aim_try_reload(state)) {
+          return;
+        }
+      }
+    }
+  }
   if (aim->reaim_cooldown > 0.0f) {
     aim->reaim_cooldown -= dt;
     if (aim->reaim_cooldown < 0.0f) {
@@ -516,19 +619,10 @@ static void weapon_hud_update(AppState* state, float dt) {
 
   const bool active = g_input.aim_held || state->aim.active ||
                       state->aim.shot_anim_active ||
-                      state->aim.flash_timer > 0.0f;
+                      state->aim.flash_timer > 0.0f ||
+                      state->aim.reloading;
   if (active || changed) {
-    if (!hud->showing) {
-      hud->showing = true;
-      hud->show_elapsed = 0.0f;
-      hud->primary_alpha = 0.0f;
-      hud->sub_alpha = 0.0f;
-    } else if (hud->hold_timer <= 0.0f) {
-      /* Re-triggering mid-fade-out: resume from the current primary opacity
-         so the staggered fade-in never snaps forward in a single frame. */
-      hud->show_elapsed = hud->primary_alpha * 0.14f;
-    }
-    hud->hold_timer = 3.1f;
+    weapon_hud_wake(hud);
   }
 
   if (!hud->showing) {
@@ -562,13 +656,92 @@ static void weapon_hud_update(AppState* state, float dt) {
   }
 }
 
+static void quick_switch_reset(IrQuickSwitchState* qs) {
+  if (qs == NULL) {
+    return;
+  }
+  for (int32_t d = 0; d < IR_QS_DIR_COUNT; ++d) {
+    for (int32_t s = 0; s < IR_QS_SUB_COUNT; ++s) {
+      qs->slots[d][s] = -1;
+    }
+  }
+  qs->active_dir = IR_QS_DIR_RIGHT;
+  qs->active_sub = 0;
+  qs->flashlight_on = true;
+  qs->visible = false;
+  qs->alpha = 0.0f;
+  qs->hold_timer = 0.0f;
+}
+
+static void quick_switch_press(AppState* state, int32_t dir) {
+  if (state == NULL || state->mode != IR_MODE_PLAY ||
+      state->inventory_open || state->show_quit_modal || state->debug_open) {
+    return;
+  }
+  IrQuickSwitchState* qs = &state->quick_switch;
+  const IrInvSlot* prev_wep = inventory_get_equipped_weapon(&state->inventory);
+  const uint16_t prev_def = prev_wep != NULL ? prev_wep->def_id : 0xFFFFu;
+
+  const bool was_open = qs->visible && qs->alpha > 0.05f;
+  (void)inventory_quick_switch_step(&state->inventory, qs->slots, was_open,
+                                    &qs->active_dir, &qs->active_sub, dir,
+                                    &qs->flashlight_on);
+  qs->visible = true;
+  qs->hold_timer = 2.0f;
+
+  const IrInvSlot* cur_wep = inventory_get_equipped_weapon(&state->inventory);
+  const uint16_t cur_def = cur_wep != NULL ? cur_wep->def_id : 0xFFFFu;
+  if (cur_def != prev_def) {
+    aim_cancel_reload(state);
+  }
+  weapon_hud_wake(&state->weapon_hud);
+}
+
+static void quick_switch_update(AppState* state, float dt) {
+  if (state == NULL) {
+    return;
+  }
+  IrQuickSwitchState* qs = &state->quick_switch;
+  inventory_sync_quick_slots(&state->inventory, qs->slots);
+
+  const bool hidden =
+      state->inventory_open || state->show_quit_modal || state->debug_open ||
+      !render_hud_is_visible(state) || state->mode != IR_MODE_PLAY ||
+      g_input.aim_held || state->aim.active;
+  if (hidden) {
+    qs->visible = false;
+    qs->alpha = 0.0f;
+    qs->hold_timer = 0.0f;
+    return;
+  }
+  if (!qs->visible) {
+    return;
+  }
+  if (!(dt > 0.0f)) {
+    dt = 0.0f;
+  }
+  if (qs->hold_timer > 0.0f) {
+    qs->alpha = ir_minf(1.0f, qs->alpha + dt / 0.10f);
+    qs->hold_timer -= dt;
+    if (qs->hold_timer < 0.0f) {
+      qs->hold_timer = 0.0f;
+    }
+  } else {
+    qs->alpha = ir_maxf(0.0f, qs->alpha - dt / 0.18f);
+    if (qs->alpha <= 0.0f) {
+      qs->alpha = 0.0f;
+      qs->visible = false;
+    }
+  }
+}
+
 static void prewarm_weapon_hud_font(FONScontext* fons, int font_id) {
   if (fons == NULL || font_id == FONS_INVALID) {
     return;
   }
   static const char kGlyphs[] = "0123456789/ \xE2\x88\x9E";
   static const float kPrewarmSizes[] = {
-    12.1f, 13.2f, 18.7f, 19.8f, 22.0f, 24.0f, 34.0f, 36.0f
+    12.1f, 13.2f, 15.0f, 18.0f, 18.7f, 19.8f, 22.0f, 24.0f, 26.0f, 34.0f, 36.0f
   };
   fonsSetFont(fons, font_id);
   fonsSetAlign(fons, FONS_ALIGN_LEFT | FONS_ALIGN_BASELINE);
@@ -607,7 +780,8 @@ static void fixed_step(AppState* state) {
     state->player.running = false;
   }
   if (ix != 0.0f || iy != 0.0f) {
-    if (g_input.run_held && !aiming_now && !g_input.aim_held) {
+    if (g_input.run_held && !aiming_now && !g_input.aim_held &&
+        !state->aim.reloading) {
       player_latch_run(&state->player);
     }
     state->camera.follow_player = true;
@@ -859,6 +1033,8 @@ static void init(void) {
     g_state.dpi_scale = 1.0f;
   }
   weapon_hud_reset(&g_state.weapon_hud);
+  quick_switch_reset(&g_state.quick_switch);
+  inventory_sync_quick_slots(&g_state.inventory, g_state.quick_switch.slots);
   weapon_hud_snapshot(&g_state, &g_weapon_hud_last_def,
                       &g_weapon_hud_last_loaded, &g_weapon_hud_last_reserve);
   plan_mode_reset(&g_state.plan);
@@ -953,6 +1129,7 @@ static void frame(void) {
   inventory_tick(&state->inventory, frame_dt);
   aim_update(state, frame_dt);
   weapon_hud_update(state, frame_dt);
+  quick_switch_update(state, frame_dt);
 
   if (state->saved_toast_timer > 0.0f) {
     state->saved_toast_timer -= frame_dt;
@@ -1086,6 +1263,7 @@ static void frame(void) {
     render_map_draw(state, g_fons, g_ui_font);
     render_hud_draw(state, g_fons, g_ui_font);
     render_hud_draw_weapon_ammo(state, g_fons, g_ammo_font);
+    render_hud_draw_quick_switch(state, g_fons, g_ammo_font);
     render_map_draw_overlay(state, g_fons, g_ui_font);
   }
   if (g_fons) {
@@ -1367,6 +1545,11 @@ static void event(const sapp_event* ev) {
           }
           break;
         case SAPP_KEYCODE_R:
+          if (g_state.mode == IR_MODE_PLAY && !g_state.inventory_open &&
+              !modal_open) {
+            (void)aim_try_reload(&g_state);
+          }
+          break;
         case SAPP_KEYCODE_HOME:
           if (g_state.map_loaded &&
               g_state.active_floor != g_state.player.floor_id &&
@@ -1377,13 +1560,23 @@ static void event(const sapp_event* ev) {
                               g_state.player.x, g_state.player.y);
           break;
         case SAPP_KEYCODE_UP:
+          quick_switch_press(&g_state, IR_QS_DIR_UP);
+          break;
+        case SAPP_KEYCODE_RIGHT:
+          quick_switch_press(&g_state, IR_QS_DIR_RIGHT);
+          break;
+        case SAPP_KEYCODE_DOWN:
+          quick_switch_press(&g_state, IR_QS_DIR_DOWN);
+          break;
+        case SAPP_KEYCODE_LEFT:
+          quick_switch_press(&g_state, IR_QS_DIR_LEFT);
+          break;
         case SAPP_KEYCODE_PAGE_UP:
         case SAPP_KEYCODE_RIGHT_BRACKET:
           if (!g_state.inventory_open) {
             select_floor_step(&g_state, 1);
           }
           break;
-        case SAPP_KEYCODE_DOWN:
         case SAPP_KEYCODE_PAGE_DOWN:
         case SAPP_KEYCODE_LEFT_BRACKET:
           if (!g_state.inventory_open) {
@@ -1500,6 +1693,17 @@ static void event(const sapp_event* ev) {
         g_input.last_x = mouse_x;
         g_input.last_y = mouse_y;
       }
+    }
+  } else if (ev->type == SAPP_EVENTTYPE_MOUSE_DOWN &&
+             ev->mouse_button == SAPP_MOUSEBUTTON_MIDDLE) {
+    if (!imgui_blocks_mouse && !g_state.inventory_open && !modal_open) {
+      if (g_state.map_loaded &&
+          g_state.active_floor != g_state.player.floor_id &&
+          g_state.player.floor_id < g_state.map.floor_count) {
+        app_state_select_floor(&g_state, g_state.player.floor_id);
+      }
+      camera_reset_smooth(&g_state.camera, true,
+                          g_state.player.x, g_state.player.y);
     }
   } else if (ev->type == SAPP_EVENTTYPE_MOUSE_DOWN &&
              ev->mouse_button == SAPP_MOUSEBUTTON_RIGHT) {

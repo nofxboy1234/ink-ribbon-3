@@ -68,6 +68,7 @@ _Static_assert(sizeof(IrRgba) == 4, "IrRgba must stay tightly packed");
 
 /* Official RE9 bottom-right weapon & ammo HUD palette. */
 #define IR_COLOR_HUD_AMMO_OK        IR_RGBA(236, 242, 244, 255)
+#define IR_COLOR_HUD_AMMO_FULL      IR_RGBA(178, 236, 188, 255)
 #define IR_COLOR_HUD_AMMO_EMPTY     IR_RGBA(228, 74, 85, 255)
 #define IR_COLOR_HUD_AMMO_RESERVE   IR_RGBA(146, 150, 152, 255)
 #define IR_COLOR_HUD_AMMO_SHADOW    IR_RGBA(0, 0, 0, 210)
@@ -78,6 +79,23 @@ _Static_assert(sizeof(IrRgba) == 4, "IrRgba must stay tightly packed");
 #define IR_COLOR_HUD_KNIFE_TINT     IR_RGBA(242, 245, 245, 255)
 #define IR_COLOR_HUD_DIVIDER_TINT   IR_RGBA(145, 150, 148, 215)
 #define IR_COLOR_HUD_WEAPON_TINT    IR_RGBA(245, 247, 250, 255)
+#define IR_COLOR_HUD_RELOAD_ICON    IR_RGBA(224, 232, 236, 215)
+
+/* Official RE9 quick-weapon-switch cross palette (measured from quick-weapon-switch.mp4). */
+#define IR_COLOR_QS_BOX_BG           IR_RGBA(20, 21, 25, 210)
+#define IR_COLOR_QS_BOX_BORDER       IR_RGBA(92, 95, 102, 185)
+#define IR_COLOR_QS_BOX_SEL_BG       IR_RGBA(92, 95, 102, 188)
+#define IR_COLOR_QS_BOX_SEL_BORDER   IR_RGBA(236, 240, 244, 245)
+#define IR_COLOR_QS_BOX_SEL_GLOW     IR_RGBA(232, 236, 242, 168)
+#define IR_COLOR_QS_BOX_SIB_BG       IR_RGBA(44, 46, 52, 188)
+#define IR_COLOR_QS_BOX_SIB_BORDER   IR_RGBA(170, 175, 184, 190)
+#define IR_COLOR_QS_BOX_SIB_GLOW     IR_RGBA(214, 220, 228, 95)
+#define IR_COLOR_QS_BOX_GHOST_BG     IR_RGBA(18, 20, 24, 42)
+#define IR_COLOR_QS_BOX_GHOST_BORDER IR_RGBA(115, 120, 128, 62)
+#define IR_COLOR_QS_DPAD_DIM         IR_RGBA(38, 40, 44, 220)
+#define IR_COLOR_QS_DPAD_LIT         IR_RGBA(140, 144, 150, 240)
+#define IR_COLOR_QS_ICON_DIM         IR_RGBA(198, 202, 208, 195)
+#define IR_COLOR_QS_ICON_LIT         IR_RGBA(245, 248, 250, 255)
 
 /* Authentic RE9 Map Screen frame & HUD palette. */
 #define IR_COLOR_RE9_SURROUND      IR_RGBA(8, 9, 11, 238)

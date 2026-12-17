@@ -9,14 +9,19 @@
 
 /*
   Player radius: 4.0 world units (diameter 8.0 = half of a standard 16-unit
-  doorway). Walk & Run speeds measured directly from reference/in-game-map.mp4
-  (Grace crossing 149.93 world units between Central Hall West & East doors):
-    Walk: 19.5 world units/sec (~1.90 m/s, ~7.9s)
-    Run:  31.3 world units/sec (~3.05 m/s, ~4.85s)
+  doorway). Original baseline speeds measured directly from
+  reference/in-game-map.mp4 (Grace crossing 149.93 world units between
+  Central Hall West & East doors):
+    Walk baseline: 19.5 world units/sec (~1.90 m/s, ~7.9s)
+    Run  baseline: 31.3 world units/sec (~3.05 m/s, ~4.85s)
+  Active speeds are scaled +50% (1.5x) from those measured baselines.
 */
 #define IR_PLAYER_RADIUS 4.0f
-#define IR_PLAYER_WALK_SPEED 19.5f
-#define IR_PLAYER_RUN_SPEED 31.3f
+#define IR_PLAYER_WALK_SPEED_BASE 19.5f
+#define IR_PLAYER_RUN_SPEED_BASE 31.3f
+#define IR_PLAYER_SPEED_SCALE 1.5f
+#define IR_PLAYER_WALK_SPEED (IR_PLAYER_WALK_SPEED_BASE * IR_PLAYER_SPEED_SCALE)
+#define IR_PLAYER_RUN_SPEED (IR_PLAYER_RUN_SPEED_BASE * IR_PLAYER_SPEED_SCALE)
 
 typedef struct IrPlayer {
   float x;

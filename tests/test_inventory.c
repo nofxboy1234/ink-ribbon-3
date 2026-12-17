@@ -309,6 +309,108 @@ static void test_weapon_hud_uv(void) {
                                      NULL, NULL, NULL, NULL, NULL));
   CHECK(!inventory_get_weapon_hud_uv((uint16_t)65000u,
                                      NULL, NULL, NULL, NULL, NULL));
+  CHECK(inventory_get_weapon_hud_uv(IR_ITEM_EMPTY_BOTTLE,
+                                    NULL, NULL, NULL, NULL, &aspect));
+  CHECK(aspect > 0.0f);
+  float fl_u0 = 0.0f;
+  float fl_v0 = 0.0f;
+  float fl_u1 = 0.0f;
+  float fl_v1 = 0.0f;
+  float fl_aspect = 0.0f;
+  inventory_get_flashlight_hud_uv(&fl_u0, &fl_v0, &fl_u1, &fl_v1, &fl_aspect);
+  CHECK(fl_u1 > fl_u0 && fl_v1 > fl_v0 && fl_aspect > 3.0f);
+}
+
+static void test_reload_and_quick_switch(void) {
+  IrInventory inv;
+  inventory_init(&inv);
+  CHECK(inventory_add_item(&inv, IR_ITEM_REQUIEM, 1u));
+  CHECK(inventory_select_equipped_weapon(&inv, 0));
+  CHECK(inv.slots[0].loaded_ammo == 5u);
+  /* Full magazine cannot reload even when reserve exists. */
+  CHECK(inventory_add_item(&inv, IR_ITEM_127X55MM_AMMO, 2u));
+  CHECK(!inventory_can_reload_equipped(&inv));
+  CHECK(!inventory_reload_equipped_weapon(&inv));
+
+  /* Empty all 5 rounds, then auto/manual reload loads the 2 spare rounds. */
+  for (int i = 0; i < 5; ++i) {
+    CHECK(inventory_fire_equipped_weapon(&inv));
+  }
+  CHECK(!inventory_fire_equipped_weapon(&inv));
+  CHECK(inv.slots[0].loaded_ammo == 0u);
+  CHECK(inventory_can_reload_equipped(&inv));
+  CHECK(inventory_reload_equipped_weapon(&inv));
+  CHECK(inv.slots[0].loaded_ammo == 2u);
+  CHECK(inventory_count_reserve_ammo(&inv, IR_ITEM_REQUIEM) == 0u);
+  CHECK(!inventory_can_reload_equipped(&inv));
+
+  /* Multi-slot reserve refill tops up magazine to full and leaves remainder. */
+  CHECK(inventory_add_item(&inv, IR_ITEM_127X55MM_AMMO, 12u));
+  CHECK(inventory_add_item(&inv, IR_ITEM_127X55MM_AMMO, 4u));
+  CHECK(inventory_count_reserve_ammo(&inv, IR_ITEM_REQUIEM) == 16u);
+  CHECK(inventory_reload_equipped_weapon(&inv));
+  CHECK(inv.slots[0].loaded_ammo == 5u);
+  CHECK(inventory_count_reserve_ammo(&inv, IR_ITEM_REQUIEM) == 13u);
+
+  /* Quick-switch slot mapping & double-tap stepping on each arm. */
+  IrInventory qs_inv;
+  inventory_init(&qs_inv);
+  CHECK(inventory_add_item(&qs_inv, IR_ITEM_REQUIEM, 1u));      /* slot 0 -> Right[0] */
+  CHECK(inventory_add_item(&qs_inv, IR_ITEM_MSBG_500, 1u));     /* slot 1 -> Right[1] */
+  CHECK(inventory_add_item(&qs_inv, IR_ITEM_S_AND_S_M232, 1u)); /* slot 2 -> Down[0] */
+  CHECK(inventory_add_item(&qs_inv, IR_ITEM_B934, 1u));         /* slot 3 -> Down[1] */
+  CHECK(inventory_add_item(&qs_inv, IR_ITEM_EMPTY_BOTTLE, 1u)); /* slot 4 -> Left[0] */
+  CHECK(inventory_add_item(&qs_inv, IR_ITEM_HAND_GRENADE, 2u)); /* slot 5 -> Left[1] */
+
+  int32_t qslots[IR_QS_DIR_COUNT][IR_QS_SUB_COUNT];
+  for (int d = 0; d < IR_QS_DIR_COUNT; ++d) {
+    qslots[d][0] = -1;
+    qslots[d][1] = -1;
+  }
+  inventory_sync_quick_slots(&qs_inv, qslots);
+  CHECK(qslots[IR_QS_DIR_RIGHT][0] == 0);
+  CHECK(qslots[IR_QS_DIR_RIGHT][1] == 1);
+  CHECK(qslots[IR_QS_DIR_DOWN][0] == 2);
+  CHECK(qslots[IR_QS_DIR_DOWN][1] == 3);
+  CHECK(qslots[IR_QS_DIR_LEFT][0] == 4);
+  CHECK(qslots[IR_QS_DIR_LEFT][1] == 5);
+
+  int32_t dir = IR_QS_DIR_RIGHT;
+  int32_t sub = 0;
+  bool fl = true;
+  /* Press Right while closed -> selects Right[0] (Requiem). */
+  CHECK(inventory_quick_switch_step(&qs_inv, qslots, false, &dir, &sub,
+                                    IR_QS_DIR_RIGHT, &fl));
+  CHECK(dir == IR_QS_DIR_RIGHT && sub == 0);
+  CHECK(inventory_get_equipped_weapon(&qs_inv)->def_id == IR_ITEM_REQUIEM);
+  /* Press Right a second time while open -> selects Right[1] (MSBG 500). */
+  CHECK(inventory_quick_switch_step(&qs_inv, qslots, true, &dir, &sub,
+                                    IR_QS_DIR_RIGHT, &fl));
+  CHECK(dir == IR_QS_DIR_RIGHT && sub == 1);
+  CHECK(inventory_get_equipped_weapon(&qs_inv)->def_id == IR_ITEM_MSBG_500);
+  /* Press Left once -> selects Left[0] (Empty Bottle), then Left again -> Left[1] (Hand Grenade). */
+  CHECK(inventory_quick_switch_step(&qs_inv, qslots, true, &dir, &sub,
+                                    IR_QS_DIR_LEFT, &fl));
+  CHECK(dir == IR_QS_DIR_LEFT && sub == 0);
+  CHECK(inventory_get_equipped_weapon(&qs_inv)->def_id == IR_ITEM_EMPTY_BOTTLE);
+  CHECK(inventory_quick_switch_step(&qs_inv, qslots, true, &dir, &sub,
+                                    IR_QS_DIR_LEFT, &fl));
+  CHECK(dir == IR_QS_DIR_LEFT && sub == 1);
+  CHECK(inventory_get_equipped_weapon(&qs_inv)->def_id == IR_ITEM_HAND_GRENADE);
+  /* Press Down twice -> S&S M232 then B934. */
+  CHECK(inventory_quick_switch_step(&qs_inv, qslots, true, &dir, &sub,
+                                    IR_QS_DIR_DOWN, &fl));
+  CHECK(dir == IR_QS_DIR_DOWN && sub == 0);
+  CHECK(inventory_get_equipped_weapon(&qs_inv)->def_id == IR_ITEM_S_AND_S_M232);
+  CHECK(inventory_quick_switch_step(&qs_inv, qslots, true, &dir, &sub,
+                                    IR_QS_DIR_DOWN, &fl));
+  CHECK(dir == IR_QS_DIR_DOWN && sub == 1);
+  CHECK(inventory_get_equipped_weapon(&qs_inv)->def_id == IR_ITEM_B934);
+  /* Press Up -> selects Up[0] and toggles flashlight without unequipping gun. */
+  CHECK(!inventory_quick_switch_step(&qs_inv, qslots, true, &dir, &sub,
+                                     IR_QS_DIR_UP, &fl));
+  CHECK(dir == IR_QS_DIR_UP && sub == 0 && !fl);
+  CHECK(inventory_get_equipped_weapon(&qs_inv)->def_id == IR_ITEM_B934);
 }
 
 int main(void) {
@@ -318,6 +420,7 @@ int main(void) {
   test_map_pickup();
   test_reserve_ammo_helpers();
   test_weapon_hud_uv();
+  test_reload_and_quick_switch();
   if (g_failures != 0) {
     printf("test_inventory: %d check(s) failed\n", g_failures);
     return 1;

@@ -391,6 +391,54 @@ bool inventory_equip_slot(IrInventory* inv, int32_t slot_idx) {
   return true;
 }
 
+static bool inv_is_quick_equippable(const IrItemDef* def) {
+  if (def == NULL) {
+    return false;
+  }
+  return def->category == IR_ITEM_CAT_WEAPON ||
+         def->id == (uint16_t)IR_ITEM_EMPTY_BOTTLE;
+}
+
+static uint16_t inv_ammo_def_for_weapon(uint16_t weapon_def_id) {
+  switch (weapon_def_id) {
+    case IR_ITEM_REQUIEM:
+      return (uint16_t)IR_ITEM_127X55MM_AMMO;
+    case IR_ITEM_B934:
+    case IR_ITEM_S_AND_S_M232:
+      return (uint16_t)IR_ITEM_HANDGUN_AMMO;
+    case IR_ITEM_MSBG_500:
+      return (uint16_t)IR_ITEM_SHOTGUN_SHELLS;
+    case IR_ITEM_CLASSIC_70:
+      return (uint16_t)IR_ITEM_RIFLE_AMMO;
+    default:
+      return 0xFFFFu;
+  }
+}
+
+bool inventory_select_equipped_weapon(IrInventory* inv, int32_t slot_idx) {
+  if (!inv_valid_occupied(inv, slot_idx)) {
+    return false;
+  }
+  IrInvSlot* s = &inv->slots[slot_idx];
+  const IrItemDef* def = items_get_def(s->def_id);
+  if (!inv_is_quick_equippable(def)) {
+    return false;
+  }
+  const uint32_t limit = inv->capacity < IR_INV_MAX_SLOTS
+                             ? inv->capacity
+                             : IR_INV_MAX_SLOTS;
+  for (uint32_t i = 0; i < limit; ++i) {
+    if (inv->slots[i].occupied && inv->slots[i].equipped) {
+      const IrItemDef* other = items_get_def(inv->slots[i].def_id);
+      if (inv_is_quick_equippable(other)) {
+        inv->slots[i].equipped = false;
+      }
+    }
+  }
+  s->equipped = true;
+  return true;
+}
+
 const IrInvSlot* inventory_get_equipped_weapon(const IrInventory* inv) {
   if (inv == NULL) {
     return NULL;
@@ -399,7 +447,7 @@ const IrInvSlot* inventory_get_equipped_weapon(const IrInventory* inv) {
     const IrInvSlot* s = &inv->slots[i];
     if (s->occupied && s->equipped) {
       const IrItemDef* def = items_get_def(s->def_id);
-      if (def != NULL && def->category == IR_ITEM_CAT_WEAPON) {
+      if (inv_is_quick_equippable(def)) {
         return s;
       }
     }
@@ -428,25 +476,93 @@ bool inventory_fire_equipped_weapon(IrInventory* inv) {
   return false;
 }
 
+bool inventory_can_reload_equipped(const IrInventory* inv) {
+  const IrInvSlot* wep = inventory_get_equipped_weapon(inv);
+  if (wep == NULL) {
+    return false;
+  }
+  const IrItemDef* def = items_get_def(wep->def_id);
+  if (def == NULL || def->mag_capacity == 0u ||
+      wep->loaded_ammo >= def->mag_capacity) {
+    return false;
+  }
+  return inventory_count_reserve_ammo(inv, wep->def_id) > 0u;
+}
+
+bool inventory_reload_equipped_weapon(IrInventory* inv) {
+  if (inv == NULL) {
+    return false;
+  }
+  const uint32_t limit = inv->capacity < IR_INV_MAX_SLOTS
+                             ? inv->capacity
+                             : IR_INV_MAX_SLOTS;
+  IrInvSlot* wep = NULL;
+  for (uint32_t i = 0; i < limit; ++i) {
+    IrInvSlot* s = &inv->slots[i];
+    if (s->occupied && s->equipped) {
+      const IrItemDef* d = items_get_def(s->def_id);
+      if (inv_is_quick_equippable(d)) {
+        wep = s;
+        break;
+      }
+    }
+  }
+  if (wep == NULL) {
+    return false;
+  }
+  const IrItemDef* def = items_get_def(wep->def_id);
+  if (def == NULL || def->mag_capacity == 0u ||
+      wep->loaded_ammo >= def->mag_capacity) {
+    return false;
+  }
+  const uint16_t ammo_def_id = inv_ammo_def_for_weapon(wep->def_id);
+  if (ammo_def_id == 0xFFFFu) {
+    return false;
+  }
+
+  uint16_t need = (uint16_t)(def->mag_capacity - wep->loaded_ammo);
+  uint16_t loaded_now = 0u;
+  for (uint32_t i = 0; i < limit && need > 0u; ++i) {
+    IrInvSlot* s = &inv->slots[i];
+    if (!s->occupied || s->def_id != ammo_def_id || s->quantity == 0u) {
+      continue;
+    }
+    const uint16_t take = s->quantity < need ? s->quantity : need;
+    wep->loaded_ammo = (uint16_t)(wep->loaded_ammo + take);
+    loaded_now = (uint16_t)(loaded_now + take);
+    need = (uint16_t)(need - take);
+    if (s->quantity > take) {
+      s->quantity = (uint16_t)(s->quantity - take);
+    } else {
+      inv_clear_slot(s);
+    }
+  }
+  return loaded_now > 0u;
+}
+
+float inventory_get_weapon_reload_time(uint16_t weapon_def_id) {
+  switch (weapon_def_id) {
+    case IR_ITEM_REQUIEM:
+      return 2.4f;
+    case IR_ITEM_B934:
+    case IR_ITEM_S_AND_S_M232:
+      return 1.6f;
+    case IR_ITEM_MSBG_500:
+    case IR_ITEM_CLASSIC_70:
+      return 2.1f;
+    default:
+      return 1.8f;
+  }
+}
+
 uint32_t inventory_count_reserve_ammo(const IrInventory* inv,
                                       uint16_t weapon_def_id) {
   if (inv == NULL) {
     return 0u;
   }
-  uint16_t ammo_def_id = 0u;
-  switch (weapon_def_id) {
-    case IR_ITEM_REQUIEM:
-      ammo_def_id = (uint16_t)IR_ITEM_127X55MM_AMMO;
-      break;
-    case IR_ITEM_B934:
-    case IR_ITEM_S_AND_S_M232:
-      ammo_def_id = (uint16_t)IR_ITEM_HANDGUN_AMMO;
-      break;
-    case IR_ITEM_MSBG_500:
-      ammo_def_id = (uint16_t)IR_ITEM_SHOTGUN_SHELLS;
-      break;
-    default:
-      return 0u;
+  const uint16_t ammo_def_id = inv_ammo_def_for_weapon(weapon_def_id);
+  if (ammo_def_id == 0xFFFFu) {
+    return 0u;
   }
   const uint32_t limit = inv->capacity < IR_INV_MAX_SLOTS
                              ? inv->capacity
@@ -499,6 +615,69 @@ bool inventory_get_weapon_hud_uv(uint16_t weapon_def_id,
       a_v1 = 0.680664f;
       aspect = 2.774f;
       break;
+    case IR_ITEM_CLASSIC_70:
+      a_u0 = 0.504395f;
+      a_v0 = 0.711426f;
+      a_u1 = 0.620605f;
+      a_v1 = 0.731934f;
+      aspect = 5.667f;
+      break;
+    case IR_ITEM_HAND_GRENADE:
+      a_u0 = 0.019043f;
+      a_v0 = 0.758789f;
+      a_u1 = 0.047852f;
+      a_v1 = 0.802246f;
+      aspect = 0.663f;
+      break;
+    case IR_ITEM_MOLOTOV_COCKTAIL:
+      a_u0 = 0.086914f;
+      a_v0 = 0.752441f;
+      a_u1 = 0.106934f;
+      a_v1 = 0.809082f;
+      aspect = 0.353f;
+      break;
+    case IR_ITEM_EMPTY_BOTTLE:
+      a_u0 = 0.145508f;
+      a_v0 = 0.755859f;
+      a_u1 = 0.167969f;
+      a_v1 = 0.808594f;
+      aspect = 0.426f;
+      break;
+    case IR_ITEM_HUNTING_KNIFE:
+      a_u0 = 0.257812f;
+      a_v0 = 0.757324f;
+      a_u1 = 0.305176f;
+      a_v1 = 0.806152f;
+      aspect = 0.970f;
+      break;
+    case IR_ITEM_BOTTLE_OF_ACID:
+      a_u0 = 0.333008f;
+      a_v0 = 0.753418f;
+      a_u1 = 0.355469f;
+      a_v1 = 0.808594f;
+      aspect = 0.407f;
+      break;
+    case IR_ITEM_MAKESHIFT_KNIFE:
+      a_u0 = 0.634277f;
+      a_v0 = 0.758301f;
+      a_u1 = 0.677246f;
+      a_v1 = 0.803711f;
+      aspect = 0.946f;
+      break;
+    case IR_ITEM_FIRE_AXE:
+      a_u0 = 0.438965f;
+      a_v0 = 0.939941f;
+      a_u1 = 0.498535f;
+      a_v1 = 0.997559f;
+      aspect = 1.034f;
+      break;
+    case IR_ITEM_HEMOLYTIC_INJECTOR:
+      a_u0 = 0.522949f;
+      a_v0 = 0.129395f;
+      a_u1 = 0.540039f;
+      a_v1 = 0.182617f;
+      aspect = 0.321f;
+      break;
     default:
       return false;
   }
@@ -518,6 +697,160 @@ bool inventory_get_weapon_hud_uv(uint16_t weapon_def_id,
     *out_aspect = aspect;
   }
   return true;
+}
+
+void inventory_get_flashlight_hud_uv(float* u0, float* v0,
+                                     float* u1, float* v1,
+                                     float* out_aspect) {
+  if (u0 != NULL) {
+    *u0 = 0.253418f;
+  }
+  if (v0 != NULL) {
+    *v0 = 0.148926f;
+  }
+  if (u1 != NULL) {
+    *u1 = 0.308594f;
+  }
+  if (v1 != NULL) {
+    *v1 = 0.163086f;
+  }
+  if (out_aspect != NULL) {
+    *out_aspect = 3.897f;
+  }
+}
+
+static int32_t inv_preferred_quick_arm(uint16_t def_id) {
+  /* Matches RE9 quick-weapon-switch.mp4 default arm grouping:
+     Right: heavy/primary firearms (Requiem, MSBG 500, Classic 70)
+     Down:  handguns (S&S M232, B934)
+     Left:  throwables & sub-weapons (Empty Bottle, Molotov, Grenade, etc.) */
+  switch (def_id) {
+    case IR_ITEM_REQUIEM:
+    case IR_ITEM_MSBG_500:
+    case IR_ITEM_CLASSIC_70:
+      return IR_QS_DIR_RIGHT;
+    case IR_ITEM_S_AND_S_M232:
+    case IR_ITEM_B934:
+      return IR_QS_DIR_DOWN;
+    default:
+      return IR_QS_DIR_LEFT;
+  }
+}
+
+void inventory_sync_quick_slots(
+    const IrInventory* inv,
+    int32_t quick_slots[IR_QS_DIR_COUNT][IR_QS_SUB_COUNT]) {
+  if (quick_slots == NULL) {
+    return;
+  }
+  /* Up arm is reserved for the built-in Flashlight slot. */
+  quick_slots[IR_QS_DIR_UP][0] = -1;
+  quick_slots[IR_QS_DIR_UP][1] = -1;
+
+  if (inv == NULL) {
+    for (int32_t d = 1; d < IR_QS_DIR_COUNT; ++d) {
+      quick_slots[d][0] = -1;
+      quick_slots[d][1] = -1;
+    }
+    return;
+  }
+
+  const uint32_t limit = inv->capacity < IR_INV_MAX_SLOTS
+                             ? inv->capacity
+                             : IR_INV_MAX_SLOTS;
+  bool claimed[IR_INV_MAX_SLOTS];
+  memset(claimed, 0, sizeof(claimed));
+
+  /* Validate existing assignments (keep stable order if still valid). */
+  for (int32_t d = 1; d < IR_QS_DIR_COUNT; ++d) {
+    for (int32_t sub = 0; sub < IR_QS_SUB_COUNT; ++sub) {
+      const int32_t idx = quick_slots[d][sub];
+      if (idx < 0 || (uint32_t)idx >= limit || !inv->slots[idx].occupied ||
+          claimed[idx] ||
+          !inv_is_quick_equippable(items_get_def(inv->slots[idx].def_id))) {
+        quick_slots[d][sub] = -1;
+      } else {
+        claimed[idx] = true;
+      }
+    }
+    /* Compact outer slot inward if inner slot became empty. */
+    if (quick_slots[d][0] < 0 && quick_slots[d][1] >= 0) {
+      quick_slots[d][0] = quick_slots[d][1];
+      quick_slots[d][1] = -1;
+    }
+  }
+
+  /* Auto-assign any newly acquired weapons/throwables into their preferred arm,
+     or overflow into the next open arm slot if the preferred arm is full. */
+  static const int32_t kArmOrder[3] = {
+    IR_QS_DIR_RIGHT, IR_QS_DIR_DOWN, IR_QS_DIR_LEFT
+  };
+  for (uint32_t i = 0; i < limit; ++i) {
+    if (claimed[i] || !inv->slots[i].occupied) {
+      continue;
+    }
+    const IrItemDef* def = items_get_def(inv->slots[i].def_id);
+    if (!inv_is_quick_equippable(def)) {
+      continue;
+    }
+    const int32_t pref = inv_preferred_quick_arm(inv->slots[i].def_id);
+    bool placed = false;
+    for (int32_t sub = 0; sub < IR_QS_SUB_COUNT; ++sub) {
+      if (quick_slots[pref][sub] < 0) {
+        quick_slots[pref][sub] = (int32_t)i;
+        claimed[i] = true;
+        placed = true;
+        break;
+      }
+    }
+    if (!placed) {
+      for (int32_t a = 0; a < 3 && !placed; ++a) {
+        const int32_t arm = kArmOrder[a];
+        for (int32_t sub = 0; sub < IR_QS_SUB_COUNT; ++sub) {
+          if (quick_slots[arm][sub] < 0) {
+            quick_slots[arm][sub] = (int32_t)i;
+            claimed[i] = true;
+            placed = true;
+            break;
+          }
+        }
+      }
+    }
+  }
+}
+
+bool inventory_quick_switch_step(
+    IrInventory* inv,
+    int32_t quick_slots[IR_QS_DIR_COUNT][IR_QS_SUB_COUNT],
+    bool was_open, int32_t* active_dir, int32_t* active_sub,
+    int32_t pressed_dir, bool* flashlight_on) {
+  if (quick_slots == NULL || active_dir == NULL || active_sub == NULL ||
+      pressed_dir < 0 || pressed_dir >= IR_QS_DIR_COUNT) {
+    return false;
+  }
+  inventory_sync_quick_slots(inv, quick_slots);
+
+  if (!was_open || *active_dir != pressed_dir) {
+    *active_dir = pressed_dir;
+    *active_sub = 0;
+  } else if (pressed_dir == IR_QS_DIR_UP) {
+    *active_sub = 0;
+  } else {
+    *active_sub = (*active_sub == 0) ? 1 : 0;
+  }
+
+  if (pressed_dir == IR_QS_DIR_UP) {
+    if (flashlight_on != NULL) {
+      *flashlight_on = !(*flashlight_on);
+    }
+    return false;
+  }
+
+  const int32_t slot_idx = quick_slots[*active_dir][*active_sub];
+  if (inv != NULL && slot_idx >= 0) {
+    return inventory_select_equipped_weapon(inv, slot_idx);
+  }
+  return false;
 }
 
 typedef enum CombineKind {

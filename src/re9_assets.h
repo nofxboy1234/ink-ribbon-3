@@ -44,6 +44,9 @@ sg_view re9_assets_hud_divider_view(void);
 bool re9_assets_has_hud_knife(void);
 sg_view re9_assets_hud_knife_view(void);
 
+bool re9_assets_has_hud_atlas(void);
+sg_view re9_assets_hud_atlas_view(void);
+
 sg_sampler re9_assets_sampler(void);
 sgl_pipeline re9_assets_alpha_pipeline(void);
 

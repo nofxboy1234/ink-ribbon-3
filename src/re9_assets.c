@@ -29,6 +29,7 @@ typedef struct Re9AssetsState {
   Re9Tex weapons_atlas;
   Re9Tex hud_divider;
   Re9Tex hud_knife;
+  Re9Tex hud_atlas;
 } Re9AssetsState;
 
 static Re9AssetsState g_re9;
@@ -203,6 +204,13 @@ bool re9_assets_init(void) {
   (void)load_tex_candidates(&g_re9.hud_knife, knife_paths, 2u,
                             "re9-hud-knife-kotetsu");
 
+  static const char* const hud_atlas_paths[2] = {
+    "assets/re9/sprites/ui2020_hud.png",
+    "../assets/re9/sprites/ui2020_hud.png",
+  };
+  (void)load_tex_candidates(&g_re9.hud_atlas, hud_atlas_paths, 2u,
+                            "re9-hud-ui2020-atlas");
+
   g_re9.initialized = true;
   return g_re9.floors[1].ready;
 }
@@ -223,6 +231,7 @@ void re9_assets_shutdown(void) {
   destroy_tex(&g_re9.weapons_atlas);
   destroy_tex(&g_re9.hud_divider);
   destroy_tex(&g_re9.hud_knife);
+  destroy_tex(&g_re9.hud_atlas);
   sgl_destroy_pipeline(g_re9.alpha_pip);
   sg_destroy_sampler(g_re9.sampler);
   g_re9.initialized = false;
@@ -306,6 +315,14 @@ bool re9_assets_has_hud_knife(void) {
 
 sg_view re9_assets_hud_knife_view(void) {
   return g_re9.hud_knife.view;
+}
+
+bool re9_assets_has_hud_atlas(void) {
+  return g_re9.initialized && g_re9.hud_atlas.ready;
+}
+
+sg_view re9_assets_hud_atlas_view(void) {
+  return g_re9.hud_atlas.view;
 }
 
 sg_sampler re9_assets_sampler(void) {

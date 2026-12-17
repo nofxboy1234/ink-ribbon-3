@@ -12,6 +12,16 @@
 #define IR_INV_MAX_ROWS 6u
 #define IR_INV_MAX_SLOTS (IR_INV_COLS * IR_INV_MAX_ROWS)
 
+/* Quick-weapon-switch D-pad arm indices (matching RE9 cross layout). */
+enum {
+  IR_QS_DIR_UP = 0,
+  IR_QS_DIR_RIGHT = 1,
+  IR_QS_DIR_DOWN = 2,
+  IR_QS_DIR_LEFT = 3,
+  IR_QS_DIR_COUNT = 4,
+  IR_QS_SUB_COUNT = 2
+};
+
 typedef struct IrInvSlot {
   bool occupied;
   uint16_t def_id;
@@ -62,14 +72,28 @@ uint32_t inventory_used_slots(const IrInventory* inv);
 /* Authentic Resident Evil Requiem inventory actions. */
 bool inventory_use_slot(IrInventory* inv, int32_t slot_idx);
 bool inventory_equip_slot(IrInventory* inv, int32_t slot_idx);
+bool inventory_select_equipped_weapon(IrInventory* inv, int32_t slot_idx);
 const IrInvSlot* inventory_get_equipped_weapon(const IrInventory* inv);
 bool inventory_fire_equipped_weapon(IrInventory* inv);
+bool inventory_can_reload_equipped(const IrInventory* inv);
+bool inventory_reload_equipped_weapon(IrInventory* inv);
+float inventory_get_weapon_reload_time(uint16_t weapon_def_id);
 uint32_t inventory_count_reserve_ammo(const IrInventory* inv,
                                       uint16_t weapon_def_id);
 bool inventory_get_weapon_hud_uv(uint16_t weapon_def_id,
                                  float* u0, float* v0,
                                  float* u1, float* v1,
                                  float* out_aspect);
+void inventory_get_flashlight_hud_uv(float* u0, float* v0,
+                                     float* u1, float* v1,
+                                     float* out_aspect);
+void inventory_sync_quick_slots(const IrInventory* inv,
+                                int32_t quick_slots[IR_QS_DIR_COUNT][IR_QS_SUB_COUNT]);
+bool inventory_quick_switch_step(
+    IrInventory* inv,
+    int32_t quick_slots[IR_QS_DIR_COUNT][IR_QS_SUB_COUNT],
+    bool was_open, int32_t* active_dir, int32_t* active_sub,
+    int32_t pressed_dir, bool* flashlight_on);
 bool inventory_can_combine(const IrInventory* inv, int32_t slot_a,
                            int32_t slot_b, const char** out_preview);
 bool inventory_combine_slots(IrInventory* inv, int32_t slot_a, int32_t slot_b);
