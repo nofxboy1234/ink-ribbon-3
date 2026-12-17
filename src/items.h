@@ -5,8 +5,8 @@
 #include <stdint.h>
 
 #define IR_MAP_ITEM_MAX 320u
-#define IR_ITEM_PICKUP_RADIUS 14.0f
-#define IR_ITEM_REVEAL_RADIUS 25.2f
+#define IR_ITEM_PICKUP_RADIUS 17.5f
+#define IR_ITEM_REVEAL_RADIUS 37.8f
 
 typedef enum IrItemCategory {
   IR_ITEM_CAT_RECOVERY = 0,
