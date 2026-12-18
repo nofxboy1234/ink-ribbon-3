@@ -426,94 +426,110 @@ SHUTTERS_DEF = [
 #   Player triggers transition when v >= 0.80 and moving along (q3 - q0).
 STAIR_PAIRS_DEF = [
     # 1. Central Hall West Stair: 1F <-> 2F
+    # Transitions happen on the north mezzanine landing (y=412..442):
+    # 1F -> 2F walking WEST across x=732, 2F -> 1F walking EAST across x=738.
     {
         "a": {
             "key": "1F:central_w", "floor": "1F", "target": "2F",
-            "quad": [(708, 434), (728, 434), (728, 480), (708, 480)],
-            "exit": (718, 504), "exit_dir": (0.0, 1.0), "treads": 10,
+            "quad": [(748, 412), (748, 442), (728, 442), (728, 412)],
+            "exit": (731.0, 427.0), "exit_dir": (-1.0, 0.0), "treads": 10,
         },
         "b": {
             "key": "2F:central_w", "floor": "2F", "target": "1F",
-            "quad": [(728, 484), (708, 484), (708, 432), (728, 432)],
-            "exit": (718, 418), "exit_dir": (0.0, -1.0), "treads": 10,
+            "quad": [(722, 412), (722, 442), (742, 442), (742, 412)],
+            "exit": (739.0, 427.0), "exit_dir": (1.0, 0.0), "treads": 10,
         },
     },
     # 2. Central Hall East Stair: 1F <-> 2F
+    # Mirror symmetric: 1F -> 2F walking EAST across x=860,
+    # 2F -> 1F walking WEST across x=854.
     {
         "a": {
             "key": "1F:central_e", "floor": "1F", "target": "2F",
-            "quad": [(847, 434), (867, 434), (867, 480), (847, 480)],
-            "exit": (857, 504), "exit_dir": (0.0, 1.0), "treads": 10,
+            "quad": [(844, 412), (844, 442), (864, 442), (864, 412)],
+            "exit": (861.0, 427.0), "exit_dir": (1.0, 0.0), "treads": 10,
         },
         "b": {
             "key": "2F:central_e", "floor": "2F", "target": "1F",
-            "quad": [(867, 484), (847, 484), (847, 432), (867, 432)],
-            "exit": (857, 418), "exit_dir": (0.0, -1.0), "treads": 10,
+            "quad": [(870, 412), (870, 442), (850, 442), (850, 412)],
+            "exit": (853.0, 427.0), "exit_dir": (-1.0, 0.0), "treads": 10,
         },
     },
     # 3. NW Stairway (Lower): 1F <-> 2F
+    # On the EAST flight (x=319.5..339.5): 1F -> 2F walking SOUTH across y=196,
+    # 2F -> 1F walking NORTH across y=193.
     {
         "a": {
             "key": "1F:nw_up", "floor": "1F", "target": "2F",
-            "quad": [(316, 174), (338, 174), (338, 198), (316, 198)],
-            "exit": (327, 250), "exit_dir": (0.0, 1.0), "treads": 8,
+            "quad": [(319.5, 172), (339.5, 172), (339.5, 202), (319.5, 202)],
+            "exit": (329.5, 197.0), "exit_dir": (0.0, 1.0), "treads": 12,
         },
         "b": {
             "key": "2F:nw_down", "floor": "2F", "target": "1F",
-            "quad": [(338, 234), (316, 234), (316, 188), (338, 188)],
-            "exit": (308, 174), "exit_dir": (-1.0, 0.0), "treads": 10,
+            "quad": [(319.5, 213), (339.5, 213), (339.5, 188), (319.5, 188)],
+            "exit": (329.5, 192.0), "exit_dir": (0.0, -1.0), "treads": 10,
         },
     },
     # 4. NW Stairway (Upper): 2F <-> 3F
+    # On 2F the north landing east side (x=319.5..339.5) transitions SOUTH across
+    # y=183 (just before the y=187.5 barrier); 3F transitions NORTH across y=183.
+    # 3F quad extends to y=177 (walkable top at y=178) for clean radius clearance.
     {
         "a": {
             "key": "2F:nw_up", "floor": "2F", "target": "3F",
-            "quad": [(310, 234), (290, 234), (290, 186), (310, 186)],
-            "exit": (327, 252), "exit_dir": (0.0, 1.0), "treads": 10,
+            "quad": [(319.5, 175), (339.5, 175), (339.5, 185), (319.5, 185)],
+            "exit": (329.5, 183.5), "exit_dir": (0.0, 1.0), "treads": 10,
         },
         "b": {
             "key": "3F:nw_down", "floor": "3F", "target": "2F",
-            "quad": [(338, 234), (316, 234), (316, 186), (338, 186)],
-            "exit": (300, 252), "exit_dir": (0.0, 1.0), "treads": 10,
+            "quad": [(319.5, 207), (339.5, 207), (339.5, 177), (319.5, 177)],
+            "exit": (329.5, 182.5), "exit_dir": (0.0, -1.0), "treads": 10,
         },
     },
     # 5. SW Stairway: 1F <-> 2F
+    # On the EAST flight (x=348..365) inside the overlap band between the 1F
+    # y=667 wall and the 2F y=681 wall: 1F -> 2F walking NORTH across y=673.5,
+    # 2F -> 1F walking SOUTH across y=675.5.
     {
         "a": {
             "key": "1F:sw_up", "floor": "1F", "target": "2F",
-            "quad": [(318, 634), (338, 634), (338, 680), (318, 680)],
-            "exit": (340, 618), "exit_dir": (0.0, -1.0), "treads": 10,
+            "quad": [(348, 693.5), (365, 693.5), (365, 668.5), (348, 668.5)],
+            "exit": (356.5, 673.0), "exit_dir": (0.0, -1.0), "treads": 10,
         },
         "b": {
             "key": "2F:sw_down", "floor": "2F", "target": "1F",
-            "quad": [(344, 634), (366, 634), (366, 678), (344, 678)],
-            "exit": (352, 622), "exit_dir": (1.0, 0.0), "treads": 10,
+            "quad": [(348, 655.5), (365, 655.5), (365, 680.5), (348, 680.5)],
+            "exit": (356.5, 676.0), "exit_dir": (0.0, 1.0), "treads": 10,
         },
     },
     # 6. East Wing SE Stairway: 1F <-> 2F (centered x=1350.5)
+    # 1F -> 2F walking SOUTH down the flight across y=564,
+    # 2F -> 1F walking NORTH up the flight across y=558.
     {
         "a": {
             "key": "1F:east_se", "floor": "1F", "target": "2F",
-            "quad": [(1340, 536), (1361, 536), (1361, 596), (1340, 596)],
-            "exit": (1350, 620), "exit_dir": (0.0, 1.0), "treads": 10,
+            "quad": [(1341, 548), (1360, 548), (1360, 568), (1341, 568)],
+            "exit": (1350.5, 565.0), "exit_dir": (0.0, 1.0), "treads": 10,
         },
         "b": {
             "key": "2F:east_se", "floor": "2F", "target": "1F",
-            "quad": [(1361, 594), (1340, 594), (1340, 534), (1361, 534)],
-            "exit": (1330, 520), "exit_dir": (-1.0, 0.0), "treads": 10,
+            "quad": [(1341, 574), (1360, 574), (1360, 554), (1341, 554)],
+            "exit": (1350.5, 557.0), "exit_dir": (0.0, -1.0), "treads": 10,
         },
     },
     # 7. South / Rehabilitation Ward Stairway: 1F <-> 2F (y=825)
+    # Overlap x=1002..1030, y=820..840: 1F -> 2F walking WEST across x=1014,
+    # 2F -> 1F walking EAST across x=1018.
     {
         "a": {
             "key": "1F:south_rehab", "floor": "1F", "target": "2F",
-            "quad": [(1044, 816), (1044, 836), (1004, 836), (1004, 816)],
-            "exit": (972, 825), "exit_dir": (-1.0, 0.0), "treads": 9,
+            "quad": [(1030, 820), (1030, 840), (1010, 840), (1010, 820)],
+            "exit": (1013.0, 830.0), "exit_dir": (-1.0, 0.0), "treads": 9,
         },
         "b": {
             "key": "2F:south_rehab", "floor": "2F", "target": "1F",
-            "quad": [(988, 836), (988, 816), (1026, 816), (1026, 836)],
-            "exit": (1052, 825), "exit_dir": (1.0, 0.0), "treads": 9,
+            "quad": [(1002, 820), (1002, 840), (1022, 840), (1022, 820)],
+            "exit": (1019.0, 830.0), "exit_dir": (1.0, 0.0), "treads": 9,
         },
     },
 ]
@@ -769,7 +785,7 @@ EXTRA_RE9_DOORS = [
     {"floor": "1F", "name": "CentralHall_EastDouble", "x": 877.0, "y": 536.5, "orient": "V", "double": True},
     {"floor": "1F", "name": "EastWing_WaitingRoom", "x": 1002.5, "y": 536.5, "orient": "V"},
     {"floor": "1F", "name": "WaitingRoom_North", "x": 1128.0, "y": 486.5, "orient": "H"},
-    {"floor": "1F", "name": "BloodLab_South", "x": 1192.0, "y": 404.0, "orient": "H"},
+    {"floor": "1F", "name": "BloodLab_NW", "x": 1196.5, "y": 286.0, "orient": "V"},
     {"floor": "1F", "name": "BloodLab_NE", "x": 1248.5, "y": 374.0, "orient": "V"},
     {"floor": "1F", "name": "WaitingRoom_East", "x": 1180.5, "y": 546.5, "orient": "V"},
     {"floor": "1F", "name": "Parlor_North", "x": 648.5, "y": 436.0, "orient": "H"},
@@ -854,6 +870,11 @@ OPEN_ARCHWAYS_DEF = {
         (1338.0, 598.0, 1362.0, 608.0, True),
         # South Rehab stair landing entry on 1F (keep inside fill so no floating outer wall!)
         (1004.0, 814.0, 1058.0, 836.0, True),
+        # Central Hall 1F north mezzanine landings (overlap 2F stair transitions)
+        (712.0, 412.0, 748.0, 442.0, False),
+        (846.0, 412.0, 882.0, 442.0, False),
+        # South Rehab stair overlapping horizontal flight (x=1002..1030, y=820..840)
+        (1002.0, 820.0, 1030.0, 840.0, False),
     ],
     "2F": [
         # Central Hall 2F west-to-south open balcony archway
@@ -866,6 +887,11 @@ OPEN_ARCHWAYS_DEF = {
         (1338.0, 598.0, 1362.0, 608.0, True),
         # South Rehab stair landing entry on 2F (keep inside fill so no floating outer wall!)
         (966.0, 814.0, 1024.0, 836.0, True),
+        # Central Hall 2F north mezzanine landings (overlap 1F stair transitions)
+        (712.0, 412.0, 748.0, 442.0, False),
+        (846.0, 412.0, 882.0, 442.0, False),
+        # South Rehab stair overlapping horizontal flight (x=1002..1030, y=820..840)
+        (1002.0, 820.0, 1030.0, 840.0, False),
     ],
     "3F": [
         # Attic to East Attic room doorway
@@ -900,6 +926,13 @@ def build_floor_walk_and_doors(fl: str, fid: int, raw_doors: list):
       ys = [p[1] for p in qs]
       carve_rect_2x(walk, fa, min(xs) + 1.0, min(ys) + 1.0,
                     max(xs) - 1.0, max(ys) - 1.0, require_fill=False)
+
+  # Solid 2F NW stairway barrier on the east side at y=187.5..189.0 (north face
+  # at y=187.5), sealing the 2F north landing (y<=187.5) from the 2F east
+  # flight (y>=189.0) used by the 1F <-> 2F transition. Keeps the west flight
+  # and north landing loop intact while preventing a direct crossing.
+  if fl == "2F":
+    walk[187 * 2 + 1 : 189 * 2, 315 * 2 : 345 * 2] = False
 
   for pp in PORTAL_PAIRS_DEF:
     for side in (pp["a"], pp["b"]):

@@ -193,18 +193,19 @@ static const IrStair* find_stair(const IrMap* map, uint8_t floor_id,
 
 static void test_stair_railings(void) {
   /* Straight stair railing (1F Central Hall West flight). */
-  const IrStair* straight = find_stair(&g_map, 1u, STAIR_STRAIGHT, 708.0f, 434.0f);
+  const IrStair* straight = find_stair(&g_map, 1u, STAIR_STRAIGHT, 748.0f, 412.0f);
   CHECK(straight != NULL);
-  const float mid_x = (straight->quad_x[0] + straight->quad_x[1] +
-                       straight->quad_x[2] + straight->quad_x[3]) * 0.25f;
-  const float mid_y = (straight->quad_y[0] + straight->quad_y[1] +
-                       straight->quad_y[2] + straight->quad_y[3]) * 0.25f;
-  IrPlayer p = make_player(mid_x, mid_y, 1u);
+  /* The 1F outer west straight flight sits below the north landing
+     transition zone; verify its west wall still stops leftward movement. */
+  const float start_x = straight->quad_x[3];
+  const float start_y = 460.0f;
+  IrPlayer p = make_player(start_x, start_y, 1u);
   p.vx = -140.0f;
   bool changed = false;
   CHECK(!move_for(&g_map, &p, 90, &changed));
-  CHECK(p.x >= straight->quad_x[0] - 4.0f);
-  CHECK(p.x < mid_x);
+  CHECK(p.floor_id == 1u);
+  CHECK(p.x >= 716.0f);
+  CHECK(p.x < start_x);
 }
 
 static void test_shutters(void) {
@@ -348,9 +349,9 @@ static void test_real_stair_transitions(void) {
     IrVec2 pos = ir_v2(0.0f, 0.0f);
     IrVec2 dir = ir_v2(0.0f, 1.0f);
     bool found_start = false;
-    const float t_tries[5] = { 0.90f, 0.95f, 0.87f, 0.98f, 0.93f };
     const float lane_tries[5] = { 0.50f, 0.38f, 0.62f, 0.28f, 0.72f };
-    for (int ti = 0; ti < 5 && !found_start; ++ti) {
+    for (int ti = 0; ti < 17 && !found_start; ++ti) {
+      const float t = 0.82f + 0.01f * (float)ti;
       for (int li = 0; li < 5 && !found_start; ++li) {
         IrVec2 cand;
         IrVec2 cdir;
@@ -361,7 +362,7 @@ static void test_real_stair_transitions(void) {
           const IrVec2 e1 = ir_v2_sub(q1, q0);
           const IrVec2 e2 = ir_v2_sub(q3, q0);
           cand = ir_v2_add(q0, ir_v2_add(ir_v2_scale(e1, lane_tries[li]),
-                                         ir_v2_scale(e2, t_tries[ti])));
+                                         ir_v2_scale(e2, t)));
           const IrVec2 progress_n = ir_v2_normalize(e2);
           const IrVec2 exit_n = ir_v2_normalize(ir_v2(st->exit_dir_x,
                                                       st->exit_dir_y));
@@ -375,7 +376,7 @@ static void test_real_stair_transitions(void) {
                           (st->arc_outer_r - st->arc_inner_r) * lane_tries[li];
           const float angle = st->arc_angle_start +
                               (st->arc_angle_end - st->arc_angle_start) *
-                                  t_tries[ti];
+                                  t;
           cand = ir_v2(st->arc_cx + cosf(angle) * r,
                        st->arc_cy + sinf(angle) * r);
           const float sign = st->arc_angle_end >= st->arc_angle_start ? 1.0f
@@ -400,12 +401,12 @@ static void test_real_stair_transitions(void) {
         const IrVec2 e1 = ir_v2_sub(q1, q0);
         const IrVec2 e2 = ir_v2_sub(q3, q0);
         pos = ir_v2_add(q0, ir_v2_add(ir_v2_scale(e1, 0.5f),
-                                      ir_v2_scale(e2, 0.90f)));
+                                      ir_v2_scale(e2, 0.82f)));
         dir = ir_v2_normalize(e2);
       } else {
         const float r = (st->arc_inner_r + st->arc_outer_r) * 0.5f;
         const float angle = st->arc_angle_start +
-                            (st->arc_angle_end - st->arc_angle_start) * 0.90f;
+                            (st->arc_angle_end - st->arc_angle_start) * 0.82f;
         pos = ir_v2(st->arc_cx + cosf(angle) * r,
                     st->arc_cy + sinf(angle) * r);
         const float sign = st->arc_angle_end >= st->arc_angle_start ? 1.0f
@@ -414,27 +415,46 @@ static void test_real_stair_transitions(void) {
       }
     }
     IrPlayer p = make_player(pos.x, pos.y, st->floor_id);
+    p.heading = atan2f(dir.y, dir.x);
     p.vx = dir.x * 120.0f;
     p.vy = dir.y * 120.0f;
+    const float pre_x = pos.x;
+    const float pre_y = pos.y;
+    const float pre_heading = p.heading;
+    const float pre_vx = p.vx;
+    const float pre_vy = p.vy;
     bool changed = false;
     collision_move_player(&g_map, &p, TEST_DT, &changed);
     CHECK(changed);
     CHECK(p.floor_id == st->target_floor_id);
     CHECK(collision_circle_clear(&g_map, p.floor_id, p.x, p.y, p.radius, 0.0f));
-    if (fabsf(p.x - st->exit_x) > 7.0f || fabsf(p.y - st->exit_y) > 7.0f) {
-      printf("stair land shifted id=%u target=%u exit=(%.2f,%.2f) got=(%.2f,%.2f)\n",
-             (unsigned)st->id, st->target_floor_id, st->exit_x, st->exit_y, p.x, p.y);
+    /* Absolute position is preserved (no teleport to exit_x/exit_y). */
+    const float move_d = hypotf(p.x - pre_x, p.y - pre_y);
+    if (move_d > 2.0f) {
+      printf("stair moved too far id=%u target=%u pre=(%.2f,%.2f) "
+             "got=(%.2f,%.2f) d=%.2f\n",
+             (unsigned)st->id, st->target_floor_id, pre_x, pre_y, p.x, p.y,
+             move_d);
     }
-    CHECK(fabsf(p.x - st->exit_x) <= 7.0f);
-    CHECK(fabsf(p.y - st->exit_y) <= 7.0f);
-    const float heading_dot = cosf(p.heading) * st->exit_dir_x +
-                              sinf(p.heading) * st->exit_dir_y;
-    CHECK(heading_dot > 0.999f);
-    CHECK(p.vx == 0.0f && p.vy == 0.0f);
+    CHECK(move_d <= 2.0f);
+    /* Heading and velocity are preserved continuously across the floor edge. */
+    CHECK(fabsf(p.heading - pre_heading) < 1.0e-4f);
+    CHECK(fabsf(p.vx - pre_vx) < 1.0e-3f);
+    CHECK(fabsf(p.vy - pre_vy) < 1.0e-3f);
     CHECK(p.transition_cooldown > 0.0f);
+    CHECK(p.transition_cooldown <= 0.80f);
 
-    /* Must not immediately bounce back to the previous floor. */
-    for (int tick = 0; tick < 240; ++tick) {
+    /* Continued forward motion during the cooldown window must not bounce. */
+    for (int tick = 0; tick < 30; ++tick) {
+      bool bounce = false;
+      collision_move_player(&g_map, &p, TEST_DT, &bounce);
+      CHECK(!bounce);
+      CHECK(p.floor_id == st->target_floor_id);
+    }
+    /* Standing on the target landing after stopping must not re-trigger. */
+    p.vx = 0.0f;
+    p.vy = 0.0f;
+    for (int tick = 0; tick < 180; ++tick) {
       bool bounce = false;
       collision_move_player(&g_map, &p, TEST_DT, &bounce);
       CHECK(!bounce);

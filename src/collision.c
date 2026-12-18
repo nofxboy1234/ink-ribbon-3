@@ -9,7 +9,7 @@
 #define IR_COLLISION_ITERATIONS 4
 #define IR_SUBSTEP_RADIUS_FRACTION 0.25f
 #define IR_STAIR_TRIGGER_PROGRESS 0.80f
-#define IR_STAIR_COOLDOWN 1.35f
+#define IR_STAIR_COOLDOWN 0.55f
 #define IR_PORTAL_COOLDOWN 1.50f
 
 #define IR_GRID_W 128
@@ -706,27 +706,28 @@ void collision_find_landing(const IrMap* map, uint8_t target_floor,
 
 static void apply_stair_transition(const IrMap* map, IrPlayer* player,
                                    const IrStair* st) {
-  float dir_x = st->exit_dir_x;
-  float dir_y = st->exit_dir_y;
-  const float dlen = sqrtf(dir_x * dir_x + dir_y * dir_y);
-  if (dlen <= 1e-6f) {
-    dir_x = 0.0f;
-    dir_y = 1.0f;
-  } else {
-    dir_x /= dlen;
-    dir_y /= dlen;
-  }
   const uint8_t old_floor = player->floor_id;
-  float lx = st->exit_x;
-  float ly = st->exit_y;
-  find_landing(map, st->target_floor_id, old_floor, st->exit_x, st->exit_y,
-               dir_x, dir_y, player->radius, true, &lx, &ly);
+  /* Stair floor transitions preserve Grace's exact absolute (x, y), heading,
+     and velocity so she walks seamlessly across the floor boundary. Only
+     resolve a tiny wall graze on the target floor, with a last-resort
+     clearance search centered on her current position (never the distant
+     exit_x/exit_y teleport point). */
+  float lx = player->x;
+  float ly = player->y;
+  if (!collision_circle_clear(map, st->target_floor_id, lx, ly,
+                              player->radius, 0.0f)) {
+    (void)collision_resolve_circle(map, st->target_floor_id, &lx, &ly,
+                                   player->radius, NULL, NULL);
+  }
+  if (!collision_circle_clear(map, st->target_floor_id, lx, ly,
+                              player->radius, 0.0f)) {
+    find_landing(map, st->target_floor_id, old_floor, lx, ly,
+                 st->exit_dir_x, st->exit_dir_y, player->radius, true,
+                 &lx, &ly);
+  }
   player->floor_id = st->target_floor_id;
   player->x = lx;
   player->y = ly;
-  player->heading = atan2f(dir_y, dir_x);
-  player->vx = 0.0f;
-  player->vy = 0.0f;
   player->transition_cooldown = IR_STAIR_COOLDOWN;
   player->last_portal_id = -1;
   player->portal_latch = false;
