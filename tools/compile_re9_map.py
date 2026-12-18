@@ -558,11 +558,39 @@ PORTAL_PAIRS_DEF = [
 # ---------------------------------------------------------------------------
 
 def load_floor_masks(fl: str):
+  """Load native 2x (3136x2070) RE9 fill and wall alpha masks for 0.5u precision."""
   fill_im = Image.open(os.path.join(ASSETS_FLOORS, f"floor_{fl}_fill.png")).convert("RGBA")
   wall_im = Image.open(os.path.join(ASSETS_FLOORS, f"floor_{fl}_walls.png")).convert("RGBA")
-  fa = np.array(fill_im.split()[3], dtype=np.uint8).reshape(WORLD_H, 2, WORLD_W, 2).max(axis=(1, 3))
-  wa = np.array(wall_im.split()[3], dtype=np.uint8).reshape(WORLD_H, 2, WORLD_W, 2).max(axis=(1, 3))
+  fa = np.array(fill_im.split()[3], dtype=np.uint8)
+  wa = np.array(wall_im.split()[3], dtype=np.uint8)
   return fa, wa
+
+
+def morph_close_box(mask: np.ndarray, r: int) -> np.ndarray:
+  """Separable morphological closing with (2r+1)x(2r+1) square kernel.
+  Fills ONLY the 2px dark groove inside RE9's 6px double-line walls without
+  expanding the outer wall edges by even half a pixel."""
+  d = mask.copy()
+  for dx in range(1, r + 1):
+    d[:, dx:] |= mask[:, :-dx]
+    d[:, :-dx] |= mask[:, dx:]
+  d2 = d.copy()
+  for dy in range(1, r + 1):
+    d2[dy:, :] |= d[:-dy, :]
+    d2[:-dy, :] |= d[dy:, :]
+  e = d2.copy()
+  for dx in range(1, r + 1):
+    e[:, dx:] &= d2[:, :-dx]
+    e[:, :-dx] &= d2[:, dx:]
+  e[:, :r] = False
+  e[:, -r:] = False
+  e2 = e.copy()
+  for dy in range(1, r + 1):
+    e2[dy:, :] &= e[:-dy, :]
+    e2[:-dy, :] &= e[dy:, :]
+  e2[:r, :] = False
+  e2[-r:, :] = False
+  return e2
 
 
 def label_components(mask: np.ndarray):
@@ -597,126 +625,269 @@ def label_components(mask: np.ndarray):
   return comp, sizes
 
 
-def carve_rect(mask: np.ndarray, fa: np.ndarray, x0: int, y0: int, x1: int, y1: int, require_fill: bool = True):
+def carve_rect_2x(mask: np.ndarray, fa: np.ndarray, x0_w: float, y0_w: float,
+                  x1_w: float, y1_w: float, require_fill: bool = True):
+  """Carve an axis-aligned world-coordinate rectangle on the native 2x grid."""
   H, W = mask.shape
-  xa = max(1, min(W - 2, x0))
-  xb = max(1, min(W - 2, x1))
-  ya = max(1, min(H - 2, y0))
-  yb = max(1, min(H - 2, y1))
-  if xa > xb:
-    xa, xb = xb, xa
-  if ya > yb:
-    ya, yb = yb, ya
+  xa = max(2, min(W - 3, int(round(min(x0_w, x1_w) * 2.0))))
+  xb = max(2, min(W - 3, int(round(max(x0_w, x1_w) * 2.0))))
+  ya = max(2, min(H - 3, int(round(min(y0_w, y1_w) * 2.0))))
+  yb = max(2, min(H - 3, int(round(max(y0_w, y1_w) * 2.0))))
   if require_fill:
     mask[ya : yb + 1, xa : xb + 1] |= (fa[ya : yb + 1, xa : xb + 1] > 8)
   else:
     mask[ya : yb + 1, xa : xb + 1] = True
 
 
-def detect_door_orientation(fa: np.ndarray, wa: np.ndarray, cx: int, cy: int):
-  """Decide whether a doorway at (cx, cy) cuts a Vertical ('V', door spans Y)
-  or Horizontal ('H', door spans X) wall."""
-  H, W = wa.shape
-  # Count wall pixels along vertical line vs horizontal line through (cx, cy)
-  v_wall = 0
-  h_wall = 0
-  for d in range(-12, 13):
-    if 0 <= cy + d < H and 0 <= cx < W:
-      if wa[cy + d, max(0, cx - 2) : min(W, cx + 3)].max() >= 120:
-        v_wall += 1
-    if 0 <= cx + d < W and 0 <= cy < H:
-      if wa[max(0, cy - 2) : min(H, cy + 3), cx + d].max() >= 120:
-        h_wall += 1
-  # Also check walkable open space along left/right vs up/down
-  lr_open = (
-      (cx - 10 >= 0 and fa[cy, cx - 10] > 40)
-      and (cx + 10 < W and fa[cy, cx + 10] > 40)
-  )
-  ud_open = (
-      (cy - 10 >= 0 and fa[cy - 10, cx] > 40)
-      and (cy + 10 < H and fa[cy + 10, cx] > 40)
-  )
-  if lr_open and not ud_open:
-    return "V"
-  if ud_open and not lr_open:
-    return "H"
-  return "V" if v_wall >= h_wall else "H"
+def snap_door_to_wall_2x(wall_solid: np.ndarray, fa: np.ndarray,
+                         wx: float, wy: float, orient_hint, is_double: bool):
+  """Snap a door center (wx, wy) onto the exact centerline of its native-2x wall.
+  Supports BOTH continuous double-line walls (e.g. 1F Filing Room) AND pre-gapped
+  walls (e.g. Basement Holding Cells). Returns (orient, cx2, cy2, lo2, hi2, g0, g1)."""
+  H2, W2 = wall_solid.shape
+  cx2 = int(round(wx * 2.0))
+  cy2 = int(round(wy * 2.0))
 
+  def score_ori(ori):
+    best_s = -1e9
+    best_pos = None
+    if ori == "H":
+      for dy in range(-18, 19):
+        y = cy2 + dy
+        if not (12 <= y < H2 - 12):
+          continue
+        center_w = int(wall_solid[y, max(0, cx2 - 10) : min(W2, cx2 + 11)].sum())
+        left_w = int(wall_solid[y, max(0, cx2 - 28) : max(0, cx2 - 10)].sum())
+        right_w = int(wall_solid[y, min(W2, cx2 + 11) : min(W2, cx2 + 29)].sum())
+        has_wall = (
+            center_w >= 10
+            or (left_w >= 5 and right_w >= 5)
+            or (left_w >= 10 and center_w >= 2)
+            or (right_w >= 10 and center_w >= 2)
+        )
+        if not has_wall:
+          continue
+        f_up = int((fa[y - 14 : y - 4, max(0, cx2 - 8) : min(W2, cx2 + 9)] > 40).sum())
+        f_dn = int((fa[y + 5 : y + 15, max(0, cx2 - 8) : min(W2, cx2 + 9)] > 40).sum())
+        if f_up < 24 or f_dn < 24:
+          continue
+        s = (center_w * 2 + left_w + right_w) * 3 - abs(dy) * 5
+        if s > best_s:
+          best_s = s
+          best_pos = y
+    else:
+      for dx in range(-18, 19):
+        x = cx2 + dx
+        if not (12 <= x < W2 - 12):
+          continue
+        center_w = int(wall_solid[max(0, cy2 - 10) : min(H2, cy2 + 11), x].sum())
+        top_w = int(wall_solid[max(0, cy2 - 28) : max(0, cy2 - 10), x].sum())
+        bot_w = int(wall_solid[min(H2, cy2 + 11) : min(H2, cy2 + 29), x].sum())
+        has_wall = (
+            center_w >= 10
+            or (top_w >= 5 and bot_w >= 5)
+            or (top_w >= 10 and center_w >= 2)
+            or (bot_w >= 10 and center_w >= 2)
+        )
+        if not has_wall:
+          continue
+        f_lt = int((fa[max(0, cy2 - 8) : min(H2, cy2 + 9), x - 14 : x - 4] > 40).sum())
+        f_rt = int((fa[max(0, cy2 - 8) : min(H2, cy2 + 9), x + 5 : x + 15] > 40).sum())
+        if f_lt < 24 or f_rt < 24:
+          continue
+        s = (center_w * 2 + top_w + bot_w) * 3 - abs(dx) * 5
+        if s > best_s:
+          best_s = s
+          best_pos = x
+    return best_s, best_pos
 
-def morph_erode(mask: np.ndarray, r: int) -> np.ndarray:
-  m = mask.copy()
-  for _ in range(r):
-    p = np.pad(m, 1, mode="constant", constant_values=False)
-    m = p[1:-1, 1:-1] & p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:]
-  return m
+  if orient_hint in ("H", "V"):
+    ori = orient_hint
+    s, pos = score_ori(ori)
+  else:
+    sh, ph = score_ori("H")
+    sv, pv = score_ori("V")
+    if sh >= sv:
+      ori, s, pos = "H", sh, ph
+    else:
+      ori, s, pos = "V", sv, pv
 
+  if pos is None:
+    return None
 
-def morph_dilate(mask: np.ndarray, r: int) -> np.ndarray:
-  m = mask.copy()
-  for _ in range(r):
-    p = np.pad(m, 1, mode="constant", constant_values=False)
-    m = p[1:-1, 1:-1] | p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]
-  return m
+  # Expand exact wall thickness band [lo, hi] around pos (at most 6px each side)
+  if ori == "H":
+    bx0, bx1 = max(0, cx2 - 26), min(W2, cx2 + 27)
+    base_cnt = int(wall_solid[pos, bx0:bx1].sum())
+    thresh = max(6, int(0.30 * base_cnt))
+    lo = pos
+    while lo > 0 and (pos - lo) < 6 and int(wall_solid[lo - 1, bx0:bx1].sum()) >= thresh:
+      lo -= 1
+    hi = pos
+    while hi + 1 < H2 and (hi - pos) < 6 and int(wall_solid[hi + 1, bx0:bx1].sum()) >= thresh:
+      hi += 1
+    y_edge = (lo + hi + 1) // 2
+    g0 = g1 = None
+    if not wall_solid[y_edge, cx2]:
+      xl = cx2
+      while xl > max(0, cx2 - 34) and not wall_solid[lo : hi + 1, xl].any():
+        xl -= 1
+      xr = cx2
+      while xr < min(W2 - 1, cx2 + 34) and not wall_solid[lo : hi + 1, xr].any():
+        xr += 1
+      if 16 <= (xr - xl - 1) <= 56:
+        g0, g1 = xl + 1, xr
+    return ("H", cx2, y_edge, lo, hi, g0, g1)
+  else:
+    by0, by1 = max(0, cy2 - 26), min(H2, cy2 + 27)
+    base_cnt = int(wall_solid[by0:by1, pos].sum())
+    thresh = max(6, int(0.30 * base_cnt))
+    lo = pos
+    while lo > 0 and (pos - lo) < 6 and int(wall_solid[by0:by1, lo - 1].sum()) >= thresh:
+      lo -= 1
+    hi = pos
+    while hi + 1 < W2 and (hi - pos) < 6 and int(wall_solid[by0:by1, hi + 1].sum()) >= thresh:
+      hi += 1
+    x_edge = (lo + hi + 1) // 2
+    g0 = g1 = None
+    if not wall_solid[cy2, x_edge]:
+      yt = cy2
+      while yt > max(0, cy2 - 34) and not wall_solid[yt, lo : hi + 1].any():
+        yt -= 1
+      yb = cy2
+      while yb < min(H2 - 1, cy2 + 34) and not wall_solid[yb, lo : hi + 1].any():
+        yb += 1
+      if 16 <= (yb - yt - 1) <= 56:
+        g0, g1 = yt + 1, yb
+    return ("V", x_edge, cy2, lo, hi, g0, g1)
 
 
 # Additional verified RE9 doors visible in reference/in-game-map.mp4 and floor textures
 # that live in separate chapter/environment scenes outside st30_*_gimmick_common.
 EXTRA_RE9_DOORS = [
     # 1F
-    {"floor": "1F", "name": "CentralHall_EastDouble", "x": 873.5, "y": 536.5, "orient": "V", "double": True},
+    {"floor": "1F", "name": "CentralHall_EastDouble", "x": 877.0, "y": 536.5, "orient": "V", "double": True},
     {"floor": "1F", "name": "EastWing_WaitingRoom", "x": 1002.5, "y": 536.5, "orient": "V"},
     {"floor": "1F", "name": "WaitingRoom_North", "x": 1128.0, "y": 486.5, "orient": "H"},
     {"floor": "1F", "name": "BloodLab_South", "x": 1192.0, "y": 404.0, "orient": "H"},
-    {"floor": "1F", "name": "BloodLab_NE", "x": 1248.5, "y": 376.5, "orient": "V"},
-    {"floor": "1F", "name": "BloodLab_EastRoom", "x": 1268.0, "y": 404.0, "orient": "H"},
+    {"floor": "1F", "name": "BloodLab_NE", "x": 1248.5, "y": 374.0, "orient": "V"},
     {"floor": "1F", "name": "WaitingRoom_East", "x": 1180.5, "y": 546.5, "orient": "V"},
-    {"floor": "1F", "name": "Parlor_North", "x": 648.5, "y": 433.0, "orient": "H"},
+    {"floor": "1F", "name": "Parlor_North", "x": 648.5, "y": 436.0, "orient": "H"},
     {"floor": "1F", "name": "Medication_East", "x": 648.5, "y": 646.0, "orient": "V"},
     {"floor": "1F", "name": "Medication_West", "x": 588.5, "y": 646.5, "orient": "V"},
     {"floor": "1F", "name": "Medication_South", "x": 634.0, "y": 695.0, "orient": "H"},
     {"floor": "1F", "name": "Custodian_West", "x": 402.0, "y": 659.0, "orient": "V"},
     {"floor": "1F", "name": "DiningRoom_South", "x": 612.0, "y": 351.0, "orient": "H"},
     {"floor": "1F", "name": "Garage_North", "x": 386.5, "y": 755.5, "orient": "H"},
-    {"floor": "1F", "name": "EastElevator_1F", "x": 1020.0, "y": 659.0, "orient": "V"},
-    {"floor": "1F", "name": "Rehab_East", "x": 1351.5, "y": 818.0, "orient": "V"},
+    {"floor": "1F", "name": "EastElevator_1F", "x": 1023.5, "y": 659.0, "orient": "V"},
     # 2F
     {"floor": "2F", "name": "CentralHall_East2F", "x": 904.5, "y": 558.0, "orient": "V"},
-    {"floor": "2F", "name": "Room201_North", "x": 970.0, "y": 338.5, "orient": "H"},
-    {"floor": "2F", "name": "Room201_South", "x": 970.0, "y": 372.5, "orient": "H"},
-    {"floor": "2F", "name": "Room202_South", "x": 1074.0, "y": 372.5, "orient": "H"},
-    {"floor": "2F", "name": "Room203_South", "x": 1362.0, "y": 267.5, "orient": "H"},
-    {"floor": "2F", "name": "NursesStation_North", "x": 1280.0, "y": 404.0, "orient": "H"},
+    {"floor": "2F", "name": "Room201_North", "x": 970.0, "y": 335.0, "orient": "H"},
+    {"floor": "2F", "name": "Room201_South", "x": 970.0, "y": 370.0, "orient": "H"},
+    {"floor": "2F", "name": "Room202_South", "x": 1074.0, "y": 369.0, "orient": "H"},
+    {"floor": "2F", "name": "Room203_South", "x": 1362.0, "y": 269.5, "orient": "H"},
     {"floor": "2F", "name": "Conference_East", "x": 1144.0, "y": 589.5, "orient": "V"},
     {"floor": "2F", "name": "Conference_South", "x": 1111.0, "y": 634.5, "orient": "H"},
     # B
-    {"floor": "B", "name": "EastElevator_B", "x": 1020.0, "y": 659.0, "orient": "V"},
+    {"floor": "B", "name": "EastElevator_B", "x": 1023.5, "y": 659.0, "orient": "V"},
     {"floor": "B", "name": "Furnace_WestSlide", "x": 624.5, "y": 624.5, "orient": "V"},
     {"floor": "B", "name": "Collection_WestSlide", "x": 631.5, "y": 807.5, "orient": "V"},
-    {"floor": "B", "name": "Processing_SWSlide", "x": 302.5, "y": 902.0, "orient": "V"},
+    {"floor": "B", "name": "Processing_SWSlide", "x": 302.5, "y": 896.5, "orient": "V"},
     # 3F
-    {"floor": "3F", "name": "Directors_EastSlide", "x": 468.0, "y": 434.0, "orient": "V"},
-    {"floor": "3F", "name": "WestElevator_W", "x": 515.0, "y": 379.0, "orient": "V"},
-    {"floor": "3F", "name": "WestElevator_E", "x": 540.5, "y": 379.0, "orient": "V"},
+    {"floor": "3F", "name": "Directors_EastSlide", "x": 465.5, "y": 434.0, "orient": "V"},
+    {"floor": "3F", "name": "WestElevator_W", "x": 518.5, "y": 379.0, "orient": "V"},
+    {"floor": "3F", "name": "WestElevator_E", "x": 537.0, "y": 379.0, "orient": "V"},
 ]
+
+# Explicit, audited doorless archways, stair thresholds, ramps, and crawl-tunnels
+# verified directly against floor_{B,1F,2F,3F}_walls.png (replaces blind MST carving
+# so solid walls are NEVER breached!). Each tuple is (x0, y0, x1, y1, require_fill).
+OPEN_ARCHWAYS_DEF = {
+    "B": [
+        # Open steps east of Furnace_WestSlide into Furnace
+        (638.0, 614.0, 644.0, 638.0, True),
+        # Open archway north of Boiler Room into north storage room
+        (934.0, 534.0, 956.0, 541.0, True),
+        # Wide stairs between Furnace and Circular Room
+        (670.0, 694.0, 698.0, 702.0, True),
+        # Lift alcove NW of Circular Room
+        (638.0, 708.0, 655.0, 715.0, True),
+        # Crawlspace alcove NE of Circular Room
+        (712.0, 718.0, 728.0, 732.0, True),
+        # East ramp entrance into inner Circular Tank
+        (704.0, 768.0, 716.0, 784.0, True),
+        # West crawl-tunnel south opening into Collection corridor
+        (600.0, 794.0, 624.0, 802.0, True),
+        # Processing south vestibule openings (east & west)
+        (476.0, 892.0, 482.0, 910.0, True),
+        (446.0, 892.0, 453.0, 910.0, True),
+        # Processing vat north conveyor-drop recess
+        (366.0, 827.0, 384.0, 836.0, True),
+        # Workshop north crawl-tunnel east & west openings
+        (506.0, 441.0, 524.0, 449.0, True),
+        (380.0, 462.0, 396.0, 470.0, True),
+        # Mid-south crawl-tunnel west & east openings
+        (438.0, 804.0, 447.0, 822.0, True),
+        (526.0, 866.0, 542.0, 875.0, True),
+        # Bottom crawl-tunnel west & east legs
+        (504.0, 922.0, 524.0, 931.0, True),
+        (598.0, 922.0, 618.0, 931.0, True),
+    ],
+    "1F": [
+        # Central Hall 1F north-south grand archway
+        (760.0, 550.0, 834.0, 558.0, True),
+        # East Wing sloped corridor/ramp (clears the 2 ramp gradient threshold bars!)
+        (1115.0, 311.0, 1138.0, 327.0, False),
+        (1115.0, 390.0, 1138.0, 406.0, False),
+        # Rehab Ward open hallway to NE room
+        (1278.0, 745.0, 1286.0, 768.0, True),
+        # Rehab Ward SW alcove opening
+        (1122.0, 798.0, 1142.0, 805.0, True),
+        # Isolation Ward NW open cell doorway
+        (1346.0, 276.0, 1354.0, 294.0, True),
+        # Security Manager's Office south room doorway
+        (1482.0, 433.0, 1502.0, 440.0, True),
+        # SE Stairway 1F bottom flight entry
+        (1338.0, 598.0, 1362.0, 608.0, True),
+        # South Rehab stair landing entry on 1F (keep inside fill so no floating outer wall!)
+        (1004.0, 814.0, 1058.0, 836.0, True),
+    ],
+    "2F": [
+        # Central Hall 2F west-to-south open balcony archway
+        (738.0, 572.0, 745.0, 596.0, True),
+        # NW Stairway 2F south landing into Kitchenette hallway
+        (316.0, 266.0, 338.0, 275.0, True),
+        # Nurses' Station doorway to south alcove
+        (1322.0, 482.0, 1338.0, 490.0, True),
+        # SE Stairway 2F flight landing into Lead Researcher's Office corridor
+        (1338.0, 598.0, 1362.0, 608.0, True),
+        # South Rehab stair landing entry on 2F (keep inside fill so no floating outer wall!)
+        (966.0, 814.0, 1024.0, 836.0, True),
+    ],
+    "3F": [
+        # Attic to East Attic room doorway
+        (1066.0, 542.0, 1073.0, 562.0, True),
+    ],
+}
 
 
 def build_floor_walk_and_doors(fl: str, fid: int, raw_doors: list):
   fa, wa = load_floor_masks(fl)
-  H, W = fa.shape
-  # Base walkable area, morphologically opened (r=2) to eliminate 1-2px hollow
-  # slivers between RE9's double-line wall outlines!
-  raw_walk = (fa > 40) & (wa < 120)
-  walk = morph_dilate(morph_erode(raw_walk, 2), 2) & raw_walk
+  H2, W2 = fa.shape
 
-  # Keep 1F Courtyard grand curved stairs smoothly walkable (tread lines in wa aren't walls!)
-  if fl == "1F":
-    # Courtyard central/curved stair zone: fill is clean, only outer wall is non-fill
-    cy_y0, cy_y1, cy_x0, cy_x1 = 195, 340, 700, 895
-    walk[cy_y0:cy_y1, cy_x0:cy_x1] |= (fa[cy_y0:cy_y1, cy_x0:cy_x1] > 40)
-    # Central Hall inner curved stairs (x=730..860, y=430..505)
-    walk[430:505, 730:860] |= (fa[430:505, 730:860] > 40) & (wa[430:505, 730:860] < 200)
+  # 1. Native-2x crisp architectural wall mask:
+  # Threshold wa >= 100 (keeps all solid double-line & single-line internal walls;
+  # automatically ignores Floor B low-alpha dashed underpass lines over floors!).
+  # Close by r=2 (1.0u) to fill ONLY the 2px dark groove inside double-line walls.
+  wall_px = wa >= 100
+  wall_solid = morph_close_box(wall_px, 2)
+  walk = (fa > 40) & (~wall_solid)
 
-  # Ensure stair flights & portal zones are cleanly walkable inside their footprints
+  # 2. Open explicit verified archways, ramps, and stair thresholds (NO blind MST!)
+  for x0, y0, x1, y1, req_fill in OPEN_ARCHWAYS_DEF.get(fl, []):
+    carve_rect_2x(walk, fa, x0, y0, x1, y1, require_fill=req_fill)
+
+  # Ensure stair flights & portal zones are cleanly walkable inside their exact footprints
   for sp in STAIR_PAIRS_DEF:
     for side in (sp["a"], sp["b"]):
       if side["floor"] != fl:
@@ -724,42 +895,33 @@ def build_floor_walk_and_doors(fl: str, fid: int, raw_doors: list):
       qs = side["quad"]
       xs = [p[0] for p in qs]
       ys = [p[1] for p in qs]
-      carve_rect(walk, fa, int(min(xs)) + 1, int(min(ys)) + 1,
-                 int(max(xs)) - 1, int(max(ys)) - 1, require_fill=False)
-      # Also ensure landing point is clearly open (radius 7)
-      ex, ey = side["exit"]
-      carve_rect(walk, fa, int(ex) - 7, int(ey) - 7, int(ex) + 7, int(ey) + 7,
-                 require_fill=True)
+      carve_rect_2x(walk, fa, min(xs) + 1.0, min(ys) + 1.0,
+                    max(xs) - 1.0, max(ys) - 1.0, require_fill=False)
 
   for pp in PORTAL_PAIRS_DEF:
     for side in (pp["a"], pp["b"]):
       if side["floor"] != fl:
         continue
-      px, py = int(round(side["x"])), int(round(side["y"]))
-      carve_rect(walk, fa, px - 8, py - 8, px + 8, py + 8, require_fill=True)
-      ex, ey = int(round(side["exit"][0])), int(round(side["exit"][1]))
-      carve_rect(walk, fa, ex - 7, ey - 7, ex + 7, ey + 7, require_fill=True)
+      px, py = float(side["x"]), float(side["y"])
+      carve_rect_2x(walk, fa, px - 5.0, py - 5.0, px + 5.0, py + 5.0, require_fill=True)
 
-  # Shutters block walk along their line (thick 4px cut so walls/navmesh don't cross!)
+  # Shutter exclusion zones (in world coords)
   shutter_rects = []
   for sh in SHUTTERS_DEF:
     if sh["floor"] != fl:
       continue
-    x0, y0, x1, y1 = int(sh["x0"]), int(sh["y0"]), int(sh["x1"]), int(sh["y1"])
-    shutter_rects.append((min(x0, x1) - 10, min(y0, y1) - 10,
-                          max(x0, x1) + 10, max(y0, y1) + 10))
+    x0, y0, x1, y1 = float(sh["x0"]), float(sh["y0"]), float(sh["x1"]), float(sh["y1"])
+    shutter_rects.append((min(x0, x1) - 10.0, min(y0, y1) - 10.0,
+                          max(x0, x1) + 10.0, max(y0, y1) + 10.0))
 
-  def near_shutter(x, y):
+  def near_shutter(wx, wy):
     for sx0, sy0, sx1, sy1 in shutter_rects:
-      if sx0 <= x <= sx1 and sy0 <= y <= sy1:
+      if sx0 <= wx <= sx1 and sy0 <= wy <= sy1:
         return True
     return False
 
-  # 1. Carve every real RE9 door (from scene extract + verified EXTRA_RE9_DOORS).
-  # In RE Engine scenes, single hinged/sliding doors (GmDoorV3 / GmSlideDoorV2)
-  # have their origin at the hinge/edge, offset by (-6*cos(yaw), +6*sin(yaw))
-  # from the doorway center; double doors (GmDoubleDoorV3) are already centered.
-  candidate_doors = []
+  # 3. Collect and snap every real RE9 door (scene extract + EXTRA_RE9_DOORS,
+  # including all 3 official 1F Restroom toilet stall doors Gm01_055!).
   merged_raw = []
   for d in raw_doors:
     if d["floor"] != fl:
@@ -774,214 +936,208 @@ def build_floor_walk_and_doors(fl: str, fid: int, raw_doors: list):
   for ed in EXTRA_RE9_DOORS:
     if ed["floor"] != fl:
       continue
-    # Skip if an identical coordinate is already in merged_raw
-    if any(abs(d["x"] - ed["x"]) < 10 and abs(d["y"] - ed["y"]) < 10 for d in merged_raw):
-      # Still allow explicit orient override if needed
-      for d in merged_raw:
-        if abs(d["x"] - ed["x"]) < 10 and abs(d["y"] - ed["y"]) < 10:
-          d["force_orient"] = ed["orient"]
-          if ed.get("double"):
-            d["double"] = True
-      continue
-    merged_raw.append({
-        "floor": fl, "name": ed["name"], "x": ed["x"], "y": ed["y"],
-        "comps": ["app.GmDoubleDoorV3"] if ed.get("double") else ["app.GmDoorV3"],
-        "force_orient": ed["orient"],
-    })
+    matched_existing = False
+    for d in merged_raw:
+      if math.hypot(d["x"] - ed["x"], d["y"] - ed["y"]) < 10.0:
+        d["force_orient"] = ed["orient"]
+        # Use refined wall coordinate when EXTRA_RE9_DOORS corrects a shifted hinge offset
+        d["x"] = float(ed["x"])
+        d["y"] = float(ed["y"])
+        if ed.get("double"):
+          d["double"] = True
+        matched_existing = True
+    if not matched_existing:
+      merged_raw.append({
+          "floor": fl, "name": ed["name"], "x": ed["x"], "y": ed["y"],
+          "comps": ["app.GmDoubleDoorV3"] if ed.get("double") else ["app.GmDoorV3"],
+          "force_orient": ed["orient"],
+      })
 
+  # Snap each door to its exact native-2x wall centerline & carve ONLY the narrow wall throat!
+  candidate_doors = []
   for d in merged_raw:
-    cx, cy = int(round(d["x"])), int(round(d["y"]))
-    if not (20 <= cx < W - 20 and 20 <= cy < H - 20):
+    wx, wy = float(d["x"]), float(d["y"])
+    if not (20.0 <= wx < WORLD_W - 20.0 and 20.0 <= wy < WORLD_H - 20.0):
       continue
-    if near_shutter(cx, cy):
+    if near_shutter(wx, wy):
       continue
-    # Skip tiny 1F Restroom individual toilet stall doors (not shown as map doors in RE9)
-    if fl == "1F" and d["name"] == "Gm01_055" and 345 <= cx <= 405 and 305 <= cy <= 325:
-      continue
-    orient = d.get("force_orient") or detect_door_orientation(fa, wa, cx, cy)
     is_double = any("Double" in c for c in d.get("comps", [])) or d.get("double", False)
-    half_span = 11 if is_double else 8
-    # Carve clean doorway opening perpendicular to the wall
-    if orient == "V":
-      carve_rect(walk, fa, cx - 9, cy - half_span, cx + 9, cy + half_span, require_fill=True)
-    else:
-      carve_rect(walk, fa, cx - half_span, cy - 9, cx + half_span, cy + 9, require_fill=True)
-    candidate_doors.append({
-        "name": d["name"] or f"{fl}_door",
-        "cx": cx, "cy": cy, "orient": orient, "double": is_double,
-    })
-
-  # 2. Keep shutter cuts closed BEFORE MST seam detection so 2F South shutter stays sealed!
-  for sh in SHUTTERS_DEF:
-    if sh["floor"] != fl:
+    snapped = snap_door_to_wall_2x(wall_solid, fa, wx, wy, d.get("force_orient"), is_double)
+    if snapped is None:
       continue
-    x0, y0, x1, y1 = int(sh["x0"]), int(sh["y0"]), int(sh["x1"]), int(sh["y1"])
-    if abs(y1 - y0) <= abs(x1 - x0):
-      walk[max(0, y0 - 2) : min(H, y0 + 3), max(0, min(x0, x1) - 4) : min(W, max(x0, x1) + 5)] = False
-    else:
-      walk[max(0, min(y0, y1) - 4) : min(H, max(y0, y1) + 5), max(0, x0 - 2) : min(W, x0 + 3)] = False
+    ori, p1, p2, lo, hi, g0, g1 = snapped
 
-  # 3. Connect remaining room-panel seams (open archways, elevator doors, stair openings) via MST!
-  comp, sizes = label_components(walk)
-  fcomp, _ = label_components(fa > 40)
-  large = set(i for i, s in enumerate(sizes) if s >= 180)
-  pair_pts = {}
-  wy_arr, wx_arr = np.where((fa > 40) & ~walk)
-  for y, x in zip(wy_arr.tolist(), wx_arr.tolist()):
-    if near_shutter(x, y):
-      continue
-    if 6 <= x < W - 6:
-      c1, c2 = int(comp[y, x - 6]), int(comp[y, x + 6])
-      if c1 != c2 and c1 in large and c2 in large and fcomp[y, x - 6] == fcomp[y, x + 6]:
-        if np.all(fa[y, x - 6 : x + 7] > 10):
-          pair_pts.setdefault((min(c1, c2), max(c1, c2), "V"), []).append((x, y))
-    if 6 <= y < H - 6:
-      c1, c2 = int(comp[y - 6, x]), int(comp[y + 6, x])
-      if c1 != c2 and c1 in large and c2 in large and fcomp[y - 6, x] == fcomp[y + 6, x]:
-        if np.all(fa[y - 6 : y + 7, x] > 10):
-          pair_pts.setdefault((min(c1, c2), max(c1, c2), "H"), []).append((x, y))
-
-  parent = {c: c for c in large}
-
-  def find(a):
-    while parent[a] != a:
-      parent[a] = parent[parent[a]]
-      a = parent[a]
-    return a
-
-  edges = []
-  for (c1, c2, orient), pts in pair_pts.items():
-    xs_p = [p[0] for p in pts]
-    ys_p = [p[1] for p in pts]
-    span = (max(ys_p) - min(ys_p)) if orient == "V" else (max(xs_p) - min(xs_p))
-    # Median point along the seam so it lands squarely on the doorway!
-    pts.sort(key=lambda p: p[1] if orient == "V" else p[0])
-    mid = pts[len(pts) // 2]
-    edges.append((span, len(pts), c1, c2, orient, mid[0], mid[1]))
-  edges.sort(reverse=True)
-  for span, cnt, c1, c2, orient, mx, my in edges:
-    r1, r2 = find(c1), find(c2)
-    if r1 != r2:
-      parent[r1] = r2
-      if orient == "V":
-        carve_rect(walk, fa, mx - 8, my - 10, mx + 8, my + 10, require_fill=True)
+    # Compute exact doorway span [t0, t1] in 2x pixels:
+    # - Pre-gapped walls use the detected gap [g0, g1] (widened minimally to >= 22px = 11u)
+    # - Continuous double-line walls use crisp 26px (13u) for single, 38px (19u) for double,
+    #   clamped cleanly inside perpendicular walls so adjacent divider walls (like 1F Restroom stalls!) stay intact!
+    target_half = 19 if is_double else 13
+    min_span = 22  # 11.0u >= 2*IR_PLAYER_RADIUS + 3.0u clearance
+    if ori == "H":
+      cx2, y_edge = int(round(p1)), int(p2)
+      # Find perpendicular wall limits just above & below the wall band (y=lo-5 and y=hi+5)
+      lim_l = max(2, cx2 - target_half - 10)
+      lim_r = min(W2 - 3, cx2 + target_half + 10)
+      for xl in range(cx2, lim_l - 1, -1):
+        if wall_solid[max(0, lo - 6) : max(1, lo - 1), xl].any() or wall_solid[min(H2 - 1, hi + 2) : min(H2, hi + 7), xl].any():
+          lim_l = xl + 2
+          break
+      for xr in range(cx2, lim_r + 1):
+        if wall_solid[max(0, lo - 6) : max(1, lo - 1), xr].any() or wall_solid[min(H2 - 1, hi + 2) : min(H2, hi + 7), xr].any():
+          lim_r = xr - 1
+          break
+      if g0 is not None and g1 is not None:
+        t0, t1 = g0, g1
       else:
-        carve_rect(walk, fa, mx - 10, my - 8, mx + 10, my + 8, require_fill=True)
+        t0, t1 = cx2 - target_half, cx2 + target_half
+      t0 = max(t0, lim_l)
+      t1 = min(t1, lim_r)
+      if t1 - t0 < min_span:
+        mid = (t0 + t1) // 2
+        t0 = max(lim_l, mid - min_span // 2)
+        t1 = min(lim_r, t0 + min_span)
+        t0 = max(lim_l, t1 - min_span)
+      if t1 - t0 < 18:
+        continue
+      # Carve ONLY the narrow wall thickness [lo - 1 .. hi + 1] across [t0 .. t1)!
+      walk[max(1, lo - 1) : min(H2 - 1, hi + 2), t0:t1] = True
+      candidate_doors.append({
+          "name": d["name"] or f"{fl}_door",
+          "orient": "H", "x0": t0, "y0": y_edge, "x1": t1, "y1": y_edge,
+          "cx": (t0 + t1) // 2, "cy": y_edge, "double": is_double,
+      })
+    else:
+      x_edge, cy2 = int(p1), int(round(p2))
+      lim_t = max(2, cy2 - target_half - 10)
+      lim_b = min(H2 - 3, cy2 + target_half + 10)
+      for yt in range(cy2, lim_t - 1, -1):
+        if wall_solid[yt, max(0, lo - 6) : max(1, lo - 1)].any() or wall_solid[yt, min(W2 - 1, hi + 2) : min(W2, hi + 7)].any():
+          lim_t = yt + 2
+          break
+      for yb in range(cy2, lim_b + 1):
+        if wall_solid[yb, max(0, lo - 6) : max(1, lo - 1)].any() or wall_solid[yb, min(W2 - 1, hi + 2) : min(W2, hi + 7)].any():
+          lim_b = yb - 1
+          break
+      if g0 is not None and g1 is not None:
+        t0, t1 = g0, g1
+      else:
+        t0, t1 = cy2 - target_half, cy2 + target_half
+      t0 = max(t0, lim_t)
+      t1 = min(t1, lim_b)
+      if t1 - t0 < min_span:
+        mid = (t0 + t1) // 2
+        t0 = max(lim_t, mid - min_span // 2)
+        t1 = min(lim_b, t0 + min_span)
+        t0 = max(lim_t, t1 - min_span)
+      if t1 - t0 < 18:
+        continue
+      walk[t0:t1, max(1, lo - 1) : min(W2 - 1, hi + 2)] = True
+      candidate_doors.append({
+          "name": d["name"] or f"{fl}_door",
+          "orient": "V", "x0": x_edge, "y0": t0, "x1": x_edge, "y1": t1,
+          "cx": x_edge, "cy": (t0 + t1) // 2, "double": is_double,
+      })
 
-  # Open the Central Hall 1F north-south grand archway wide & smooth
+  # 4. Seal shutters & dead-end exterior exit stubs cleanly
   if fl == "1F":
-    carve_rect(walk, fa, 760, 548, 834, 560, require_fill=True)
-    # East Wing SE stair approach on 1F (x=1350, y=520..540)
-    carve_rect(walk, fa, 1320, 512, 1362, 545, require_fill=True)
-    # South Rehab stair approach on 1F (x=1004..1060, y=814..838)
-    carve_rect(walk, fa, 1002, 814, 1060, 838, require_fill=False)
-    # SW Stairway 1F North landing connection to East corridor (x=340..382, y=612..635)
-    carve_rect(walk, fa, 318, 612, 382, 636, require_fill=True)
-    # NW Stairway 1F West flight open to South corridor & North landing
-    carve_rect(walk, fa, 290, 166, 338, 198, require_fill=True)
-    carve_rect(walk, fa, 290, 174, 311, 250, require_fill=True)
-  elif fl == "2F":
-    # NW Stairway 2F South landing connects West flight (290..310), East flight (316..338), and South hallway (y=242..276)
-    carve_rect(walk, fa, 290, 236, 338, 260, require_fill=True)
-    carve_rect(walk, fa, 314, 240, 338, 278, require_fill=True)
-    carve_rect(walk, fa, 290, 184, 311, 246, require_fill=True)
-    carve_rect(walk, fa, 316, 184, 338, 246, require_fill=True)
-    # SW Stairway 2F North landing open to North hallway
-    carve_rect(walk, fa, 318, 600, 366, 636, require_fill=True)
-    carve_rect(walk, fa, 344, 620, 366, 680, require_fill=True)
-    # East Wing SE stair approach on 2F
-    carve_rect(walk, fa, 1338, 532, 1362, 628, require_fill=False)
-    # South Rehab stair approach on 2F
-    carve_rect(walk, fa, 964, 814, 1028, 838, require_fill=False)
-  elif fl == "3F":
-    # NW Stairway 3F East flight open to South landing
-    carve_rect(walk, fa, 316, 184, 338, 260, require_fill=False)
-    # Attic Ladder 3F clear approach
-    carve_rect(walk, fa, 550, 550, 580, 594, require_fill=True)
-
-  # Re-seal shutters cleanly after any nearby carvings (and drop dead-end exterior stubs behind 1F exit shutters)
-  if fl == "1F":
-    walk[705:, 765:830] = False
-    walk[:136, 765:830] = False
+    walk[705 * 2 :, 765 * 2 : 830 * 2] = False
+    walk[: 136 * 2, 765 * 2 : 830 * 2] = False
   for sh in SHUTTERS_DEF:
     if sh["floor"] != fl:
       continue
-    x0, y0, x1, y1 = int(sh["x0"]), int(sh["y0"]), int(sh["x1"]), int(sh["y1"])
+    x0, y0, x1, y1 = int(round(sh["x0"] * 2)), int(round(sh["y0"] * 2)), int(round(sh["x1"] * 2)), int(round(sh["y1"] * 2))
     if abs(y1 - y0) <= abs(x1 - x0):
-      walk[max(0, y0 - 2) : min(H, y0 + 3), max(0, min(x0, x1) - 4) : min(W, max(x0, x1) + 5)] = False
+      walk[max(0, y0 - 4) : min(H2, y0 + 5), max(0, min(x0, x1) - 8) : min(W2, max(x0, x1) + 9)] = False
     else:
-      walk[max(0, min(y0, y1) - 4) : min(H, max(y0, y1) + 5), max(0, x0 - 2) : min(W, x0 + 3)] = False
+      walk[max(0, min(y0, y1) - 8) : min(H2, max(y0, y1) + 9), max(0, x0 - 4) : min(W2, x0 + 5)] = False
 
-  # 4. Drop tiny isolated noise speckles (< 180 sq units) & fill tiny pinholes (< 60 sq units)
+  # 5. Drop ONLY tiny isolated noise speckles (< 400 2x-px = 100 sq u; keeps all real small rooms/stalls!)
+  # and ONLY single-pixel interior dust (< 20 2x-px = 5 sq u; preserves ALL internal walls & pillars!).
   comp, sizes = label_components(walk)
   keep_mask = np.zeros_like(walk)
   for cid, s in enumerate(sizes):
-    if s >= 180:
+    if s >= 400:
       keep_mask |= (comp == cid)
   walk = keep_mask
 
-  # Fill tiny interior pinholes (< 50 sq units) that are surrounded by walk
   hcomp, hsizes = label_components(~walk)
   bg_id = int(hcomp[0, 0])
   for cid, s in enumerate(hsizes):
-    if cid != bg_id and s < 50:
+    if cid == bg_id:
+      continue
+    if s < 20:
       walk |= (hcomp == cid)
+    elif fl == "B" and s < 120:
+      # On Floor B, filter out tiny isolated dashed crawl-tunnel overlay dashes
+      # passing over the Collection corridor (x=540..635, y=800..895)
+      ys_h, xs_h = np.where(hcomp == cid)
+      hx0, hx1 = xs_h.min() * 0.5, xs_h.max() * 0.5
+      hy0, hy1 = ys_h.min() * 0.5, ys_h.max() * 0.5
+      if 540.0 <= hx0 and hx1 <= 635.0 and 800.0 <= hy0 and hy1 <= 895.0 and max(hx1 - hx0, hy1 - hy0) <= 14.0:
+        walk |= (hcomp == cid)
 
-  # 5. Select clean editable IrDoors from candidate_doors:
-  # Each IrDoor must be an exact straight segment spanning across walk (width 11..28),
-  # with both endpoints touching ~walk (wall corners) and clear approach on both sides!
+  # 6. Validate clean editable IrDoors on the native-2x grid:
+  # Exact span across walk, touching ~walk on both ends, clear approach on both sides!
   clean_doors = []
   for cd in candidate_doors:
-    cx, cy, orient = cd["cx"], cd["cy"], cd["orient"]
-    if not walk[cy, cx]:
-      continue
-    max_half = 18 if cd.get("double") else 15
-    if orient == "V":
-      y0 = cy
-      while y0 > 1 and walk[y0 - 1, cx] and (cy - y0) < max_half:
+    ori = cd["orient"]
+    if ori == "V":
+      x_edge = cd["x0"]
+      ym = cd["cy"]
+      if not (walk[ym, x_edge - 1] and walk[ym, x_edge]):
+        continue
+      max_half = 36 if cd.get("double") else 28
+      y0 = ym
+      while y0 > 2 and walk[y0 - 1, x_edge - 1] and walk[y0 - 1, x_edge] and (ym - y0) < max_half:
         y0 -= 1
-      y1 = cy
-      while y1 < H - 2 and walk[y1 + 1, cx] and (y1 - cy) < max_half:
+      y1 = ym
+      while y1 < H2 - 3 and walk[y1 + 1, x_edge - 1] and walk[y1 + 1, x_edge] and (y1 - ym) < max_half:
         y1 += 1
       span = (y1 + 1) - y0
-      if span < 11 or span > 30:
+      if span < 18 or span > 64:
         continue
-      if walk[y0 - 1, cx] or walk[y1 + 1, cx]:
+      # Must terminate at wall on both ends
+      if (walk[y0 - 1, x_edge - 1] and walk[y0 - 1, x_edge]) or (walk[y1 + 1, x_edge - 1] and walk[y1 + 1, x_edge]):
         continue
-      ym = (y0 + y1 + 1) // 2
-      ok_l = np.all(walk[max(0, ym - 3) : min(H, ym + 4), max(0, cx - 13) : max(0, cx - 4)])
-      ok_r = np.all(walk[max(0, ym - 3) : min(H, ym + 4), min(W, cx + 5) : min(W, cx + 14)])
+      cy = (y0 + y1 + 1) // 2
+      ok_l = bool(np.all(walk[cy - 4 : cy + 5, max(0, x_edge - 16) : max(0, x_edge - 4)]))
+      ok_r = bool(np.all(walk[cy - 4 : cy + 5, min(W2, x_edge + 4) : min(W2, x_edge + 16)]))
       if not (ok_l and ok_r):
         continue
-      if any(abs(d["cx"] - cx) < 15 and abs(d["cy"] - ym) < 15 for d in clean_doors):
+      if any(abs(d["cx"] - x_edge) < 24 and abs(d["cy"] - cy) < 24 for d in clean_doors):
         continue
       clean_doors.append({
-          "name": cd["name"], "orient": "V", "cx": cx, "cy": ym,
-          "x0": cx, "y0": y0, "x1": cx, "y1": y1 + 1,
+          "name": cd["name"], "orient": "V", "cx": x_edge, "cy": cy,
+          "x0": x_edge, "y0": y0, "x1": x_edge, "y1": y1 + 1,
           "double": cd.get("double", False),
       })
     else:
-      x0 = cx
-      while x0 > 1 and walk[cy, x0 - 1] and (cx - x0) < max_half:
+      y_edge = cd["y0"]
+      xm = cd["cx"]
+      if not (walk[y_edge - 1, xm] and walk[y_edge, xm]):
+        continue
+      max_half = 36 if cd.get("double") else 28
+      x0 = xm
+      while x0 > 2 and walk[y_edge - 1, x0 - 1] and walk[y_edge, x0 - 1] and (xm - x0) < max_half:
         x0 -= 1
-      x1 = cx
-      while x1 < W - 2 and walk[cy, x1 + 1] and (x1 - cx) < max_half:
+      x1 = xm
+      while x1 < W2 - 3 and walk[y_edge - 1, x1 + 1] and walk[y_edge, x1 + 1] and (x1 - xm) < max_half:
         x1 += 1
       span = (x1 + 1) - x0
-      if span < 11 or span > 30:
+      if span < 18 or span > 64:
         continue
-      if walk[cy, x0 - 1] or walk[cy, x1 + 1]:
+      if (walk[y_edge - 1, x0 - 1] and walk[y_edge, x0 - 1]) or (walk[y_edge - 1, x1 + 1] and walk[y_edge, x1 + 1]):
         continue
-      xm = (x0 + x1 + 1) // 2
-      ok_u = np.all(walk[max(0, cy - 13) : max(0, cy - 4), max(0, xm - 3) : min(W, xm + 4)])
-      ok_d = np.all(walk[min(H, cy + 5) : min(H, cy + 14), max(0, xm - 3) : min(W, xm + 4)])
+      cx = (x0 + x1 + 1) // 2
+      ok_u = bool(np.all(walk[max(0, y_edge - 16) : max(0, y_edge - 4), cx - 4 : cx + 5]))
+      ok_d = bool(np.all(walk[min(H2, y_edge + 4) : min(H2, y_edge + 16), cx - 4 : cx + 5]))
       if not (ok_u and ok_d):
         continue
-      if any(abs(d["cx"] - xm) < 15 and abs(d["cy"] - cy) < 15 for d in clean_doors):
+      if any(abs(d["cx"] - cx) < 24 and abs(d["cy"] - y_edge) < 24 for d in clean_doors):
         continue
       clean_doors.append({
-          "name": cd["name"], "orient": "H", "cx": xm, "cy": cy,
-          "x0": x0, "y0": cy, "x1": x1 + 1, "y1": cy,
+          "name": cd["name"], "orient": "H", "cx": cx, "cy": y_edge,
+          "x0": x0, "y0": y_edge, "x1": x1 + 1, "y1": y_edge,
           "double": cd.get("double", False),
       })
 
@@ -1108,7 +1264,7 @@ def partition_walk_into_rooms(walk: np.ndarray, clean_doors: list):
     # Pick narrowest orthogonal cross-section near middle of path
     mid_slice = path[len(path) // 4 : 3 * len(path) // 4]
     best_cut = None
-    for py, px in mid_slice[::3]:
+    for py, px in mid_slice[::6]:
       # Measure vertical cross-section at px
       ya, yb = py, py
       while ya > 1 and rid[ya - 1, px] == target_rid and not block_d[ya - 1, px]:
@@ -1117,7 +1273,7 @@ def partition_walk_into_rooms(walk: np.ndarray, clean_doors: list):
         yb += 1
       if not walk[ya - 1, px] and not walk[yb + 1, px]:
         span_v = (yb + 1) - ya
-        if 8 <= span_v <= 60 and not np.any(block_r[ya : yb + 1, px - 1]):
+        if 16 <= span_v <= 160 and not np.any(block_r[ya : yb + 1, px - 1]):
           cand = (span_v, "V", px, ya, px, yb + 1)
           if best_cut is None or cand[0] < best_cut[0]:
             best_cut = cand
@@ -1129,7 +1285,7 @@ def partition_walk_into_rooms(walk: np.ndarray, clean_doors: list):
         xb += 1
       if not walk[py, xa - 1] and not walk[py, xb + 1]:
         span_h = (xb + 1) - xa
-        if 8 <= span_h <= 60 and not np.any(block_d[py - 1, xa : xb + 1]):
+        if 16 <= span_h <= 160 and not np.any(block_d[py - 1, xa : xb + 1]):
           cand = (span_h, "H", xa, py, xb + 1, py)
           if best_cut is None or cand[0] < best_cut[0]:
             best_cut = cand
@@ -1138,7 +1294,7 @@ def partition_walk_into_rooms(walk: np.ndarray, clean_doors: list):
       # Make sure it doesn't touch any existing door/chord endpoint
       ok = True
       for existing in clean_doors + open_chords:
-        if min(abs(x0 - existing["x0"]), abs(x1 - existing["x1"])) < 3 and min(abs(y0 - existing["y0"]), abs(y1 - existing["y1"])) < 3:
+        if min(abs(x0 - existing["x0"]), abs(x1 - existing["x1"])) < 6 and min(abs(y0 - existing["y0"]), abs(y1 - existing["y1"])) < 6:
           ok = False
           break
       if ok:
@@ -1235,12 +1391,13 @@ def build_floor_geometry(fl: str, fid: int, walk: np.ndarray,
   vert_map = {}
 
   def get_vid(p):
-    key = (round(p[0], 2), round(p[1], 2))
+    # p is in 2x integer pixel coords -> convert to exact 0.5u world coords!
+    key = (int(p[0]), int(p[1]))
     vid = vert_map.get(key)
     if vid is None:
       vid = len(nav_verts)
       vert_map[key] = vid
-      nav_verts.append((float(key[0]), float(key[1])))
+      nav_verts.append((key[0] * 0.5, key[1] * 0.5))
     return vid
 
   nav_tris = []  # {"v": [v0, v1, v2], "neighbor": [-1,-1,-1], "kind": [0,0,0], "ref": [-1,-1,-1]}
@@ -1287,11 +1444,11 @@ def build_floor_geometry(fl: str, fid: int, walk: np.ndarray,
           ia = chain[:-1].index(p_a)
           rot = chain[ia:-1] + chain[:ia]
           ib = max(range(len(rot)), key=lambda k: dist2(rot[0], rot[k]))
-          c1 = rdp_simplify(rot[: ib + 1], 1.65)
-          c2 = rdp_simplify(rot[ib:] + [rot[0]], 1.65)
+          c1 = rdp_simplify(rot[: ib + 1], 1.30)
+          c2 = rdp_simplify(rot[ib:] + [rot[0]], 1.30)
           simp = c1[:-1] + c2
         else:
-          simp = rdp_simplify(chain, 1.65)
+          simp = rdp_simplify(chain, 1.30)
         for k in range(len(simp) - 1):
           a, b = simp[k], simp[k + 1]
           if dist2(a, b) > 1e-6:
@@ -1307,7 +1464,7 @@ def build_floor_geometry(fl: str, fid: int, walk: np.ndarray,
   # Process each room independently!
   for r in range(num_rooms):
     rmask = (rid == r)
-    if int(rmask.sum()) < 10:
+    if int(rmask.sum()) < 40:
       continue
     loops = trace_region_loops(rmask, True)
     outers = []
@@ -1317,12 +1474,12 @@ def build_floor_geometry(fl: str, fid: int, walk: np.ndarray,
       if len(simp_pts) < 3:
         continue
       a2 = poly_area2(simp_pts)
-      if abs(a2) < 2.0:
+      if abs(a2) < 8.0:
         continue
-      # Emit wall segments for all untagged edges!
+      # Emit wall segments for all untagged edges (scaled from 2x px to 0.5u world coords!)
       for a, b, tag in simp_edges:
         if tag is None:
-          walls.append((float(a[0]), float(a[1]), float(b[0]), float(b[1]), WALL_OUTLINE))
+          walls.append((a[0] * 0.5, a[1] * 0.5, b[0] * 0.5, b[1] * 0.5, WALL_OUTLINE))
       if a2 > 0:
         outers.append(simp_pts)
       else:
@@ -1370,8 +1527,8 @@ def build_floor_geometry(fl: str, fid: int, walk: np.ndarray,
       continue
     if nav_tris[ti_a]["neighbor"][ka] != -1:
       continue
-    pa = (int(round(nav_verts[u][0])), int(round(nav_verts[u][1])))
-    pb = (int(round(nav_verts[v][0])), int(round(nav_verts[v][1])))
+    pa = (int(round(nav_verts[u][0] * 2.0)), int(round(nav_verts[u][1] * 2.0)))
+    pb = (int(round(nav_verts[v][0] * 2.0)), int(round(nav_verts[v][1] * 2.0)))
     ptag = portal_segments.get((pa, pb))
     if ptag is not None and ptag[0] == "door":
       ekind = EDGE_DOOR
@@ -1540,7 +1697,7 @@ def compile_care_center():
         continue
       new_gid = len(all_doors)
       remap[old_gid] = new_gid
-      x0, y0, x1, y1 = float(d["x0"]), float(d["y0"]), float(d["x1"]), float(d["y1"])
+      x0, y0, x1, y1 = d["x0"] * 0.5, d["y0"] * 0.5, d["x1"] * 0.5, d["y1"] * 0.5
       dx, dy = x1 - x0, y1 - y0
       ln = math.hypot(dx, dy) or 1.0
       all_doors.append({
@@ -1568,10 +1725,10 @@ def compile_care_center():
       all_walls.append((fid, wk, 0, x0, y0, x1, y1, 0))
 
     ys, xs = np.where(walk)
-    bmin_x = float(xs.min()) - 16.0 if len(xs) else 0.0
-    bmin_y = float(ys.min()) - 16.0 if len(ys) else 0.0
-    bmax_x = float(xs.max()) + 16.0 if len(xs) else float(WORLD_W)
-    bmax_y = float(ys.max()) + 16.0 if len(ys) else float(WORLD_H)
+    bmin_x = float(xs.min()) * 0.5 - 16.0 if len(xs) else 0.0
+    bmin_y = float(ys.min()) * 0.5 - 16.0 if len(ys) else 0.0
+    bmax_x = float(xs.max()) * 0.5 + 16.0 if len(xs) else float(WORLD_W)
+    bmax_y = float(ys.max()) * 0.5 + 16.0 if len(ys) else float(WORLD_H)
 
     all_floors.append({
         "id": fid,

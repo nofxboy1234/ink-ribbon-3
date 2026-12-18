@@ -1,6 +1,7 @@
 build/
 build-*/
 reference/
+notes/
 assets/re9/
 *.tmp
 compile_commands.json
