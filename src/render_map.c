@@ -1128,10 +1128,10 @@ static void emit_re9_doors(const MapStroke* stroke, uint32_t floor_id) {
     } else if (door->color == DOOR_BLUE) {
       col = IR_COLOR_RE9_DOOR_KEY;
     }
-    /* Match RE9 visual bar width (~11.75w for standard/double doors, narrower only if
-       the collision doorway itself is tight), compensating for 26/28 opaque height. */
-    const float visual_world_len = ir_minf(11.75f, world_len * 0.88f);
-    const float quad_len_px = ir_maxf(visual_world_len * (28.0f / 26.0f) * ppw, 8.0f);
+    /* Span the full collision doorway between both wall jambs; compensate for
+       door_bar.png's 1px transparent border (26 opaque rows out of 28) so the
+       opaque bar edges meet the collision wall endpoints cleanly on every door. */
+    const float quad_len_px = ir_maxf(world_len * (28.0f / 26.0f) * ppw, 8.0f);
     const sg_view view = re9_assets_door_bar_view();
     const float half_w = bar_thick_px * 0.5f;
     const float half_h = quad_len_px * 0.5f;

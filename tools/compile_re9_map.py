@@ -836,9 +836,12 @@ OPEN_ARCHWAYS_DEF = {
     "1F": [
         # Central Hall 1F north-south grand archway
         (760.0, 550.0, 834.0, 558.0, True),
-        # East Wing sloped corridor/ramp (clears the 2 ramp gradient threshold bars!)
-        (1115.0, 311.0, 1138.0, 327.0, False),
-        (1115.0, 390.0, 1138.0, 406.0, False),
+        # East Wing sloped corridor/ramp left of Blood Lab. Carve the full corridor
+        # width through both ramp-threshold bands so its north end opens into the
+        # y~296..304 hallway and its south end opens into the y~406..416 hallway,
+        # while keeping the x~1114 and x~1139 side walls intact and flush.
+        (1114.0, 302.5, 1139.0, 327.0, False),
+        (1114.0, 390.0, 1139.0, 411.0, False),
         # Rehab Ward open hallway to NE room
         (1278.0, 745.0, 1286.0, 768.0, True),
         # Rehab Ward SW alcove opening
@@ -969,9 +972,9 @@ def build_floor_walk_and_doors(fl: str, fid: int, raw_doors: list):
 
     # Compute exact doorway span [t0, t1] in 2x pixels:
     # - Pre-gapped walls use the detected gap [g0, g1] (widened minimally to >= 22px = 11u)
-    # - Continuous double-line walls use crisp 26px (13u) for single, 38px (19u) for double,
+    # - Continuous double-line walls use crisp 24px (12u) for single, 38px (19u) for double,
     #   clamped cleanly inside perpendicular walls so adjacent divider walls (like 1F Restroom stalls!) stay intact!
-    target_half = 19 if is_double else 13
+    target_half = 19 if is_double else 12
     min_span = 22  # 11.0u >= 2*IR_PLAYER_RADIUS + 3.0u clearance
     if ori == "H":
       cx2, y_edge = int(round(p1)), int(p2)
@@ -997,6 +1000,13 @@ def build_floor_walk_and_doors(fl: str, fid: int, raw_doors: list):
         t0 = max(lim_l, mid - min_span // 2)
         t1 = min(lim_r, t0 + min_span)
         t0 = max(lim_l, t1 - min_span)
+      if t1 - t0 < min_span:
+        # Tight perpendicular jambs clamped the span below the minimum playable
+        # doorway width; expand symmetrically to >=11.0u so Grace fits cleanly.
+        mid = (t0 + t1) // 2
+        t0 = max(2, mid - min_span // 2)
+        t1 = min(W2 - 2, t0 + min_span)
+        t0 = max(2, t1 - min_span)
       if t1 - t0 < 18:
         continue
       # Carve ONLY the narrow wall thickness [lo - 1 .. hi + 1] across [t0 .. t1)!
@@ -1029,6 +1039,12 @@ def build_floor_walk_and_doors(fl: str, fid: int, raw_doors: list):
         t0 = max(lim_t, mid - min_span // 2)
         t1 = min(lim_b, t0 + min_span)
         t0 = max(lim_t, t1 - min_span)
+      if t1 - t0 < min_span:
+        # See H-orientation fallback above: preserve >=11.0u doorway clearance.
+        mid = (t0 + t1) // 2
+        t0 = max(2, mid - min_span // 2)
+        t1 = min(H2 - 2, t0 + min_span)
+        t0 = max(2, t1 - min_span)
       if t1 - t0 < 18:
         continue
       walk[t0:t1, max(1, lo - 1) : min(W2 - 1, hi + 2)] = True
