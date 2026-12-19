@@ -143,8 +143,8 @@ uint32_t map_reveal_apply_map_item(IrMapRevealState* r, uint16_t item_def_id) {
       bit = IR_RE9_MAP_BIT_EAST_WING;
       break;
     case IR_ITEM_CARE_CENTER_BASEMENT_FLOOR_PLAN:
-      bit = IR_RE9_MAP_BIT_BASEMENT;
-      break;
+      /* Basement removed from the kept Care Center map. */
+      return 0u;
     default:
       return 0u;
   }

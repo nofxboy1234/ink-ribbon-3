@@ -19,7 +19,7 @@
        offset  4: uint32_t version        = 2
        offset  8: uint32_t crc32          (CRC-32/IEEE over bytes [12, EOF))
        offset 12: uint32_t flags          = 0
-       offset 16: uint32_t floor_count    = 4 (must be exactly 4)
+       offset 16: uint32_t floor_count    = 1..4 (Care Center map uses 3: 0=1F, 1=2F, 2=3F)
        offset 20: uint32_t wall_count
        offset 24: uint32_t door_count
        offset 28: uint32_t shutter_count
@@ -315,7 +315,7 @@ typedef struct IrNavTri {
 */
 typedef struct IrMap {
   uint32_t flags;           /* must be 0 in v2 */
-  uint32_t floor_count;     /* must be IR_MAX_FLOORS (4) */
+  uint32_t floor_count;     /* 1..IR_MAX_FLOORS (4); Care Center uses 3 */
   uint32_t wall_count;
   uint32_t door_count;
   uint32_t shutter_count;

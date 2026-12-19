@@ -29,12 +29,12 @@ static void test_world_spawns_valid(void) {
   IrItemWorld world;
   items_world_init(&world);
   CHECK(world.count == IR_MAP_ITEM_COUNT);
-  CHECK(world.count >= 200u);
+  CHECK(world.count >= 160u);
 
-  uint32_t per_floor[4] = { 0, 0, 0, 0 };
+  uint32_t per_floor[3] = { 0, 0, 0 };
   for (uint32_t i = 0; i < world.count; ++i) {
     const IrMapItem* it = &world.items[i];
-    CHECK(it->floor_id < 4u);
+    CHECK(it->floor_id < 3u);
     CHECK(items_get_def(it->def_id) != NULL);
     CHECK(it->quantity >= 1u);
     CHECK(!it->collected);
@@ -45,14 +45,13 @@ static void test_world_spawns_valid(void) {
     CHECK(nav_find_triangle(&map, it->floor_id, it->x, it->y, 0.0f,
                             &tri, &cx, &cy));
     CHECK(tri >= 0);
-    if (it->floor_id < 4u) {
+    if (it->floor_id < 3u) {
       per_floor[it->floor_id] += 1u;
     }
   }
   CHECK(per_floor[0] > 0u);
   CHECK(per_floor[1] > 0u);
   CHECK(per_floor[2] > 0u);
-  CHECK(per_floor[3] > 0u);
 
   ir_map_free(&map);
 }
@@ -420,13 +419,14 @@ static void test_progressive_map_reveal(void) {
   CHECK(map_reveal_count_min_status(&rev, IR_MAP_SEC_UNLOCKED) == 0u);
   CHECK(map_reveal_count_min_status(&rev, IR_MAP_SEC_ENTERED) == 0u);
 
-  /* Grace's 2F Central Hall spawn immediately enters Central Hall (M030_002_110). */
-  CHECK(map_reveal_update_player(&rev, 2u, 879.9f, 547.5f, 0.0f, true));
+  /* Grace's 2F Central Hall spawn immediately enters Central Hall (M030_002_110).
+     Kept floor IDs are remapped: 0=1F, 1=2F, 2=3F. */
+  CHECK(map_reveal_update_player(&rev, 1u, 879.9f, 547.5f, 0.0f, true));
   CHECK(map_reveal_count_min_status(&rev, IR_MAP_SEC_ENTERED) == 1u);
-  CHECK(map_reveal_point_status(&rev, 2u, 879.9f, 547.5f, 0.0f) ==
+  CHECK(map_reveal_point_status(&rev, 1u, 879.9f, 547.5f, 0.0f) ==
         IR_MAP_SEC_ENTERED);
   /* Far-away 2F room (e.g. Room 203 at ~1340, 220) is still LOCKED. */
-  CHECK(map_reveal_point_status(&rev, 2u, 1340.0f, 220.0f, 0.0f) ==
+  CHECK(map_reveal_point_status(&rev, 1u, 1340.0f, 220.0f, 0.0f) ==
         IR_MAP_SEC_LOCKED);
 
   /* East Wing Map unlocks 18 sections on 1F + 16 additional on 2F (Central Hall
@@ -434,23 +434,23 @@ static void test_progressive_map_reveal(void) {
   const uint32_t east_new =
       map_reveal_apply_map_item(&rev, IR_ITEM_CARE_CENTER_EAST_WING_MAP);
   CHECK(east_new == 34u);
-  CHECK(map_reveal_point_status(&rev, 2u, 879.9f, 547.5f, 0.0f) ==
+  CHECK(map_reveal_point_status(&rev, 1u, 879.9f, 547.5f, 0.0f) ==
         IR_MAP_SEC_ENTERED);
-  CHECK(map_reveal_point_status(&rev, 2u, 1340.0f, 220.0f, 0.0f) ==
+  CHECK(map_reveal_point_status(&rev, 1u, 1340.0f, 220.0f, 0.0f) ==
         IR_MAP_SEC_UNLOCKED);
 
   /* Walking into Room 203 promotes it from UNLOCKED -> ENTERED. */
-  CHECK(map_reveal_update_player(&rev, 2u, 1340.0f, 220.0f, 0.5f, false));
-  CHECK(map_reveal_point_status(&rev, 2u, 1340.0f, 220.0f, 0.0f) ==
+  CHECK(map_reveal_update_player(&rev, 1u, 1340.0f, 220.0f, 0.5f, false));
+  CHECK(map_reveal_point_status(&rev, 1u, 1340.0f, 220.0f, 0.0f) ==
         IR_MAP_SEC_ENTERED);
 
-  /* West Wing Map & Basement Floor Plan unlock their respective wings cleanly. */
+  /* West Wing Map unlocks its kept wing cleanly; removed Basement Plan is a no-op. */
   const uint32_t west_new =
       map_reveal_apply_map_item(&rev, IR_ITEM_CARE_CENTER_WEST_WING_MAP);
   CHECK(west_new > 15u);
   const uint32_t bsmt_new =
       map_reveal_apply_map_item(&rev, IR_ITEM_CARE_CENTER_BASEMENT_FLOOR_PLAN);
-  CHECK(bsmt_new == 20u);
+  CHECK(bsmt_new == 0u);
 }
 
 int main(void) {

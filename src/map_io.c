@@ -467,7 +467,8 @@ static bool ir_valid_string(const IrMap* map, uint32_t offset) {
 }
 
 static bool ir_counts_within_limits(const IrMap* map) {
-  return map->floor_count == IR_MAX_FLOORS &&
+  return map->floor_count >= 1u &&
+         map->floor_count <= IR_MAX_FLOORS &&
          map->wall_count <= IR_MAX_WALLS &&
          map->door_count <= IR_MAX_DOORS &&
          map->shutter_count <= IR_MAX_SHUTTERS &&

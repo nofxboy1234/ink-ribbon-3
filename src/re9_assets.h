@@ -47,7 +47,7 @@ sg_view re9_assets_hud_knife_view(void);
 bool re9_assets_has_hud_atlas(void);
 sg_view re9_assets_hud_atlas_view(void);
 
-/* Official per-room Care Center atlases (0=B, 1=1F_0, 2=1F_1, 3=2F, 4=3F) for
+/* Official per-room Care Center atlases (0=1F_0, 1=1F_1, 2=2F, 3=3F) for
    progressive map reveal (wall outlines, detailed interiors, blank silhouette masks). */
 bool re9_assets_has_section_atlases(void);
 sg_view re9_assets_section_line_view(uint32_t atlas_id);

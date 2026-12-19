@@ -28,6 +28,8 @@
 
 static int g_failures = 0;
 static IrMap g_map;
+static uint8_t g_saved_door_colors[IR_MAX_DOORS];
+static uint32_t g_saved_door_count = 0u;
 
 /* Camera unit test stubs the one sokol_app query used during camera_init. */
 float sapp_dpi_scale(void);
@@ -131,6 +133,31 @@ static bool find_room_point(const char* label, uint8_t floor_id,
   return found;
 }
 
+static bool find_any_floor_point(uint8_t floor_id, RoomPoint* out) {
+  for (uint32_t i = 0; i < g_map.nav_tri_count; ++i) {
+    const IrNavTri* tri = &g_map.nav_tris[i];
+    if (tri->floor_id != floor_id) {
+      continue;
+    }
+    const float cx = (g_map.nav_verts[tri->v[0]].x +
+                      g_map.nav_verts[tri->v[1]].x +
+                      g_map.nav_verts[tri->v[2]].x) / 3.0f;
+    const float cy = (g_map.nav_verts[tri->v[0]].y +
+                      g_map.nav_verts[tri->v[1]].y +
+                      g_map.nav_verts[tri->v[2]].y) / 3.0f;
+    if (collision_circle_clear(&g_map, floor_id, cx, cy, IR_PLAYER_RADIUS,
+                               0.10f)) {
+      out->floor_id = floor_id;
+      out->x = cx;
+      out->y = cy;
+      strncpy(out->name, "floor-point", sizeof(out->name) - 1);
+      out->name[sizeof(out->name) - 1] = '\0';
+      return true;
+    }
+  }
+  return false;
+}
+
 static bool route_points_clear(const IrRoute* route, float extra_margin,
                                const char* what) {
   for (int32_t li = 0; li < route->leg_count; ++li) {
@@ -209,37 +236,27 @@ static bool build_pair_route(const RoomPoint* from, const RoomPoint* to,
 }
 
 static void test_multifloor_routes(void) {
-  RoomPoint b_pool;
   RoomPoint f1_hall;
   RoomPoint f2_chair;
-  RoomPoint f3_attic;
-  RoomPoint b_workshop;
+  RoomPoint f3_nw;
   RoomPoint f1_rehab;
   RoomPoint f2_gallery;
-  RoomPoint f3_medical;
-  CHECK(find_room_point("Boiler Room", 0u, &b_pool));
-  CHECK(find_room_point("Central Hall", 1u, &f1_hall));
-  CHECK(find_room_point("Chairman's Office", 2u, &f2_chair));
-  CHECK(find_room_point("Attic Storage", 3u, &f3_attic));
-  CHECK(find_room_point("Workshop", 0u, &b_workshop));
-  CHECK(find_room_point("Rehabilitation Ward", 1u, &f1_rehab));
-  CHECK(find_room_point("Gallery", 2u, &f2_gallery));
-  CHECK(find_room_point("Medical Supply Room", 3u, &f3_medical));
+  CHECK(find_room_point("Central Hall", 0u, &f1_hall));
+  CHECK(find_room_point("Chairman's Office", 1u, &f2_chair));
+  CHECK(find_any_floor_point(2u, &f3_nw));
+  CHECK(find_room_point("Rehabilitation Ward", 0u, &f1_rehab));
+  CHECK(find_room_point("Gallery", 1u, &f2_gallery));
 
   IrRoute route;
   int stair_count = 0;
   int portal_count = 0;
-  int elevator_count = 0;
-  int ladder_count = 0;
   const RoomPoint* pairs[][2] = {
-    { &b_pool, &f1_hall },
     { &f1_hall, &f2_chair },
-    { &f2_chair, &f3_attic },
-    { &f3_attic, &b_pool },
-    { &b_workshop, &f3_medical },
+    { &f2_chair, &f3_nw },
+    { &f3_nw, &f1_hall },
     { &f1_rehab, &f2_gallery },
-    { &f3_medical, &f1_rehab },
-    { &b_pool, &f3_attic },
+    { &f2_gallery, &f3_nw },
+    { &f1_hall, &f1_rehab },
   };
   for (size_t p = 0; p < sizeof(pairs) / sizeof(pairs[0]); ++p) {
     CHECK(build_pair_route(pairs[p][0], pairs[p][1], &route));
@@ -252,28 +269,16 @@ static void test_multifloor_routes(void) {
         stair_count += 1;
       } else if (leg->transition_kind == IR_ROUTE_TRANS_PORTAL) {
         portal_count += 1;
-        if (leg->transition_id < g_map.portal_count) {
-          if (g_map.portals[leg->transition_id].portal_kind ==
-              PORTAL_ELEVATOR) {
-            elevator_count += 1;
-          } else {
-            ladder_count += 1;
-          }
-        }
       }
     }
-    if (p == 1) {
+    if (p == 0 || p == 1) {
       CHECK(stair_count > 0);
     }
-    if (p == 2 || p == 3) {
-      CHECK(portal_count > 0);
-    }
   }
-  printf("multi-floor transitions: stairs %d portals %d (elevators %d ladders %d)\n",
-         stair_count, portal_count, elevator_count, ladder_count);
+  printf("multi-floor transitions: stairs %d portals %d\n",
+         stair_count, portal_count);
   CHECK(stair_count > 0);
-  CHECK(elevator_count > 0);
-  CHECK(ladder_count > 0);
+  CHECK(portal_count == 0);
 }
 
 static float point_segment_distance(float px, float py, float ax, float ay,
@@ -283,17 +288,17 @@ static float point_segment_distance(float px, float py, float ax, float ay,
 }
 
 static void test_shutter_barriers(void) {
-  CHECK(g_map.shutter_count >= 3u);
+  CHECK(g_map.shutter_count >= 2u);
   RoomPoint f1_hall;
   RoomPoint f1_rehab;
   RoomPoint f1_garage;
-  CHECK(find_room_point("Central Hall", 1u, &f1_hall));
-  CHECK(find_room_point("Rehabilitation Ward", 1u, &f1_rehab));
-  CHECK(find_room_point("Garage", 1u, &f1_garage));
+  CHECK(find_room_point("Central Hall", 0u, &f1_hall));
+  CHECK(find_room_point("Rehabilitation Ward", 0u, &f1_rehab));
+  CHECK(find_room_point("Garage", 0u, &f1_garage));
   RoomPoint f2_hall;
   RoomPoint f2_chair;
-  CHECK(find_room_point("Central Hall", 2u, &f2_hall));
-  CHECK(find_room_point("Chairman's Office", 2u, &f2_chair));
+  CHECK(find_room_point("Central Hall", 1u, &f2_hall));
+  CHECK(find_room_point("Chairman's Office", 1u, &f2_chair));
   const RoomPoint* pairs[][2] = {
     { &f1_hall, &f1_rehab },
     { &f1_hall, &f1_garage },
@@ -358,13 +363,13 @@ static bool route_crosses_door(const IrRoute* route, uint32_t door_index) {
 static void test_red_door_reroute(void) {
   RoomPoint f1_hall;
   RoomPoint f1_kitchen;
-  CHECK(find_room_point("Central Hall", 1u, &f1_hall));
-  CHECK(find_room_point("Kitchen", 1u, &f1_kitchen));
+  CHECK(find_room_point("Central Hall", 0u, &f1_hall));
+  CHECK(find_room_point("Kitchen", 0u, &f1_kitchen));
   IrRoute base;
   CHECK(build_pair_route(&f1_hall, &f1_kitchen, &base));
   int reroutes = 0;
   for (uint32_t di = 0; di < g_map.door_count; ++di) {
-    if (g_map.doors[di].floor_id != 1u) {
+    if (g_map.doors[di].floor_id != 0u) {
       continue;
     }
     if (!route_crosses_door(&base, di)) {
@@ -398,8 +403,8 @@ static void test_red_door_reroute(void) {
      turning that door Red isolates the room from the rest of the care center. */
   RoomPoint f1_cold;
   RoomPoint f1_hall2;
-  CHECK(find_room_point("Cold Storage", 1u, &f1_cold));
-  CHECK(find_room_point("Central Hall", 1u, &f1_hall2));
+  CHECK(find_room_point("Cold Storage", 0u, &f1_cold));
+  CHECK(find_room_point("Central Hall", 0u, &f1_hall2));
   IrRoute cold_route;
   CHECK(nav_route_build_single(&g_map, f1_cold.floor_id,
                                f1_cold.x, f1_cold.y,
@@ -409,14 +414,15 @@ static void test_red_door_reroute(void) {
   uint32_t cold_door = 0u;
   bool found_cold_door = false;
   for (uint32_t di = 0; di < g_map.door_count; ++di) {
-    if (g_map.doors[di].floor_id == 1u && route_crosses_door(&cold_route, di)) {
+    if (g_map.doors[di].floor_id == 0u && route_crosses_door(&cold_route, di)) {
+      const uint8_t saved = g_map.doors[di].color;
       g_map.doors[di].color = DOOR_RED;
       IrRoute test_r;
       const NavResult isolated = nav_route_build_single(
           &g_map, f1_cold.floor_id, f1_cold.x, f1_cold.y,
           f1_hall2.floor_id, f1_hall2.x, f1_hall2.y, IR_PLAYER_RADIUS,
           &test_r);
-      g_map.doors[di].color = DOOR_WHITE;
+      g_map.doors[di].color = saved;
       if (isolated == NAV_UNREACHABLE) {
         cold_door = di;
         found_cold_door = true;
@@ -432,14 +438,14 @@ static void test_invalid_points(void) {
   int32_t tri = 0;
   float x = 0.0f;
   float y = 0.0f;
-  CHECK(!nav_find_triangle(&g_map, 1u, -5000.0f, -5000.0f,
+  CHECK(!nav_find_triangle(&g_map, 0u, -5000.0f, -5000.0f,
                            IR_PLAYER_RADIUS, &tri, &x, &y));
   CHECK(!nav_find_triangle(&g_map, 9u, 1000.0f, 700.0f,
                            IR_PLAYER_RADIUS, &tri, &x, &y));
   RoomPoint f1_hall;
-  CHECK(find_room_point("Central Hall", 1u, &f1_hall));
+  CHECK(find_room_point("Central Hall", 0u, &f1_hall));
   IrRoute route;
-  CHECK(nav_route_build_single(&g_map, 1u, -5000.0f, -5000.0f, 1u,
+  CHECK(nav_route_build_single(&g_map, 0u, -5000.0f, -5000.0f, 0u,
                                f1_hall.x, f1_hall.y, IR_PLAYER_RADIUS,
                                &route) == NAV_INVALID_POINT);
 }
@@ -477,10 +483,10 @@ static bool player_clearance_ok(const IrPlayer* p) {
 static void test_pure_pursuit_multifloor(void) {
   RoomPoint start;
   RoomPoint wps[3];
-  CHECK(find_room_point("Central Hall", 1u, &start));
-  CHECK(find_room_point("Chairman's Office", 2u, &wps[0]));
-  CHECK(find_room_point("Attic Storage", 3u, &wps[1]));
-  CHECK(find_room_point("Boiler Room", 0u, &wps[2]));
+  CHECK(find_room_point("Central Hall", 0u, &start));
+  CHECK(find_room_point("Chairman's Office", 1u, &wps[0]));
+  CHECK(find_any_floor_point(2u, &wps[1]));
+  CHECK(find_room_point("East Wing Lobby", 0u, &wps[2]));
   IrRoute route;
   CHECK(build_multi_waypoint_route(&start, wps, 3, &route));
   CHECK(route_points_clear(&route, 0.0f, "autonav route"));
@@ -550,9 +556,9 @@ static void test_auto_completion_and_cancel(void) {
   RoomPoint start;
   RoomPoint goal;
   RoomPoint goal2;
-  CHECK(find_room_point("Central Hall", 1u, &start));
-  CHECK(find_room_point("East Wing Lobby", 1u, &goal));
-  CHECK(find_room_point("Chairman's Office", 2u, &goal2));
+  CHECK(find_room_point("Central Hall", 0u, &start));
+  CHECK(find_room_point("East Wing Lobby", 0u, &goal));
+  CHECK(find_room_point("Chairman's Office", 1u, &goal2));
 
   /* Completion at the final waypoint sets the explicit completion signal. */
   memset(&g_test_app, 0, sizeof(g_test_app));
@@ -725,11 +731,81 @@ static void test_plan_state_helpers(void) {
   CHECK(plan.hover_index == -1);
 }
 
-static void verify_all_doors_white(void) {
-  CHECK(g_map.door_count == 88u);
+static void verify_initial_door_states(void) {
+  CHECK(g_map.door_count == 63u);
+  uint32_t red = 0u;
+  uint32_t blue = 0u;
+  uint32_t white = 0u;
   for (uint32_t i = 0; i < g_map.door_count; ++i) {
-    CHECK(g_map.doors[i].color == DOOR_WHITE);
+    const IrDoor* door = &g_map.doors[i];
+    CHECK(door->color <= DOOR_BLUE);
+    if (door->color == DOOR_RED) {
+      red += 1u;
+    } else if (door->color == DOOR_BLUE) {
+      blue += 1u;
+    } else {
+      white += 1u;
+    }
   }
+  CHECK(red == 38u);
+  CHECK(blue == 2u);
+  CHECK(white == 23u);
+  /* Spot-check critical doors: Quartz boundary, Cold Storage, Elevator west,
+     3F Lounge boundary are RED; Grace's chap3_01 route doors are BLUE;
+     Restroom stalls remain WHITE. */
+  bool saw_quartz = false, saw_cold = false, saw_elev_west = false;
+  bool saw_3f_lounge = false, saw_203 = false, saw_east_hall = false;
+  bool saw_restroom = false;
+  for (uint32_t i = 0; i < g_map.door_count; ++i) {
+    const IrDoor* door = &g_map.doors[i];
+    const char* name = g_map.string_table + door->name_offset;
+    if (strcmp(name, "1F Gm01_071") == 0) {
+      saw_quartz = door->color == DOOR_RED;
+    } else if (strcmp(name, "1F Gm01_090") == 0) {
+      saw_cold = door->color == DOOR_RED;
+    } else if (strcmp(name, "1F Gm08_022") == 0 &&
+               fabsf(door->x0 - 867.0f) < 1.0f) {
+      saw_elev_west = door->color == DOOR_RED;
+    } else if (strcmp(name, "3F Gm08_004") == 0) {
+      saw_3f_lounge = door->color == DOOR_RED;
+    } else if (strcmp(name, "2F Gm01_042") == 0) {
+      saw_203 = door->color == DOOR_BLUE;
+    } else if (strcmp(name, "2F CentralHall_East2F") == 0) {
+      saw_east_hall = door->color == DOOR_BLUE;
+    } else if (strcmp(name, "1F Gm01_055") == 0) {
+      saw_restroom = saw_restroom || door->color == DOOR_WHITE;
+    }
+  }
+  CHECK(saw_quartz && saw_cold && saw_elev_west && saw_3f_lounge);
+  CHECK(saw_203 && saw_east_hall && saw_restroom);
+}
+
+static void save_and_unlock_all_doors(void) {
+  g_saved_door_count = g_map.door_count < IR_MAX_DOORS
+                           ? g_map.door_count
+                           : IR_MAX_DOORS;
+  for (uint32_t i = 0; i < g_saved_door_count; ++i) {
+    g_saved_door_colors[i] = g_map.doors[i].color;
+    g_map.doors[i].color = DOOR_WHITE;
+  }
+}
+
+static void restore_initial_doors(void) {
+  for (uint32_t i = 0; i < g_saved_door_count; ++i) {
+    g_map.doors[i].color = g_saved_door_colors[i];
+  }
+}
+
+static void test_initial_red_door_blocks_pathfinding(void) {
+  RoomPoint cold;
+  RoomPoint hall;
+  CHECK(find_room_point("Cold Storage", 0u, &cold));
+  CHECK(find_room_point("Central Hall", 0u, &hall));
+  IrRoute route;
+  const NavResult res = nav_route_build_single(
+      &g_map, cold.floor_id, cold.x, cold.y, hall.floor_id, hall.x, hall.y,
+      IR_PLAYER_RADIUS, &route);
+  CHECK(res == NAV_UNREACHABLE);
 }
 
 
@@ -911,7 +987,7 @@ static void test_all_paired_transitions_bidirectional(void) {
     CHECK(used);
     portal_links += 1;
   }
-  CHECK(portal_links == 4);
+  CHECK(portal_links == 0);
   printf("paired transitions navigable both ways: stairs %d portals %d\n",
          stair_links, portal_links);
 }
@@ -923,7 +999,9 @@ int main(void) {
     return 1;
   }
   collision_prepare_map(&g_map);
-  verify_all_doors_white();
+  verify_initial_door_states();
+  test_initial_red_door_blocks_pathfinding();
+  save_and_unlock_all_doors();
   test_multifloor_routes();
   test_shutter_barriers();
   test_red_door_reroute();
@@ -934,7 +1012,8 @@ int main(void) {
   test_camera_unified_floor_scale();
   test_all_paired_transitions_bidirectional();
   test_plan_state_helpers();
-  verify_all_doors_white();
+  restore_initial_doors();
+  verify_initial_door_states();
   ir_map_free(&g_map);
   if (g_failures == 0) {
     printf("test_nav: all tests passed\n");

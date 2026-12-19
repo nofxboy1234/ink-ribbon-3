@@ -156,6 +156,17 @@ void app_state_set_door_color(AppState* state, uint32_t door_index, uint8_t colo
   plan_mode_rebuild_route(state);
 }
 
+void app_state_unlock_all_doors(AppState* state) {
+  if (state == NULL || !state->map_loaded) {
+    return;
+  }
+  for (uint32_t i = 0; i < state->map.door_count; ++i) {
+    state->map.doors[i].color = DOOR_WHITE;
+  }
+  app_state_update_modified(state);
+  plan_mode_rebuild_route(state);
+}
+
 static void select_floor_with_anim(AppState* state, uint32_t floor,
                                    int32_t anim_dir) {
   if (state == NULL || !state->map_loaded || floor >= state->map.floor_count) {
@@ -1062,8 +1073,8 @@ static void init(void) {
   player_init(&g_state.player, g_state.map_loaded ? &g_state.map : NULL);
   /* Start Grace at her exact 2F Central Hall position & NW facing from
      reference/aiming.mp4 (frame 1). */
-  if (g_state.map_loaded && g_state.map.floor_count > 2u) {
-    g_state.player.floor_id = 2u;
+  if (g_state.map_loaded && g_state.map.floor_count > 1u) {
+    g_state.player.floor_id = 1u;
     g_state.player.x = 879.9f;
     g_state.player.y = 547.5f;
     g_state.player.heading = -2.316f;
@@ -1473,7 +1484,7 @@ static void event(const sapp_event* ev) {
             if (pick < 0 && g_state.hovered_item_id >= 0 &&
                 (uint32_t)g_state.hovered_item_id < g_state.item_world.count) {
               const IrMapItem* hit = &g_state.item_world.items[g_state.hovered_item_id];
-              if (!hit->collected && hit->revealed &&
+              if (items_is_visible(&g_state.item_world, hit) &&
                   hit->floor_id == g_state.player.floor_id &&
                   hypotf(hit->x - g_state.player.x, hit->y - g_state.player.y) <=
                       IR_ITEM_PICKUP_RADIUS) {
@@ -1601,9 +1612,6 @@ static void event(const sapp_event* ev) {
           break;
         case SAPP_KEYCODE_3:
           app_state_select_floor(&g_state, 2);
-          break;
-        case SAPP_KEYCODE_4:
-          app_state_select_floor(&g_state, 3);
           break;
         default:
           break;
@@ -1781,7 +1789,7 @@ static void event(const sapp_event* ev) {
             render_map_pick_item(&g_state, mouse_x, mouse_y);
         if (item_hit >= 0 && (uint32_t)item_hit < g_state.item_world.count) {
           const IrMapItem* it = &g_state.item_world.items[item_hit];
-          if (!it->collected && it->revealed &&
+          if (items_is_visible(&g_state.item_world, it) &&
               it->floor_id == g_state.player.floor_id &&
               hypotf(it->x - g_state.player.x, it->y - g_state.player.y) <=
                   IR_ITEM_PICKUP_RADIUS) {

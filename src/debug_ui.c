@@ -173,7 +173,11 @@ static bool color_selector_button(AppState* state, uint32_t door_index,
 }
 
 static void build_floor_selector(AppState* state) {
-  for (uint32_t i = 0; i < 4; ++i) {
+  const uint32_t floor_count =
+      state->map_loaded && state->map.floor_count > 0u
+          ? state->map.floor_count
+          : 0u;
+  for (uint32_t i = 0; i < floor_count && i < 3u; ++i) {
     if (i > 0) {
       igSameLine();
     }
@@ -187,7 +191,7 @@ static void build_floor_selector(AppState* state) {
     if (state->map_loaded && i < state->map.floor_count) {
       label = state->map.floors[i].short_name;
     } else {
-      static const char* const fallback[4] = { "B", "1F", "2F", "3F" };
+      static const char* const fallback[3] = { "1F", "2F", "3F" };
       label = fallback[i];
     }
     if (igButtonEx(label, (ImVec2){ 54.0f, 28.0f })) {
@@ -202,6 +206,10 @@ static void build_floor_selector(AppState* state) {
 static void build_door_list(AppState* state) {
   const IrMap* map = &state->map;
   igTextUnformatted("Door List");
+  igSameLine();
+  if (igButton("Unlock All Doors")) {
+    app_state_unlock_all_doors(state);
+  }
   igSetNextItemWidth(-1.0f);
   igInputText("##door_filter", state->door_filter, sizeof(state->door_filter),
               ImGuiInputTextFlags_None);
@@ -291,16 +299,13 @@ static void build_overlay_section(AppState* state) {
   igText("Sections: %u visited / %u mapped / %u total",
          (unsigned)entered, (unsigned)visible, (unsigned)IR_RE9_SECTION_COUNT);
   igCheckbox("Reveal All Rooms (Override)", &state->map_reveal.reveal_all);
+  igCheckbox("Reveal All Items (Override)", &state->item_world.reveal_all);
   if (igButton("West Wing Map")) {
     (void)map_reveal_apply_bitmask(&state->map_reveal, IR_RE9_MAP_BIT_WEST_WING);
   }
   igSameLine();
   if (igButton("East Wing Map")) {
     (void)map_reveal_apply_bitmask(&state->map_reveal, IR_RE9_MAP_BIT_EAST_WING);
-  }
-  igSameLine();
-  if (igButton("Basement Plan")) {
-    (void)map_reveal_apply_bitmask(&state->map_reveal, IR_RE9_MAP_BIT_BASEMENT);
   }
   if (igButton("Reset Fog of War")) {
     map_reveal_init(&state->map_reveal);

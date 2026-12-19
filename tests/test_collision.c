@@ -193,23 +193,23 @@ static const IrStair* find_stair(const IrMap* map, uint8_t floor_id,
 
 static void test_stair_railings(void) {
   /* Straight stair railing (1F Central Hall West flight). */
-  const IrStair* straight = find_stair(&g_map, 1u, STAIR_STRAIGHT, 748.0f, 412.0f);
+  const IrStair* straight = find_stair(&g_map, 0u, STAIR_STRAIGHT, 748.0f, 412.0f);
   CHECK(straight != NULL);
   /* The 1F outer west straight flight sits below the north landing
      transition zone; verify its west wall still stops leftward movement. */
   const float start_x = straight->quad_x[3];
   const float start_y = 460.0f;
-  IrPlayer p = make_player(start_x, start_y, 1u);
+  IrPlayer p = make_player(start_x, start_y, 0u);
   p.vx = -140.0f;
   bool changed = false;
   CHECK(!move_for(&g_map, &p, 90, &changed));
-  CHECK(p.floor_id == 1u);
+  CHECK(p.floor_id == 0u);
   CHECK(p.x >= 716.0f);
   CHECK(p.x < start_x);
 }
 
 static void test_shutters(void) {
-  CHECK(g_map.shutter_count >= 3u);
+  CHECK(g_map.shutter_count >= 2u);
   for (uint32_t i = 0; i < g_map.shutter_count; ++i) {
     const IrShutter* sh = &g_map.shutters[i];
     const IrVec2 a = ir_v2(sh->x0, sh->y0);
@@ -310,7 +310,7 @@ static void test_door_passability_all_doors(void) {
   CHECK(IR_PLAYER_RADIUS > 3.99f && IR_PLAYER_RADIUS < 4.01f);
   CHECK(IR_PLAYER_RADIUS / 16.0f <= 0.25f + 1.0e-4f);
   CHECK(IR_PLAYER_RADIUS * 2.0f <= 16.0f);
-  CHECK(g_map.door_count == 88u);
+  CHECK(g_map.door_count == 63u);
   for (uint32_t i = 0; i < g_map.door_count; ++i) {
     /* Save the original color; force white for the baseline tests. */
     const uint8_t original = g_map.doors[i].color;
@@ -512,13 +512,13 @@ static void test_real_portal_transitions(void) {
     }
     tested += 1;
   }
-  CHECK(tested == 4);
+  CHECK(tested == 0);
 }
 
 static void test_player_movement_feel(void) {
   IrMap map;
   memset(&map, 0, sizeof(map));
-  map.floor_count = 4u;
+  map.floor_count = 3u;
   map.player_spawn_x = 10.0f;
   map.player_spawn_y = 20.0f;
   map.player_spawn_floor = 1u;

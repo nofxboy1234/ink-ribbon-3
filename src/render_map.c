@@ -232,7 +232,7 @@ static void emit_doors(const MapStroke* stroke, uint32_t floor_id) {
     if (door->color == DOOR_RED) {
       col = IR_COLOR_RE9_DOOR_LOCKED;
     } else if (door->color == DOOR_BLUE) {
-      col = IR_COLOR_RE9_DOOR_KEY;
+      col = IR_COLOR_RE9_DOOR_OPEN;
     }
     emit_world_segment(stroke, ax, ay, bx, by, stroke->door_px, 0.0f, col);
   }
@@ -1126,7 +1126,7 @@ static void emit_re9_doors(const MapStroke* stroke, uint32_t floor_id) {
     if (door->color == DOOR_RED) {
       col = IR_COLOR_RE9_DOOR_LOCKED;
     } else if (door->color == DOOR_BLUE) {
-      col = IR_COLOR_RE9_DOOR_KEY;
+      col = IR_COLOR_RE9_DOOR_OPEN;
     }
     /* Span the full collision doorway between both wall jambs; compensate for
        door_bar.png's 1px transparent border (26 opaque rows out of 28) so the
@@ -1554,7 +1554,7 @@ static bool waypoints_visible(const AppState* state) {
 
 static const char* floor_short_name(const AppState* state, uint8_t floor_id,
                                     char* buffer, size_t cap) {
-  static const char* const fallback[4] = { "B", "1F", "2F", "3F" };
+  static const char* const fallback[3] = { "1F", "2F", "3F" };
   if (state != NULL && state->map_loaded && floor_id < state->map.floor_count) {
     size_t len = 0;
     if (buffer != NULL && cap > 0) {
@@ -1564,7 +1564,7 @@ static const char* floor_short_name(const AppState* state, uint8_t floor_id,
     }
     return state->map.floors[floor_id].short_name;
   }
-  return floor_id < 4 ? fallback[floor_id] : "?";
+  return floor_id < 3 ? fallback[floor_id] : "?";
 }
 
 static void route_badge_text(const AppState* state, const IrRouteLeg* leg,
@@ -1798,7 +1798,7 @@ int32_t render_map_pick_item(const AppState* state, float logical_x,
   float best_d2 = hit_r2;
   for (uint32_t i = 0; i < state->item_world.count; ++i) {
     const IrMapItem* it = &state->item_world.items[i];
-    if (it->collected || !it->revealed ||
+    if (!items_is_visible(&state->item_world, it) ||
         (uint32_t)it->floor_id != state->active_floor) {
       continue;
     }
@@ -1842,7 +1842,8 @@ static void emit_item_icons(const MapStroke* stroke, const AppState* state,
 
   for (uint32_t i = 0; i < state->item_world.count; ++i) {
     const IrMapItem* it = &state->item_world.items[i];
-    if (it->collected || !it->revealed || (uint32_t)it->floor_id != floor_id) {
+    if (!items_is_visible(&state->item_world, it) ||
+        (uint32_t)it->floor_id != floor_id) {
       continue;
     }
     const IrItemDef* def = items_get_def(it->def_id);
@@ -2060,7 +2061,7 @@ static void emit_nearby_pickup_prompt(const MapStroke* stroke,
     return;
   }
   const IrMapItem* it = &state->item_world.items[state->nearby_item_id];
-  if (it->collected || !it->revealed ||
+  if (!items_is_visible(&state->item_world, it) ||
       (uint32_t)it->floor_id != state->active_floor) {
     return;
   }
@@ -2190,7 +2191,7 @@ static void emit_item_hover_tooltip(const MapStroke* stroke,
     return;
   }
   const IrMapItem* it = &state->item_world.items[state->hover_label_item_id];
-  if (it->collected || !it->revealed ||
+  if (!items_is_visible(&state->item_world, it) ||
       (uint32_t)it->floor_id != state->active_floor) {
     return;
   }

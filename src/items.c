@@ -62,6 +62,13 @@ void items_world_init(IrItemWorld* world) {
   }
 }
 
+bool items_is_visible(const IrItemWorld* world, const IrMapItem* item) {
+  if (world == NULL || item == NULL || item->collected) {
+    return false;
+  }
+  return item->revealed || world->reveal_all;
+}
+
 void items_reveal_near(IrItemWorld* world, uint8_t floor_id,
                        float x, float y, float reveal_dist, float dt) {
   if (world == NULL || reveal_dist <= 0.0f) {

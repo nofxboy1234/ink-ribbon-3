@@ -73,8 +73,8 @@ def load(path: str) -> dict:
     raise IrmapError(f"unsupported version {version} (expected 2)")
   if flags != 0:
     raise IrmapError("header flags must be zero")
-  if floor_count != 4:
-    raise IrmapError("floor_count must be 4")
+  if floor_count < 1 or floor_count > 4:
+    raise IrmapError("floor_count must be between 1 and 4")
   (wall_count, door_count, shutter_count, stair_count, portal_count,
    label_count, nav_vert_count, nav_tri_count, string_bytes) = fields[5:14]
   spawn_x, spawn_y, spawn_floor, reserved = fields[14:]

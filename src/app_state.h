@@ -151,6 +151,7 @@ void app_state_update_window_title(AppState* state);
 bool app_state_save_map(AppState* state);
 void app_state_revert_map(AppState* state);
 void app_state_set_door_color(AppState* state, uint32_t door_index, uint8_t color);
+void app_state_unlock_all_doors(AppState* state);
 void app_state_select_floor(AppState* state, uint32_t floor);
 
 #endif

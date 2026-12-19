@@ -37,7 +37,7 @@ typedef struct Re9HudLayout {
   float mid_y;      /* vertical center of frame */
   float up_y;       /* floor up triangle center Y */
   float down_y;     /* floor down triangle center Y */
-  float diamond_y[4]; /* Y for floor_id 0=B, 1=1F, 2=2F, 3=3F */
+  float diamond_y[3]; /* Y for floor_id 0=1F, 1=2F, 2=3F */
   float diamond_r;  /* diamond half-size */
   float zoom_in_y;  /* [+] button center Y */
   float zoom_out_y; /* [-] button center Y */
@@ -63,11 +63,10 @@ static Re9HudLayout hud_compute_layout(const IrCamera* camera) {
   l.mid_y = (l.fy0 + l.fy1) * 0.5f;
 
   const float step = 42.0f * l.s;
-  /* Top-to-bottom: 3F (id=3), 2F (id=2), 1F (id=1), B (id=0). */
-  l.diamond_y[3] = l.mid_y - 1.5f * step;
-  l.diamond_y[2] = l.mid_y - 0.5f * step;
-  l.diamond_y[1] = l.mid_y + 0.5f * step;
-  l.diamond_y[0] = l.mid_y + 1.5f * step;
+  /* Top-to-bottom: 3F (id=2), 2F (id=1), 1F (id=0). Basement removed. */
+  l.diamond_y[2] = l.mid_y - 1.0f * step;
+  l.diamond_y[1] = l.mid_y;
+  l.diamond_y[0] = l.mid_y + 1.0f * step;
   l.diamond_r = 7.0f * l.s;
   l.up_y = l.mid_y - 2.65f * step;
   l.down_y = l.mid_y + 2.65f * step;
@@ -372,7 +371,7 @@ int render_hud_hit_test(const IrCamera* camera, float logical_x, float logical_y
     if (fabsf(logical_y - l.down_y) <= 20.0f * l.s) {
       return IR_HUD_HIT_FLOOR_DOWN;
     }
-    for (int f = 0; f < 4; ++f) {
+    for (int f = 0; f < 3; ++f) {
       if (fabsf(logical_y - l.diamond_y[f]) <= 19.0f * l.s) {
         return f;
       }
@@ -589,7 +588,7 @@ void render_hud_draw(const AppState* state, FONScontext* fons, int font_id) {
   hud_line(compass_cx, compass_cy - 9.5f * s, compass_cx, compass_cy + 9.5f * s,
            1.1f * s, compass_col);
 
-  /* Left floor rail: ▲, 4 diamonds (3F, 2F, 1F, B), ▼. */
+  /* Left floor rail: ▲, 3 diamonds (3F, 2F, 1F), ▼. */
   hud_line(outer_lx + 6.0f * s, l.up_y - 16.0f * s,
            l.fx0 - 6.0f * s, l.up_y - 16.0f * s, 1.0f, IR_COLOR_RE9_FRAME_DIM);
   hud_line(outer_lx + 6.0f * s, l.up_y + 14.0f * s,
@@ -599,7 +598,7 @@ void render_hud_draw(const AppState* state, FONScontext* fons, int font_id) {
   hud_line(outer_lx + 6.0f * s, l.down_y + 16.0f * s,
            l.fx0 - 6.0f * s, l.down_y + 16.0f * s, 1.0f, IR_COLOR_RE9_FRAME_DIM);
 
-  /* Left floor rail: ▲, 4 diamonds (3F, 2F, 1F, B), ▼ (wraps around).
+  /* Left floor rail: ▲, 3 diamonds (3F, 2F, 1F), ▼ (wraps around).
      Clicking/stepping up or down kicks the corresponding arrow outward ~7.5px
      with a crisp highlight and springs back smoothly over 0.24s (floor_anim_a/b). */
   float up_kick = 0.0f;
@@ -628,7 +627,7 @@ void render_hud_draw(const AppState* state, FONScontext* fons, int font_id) {
                     l.rail_lx - 5.5f * s, dn_y - 4.0f * s,
                     l.rail_lx + 5.5f * s, dn_y - 4.0f * s, dn_col);
 
-  for (int f = 0; f < 4; ++f) {
+  for (uint32_t f = 0u; f < state->map.floor_count && f < 3u; ++f) {
     const float dy = l.diamond_y[f];
     const bool active = state->map_loaded && (uint32_t)f == state->active_floor;
     const bool has_player = state->map_loaded &&
@@ -738,13 +737,13 @@ void render_hud_draw(const AppState* state, FONScontext* fons, int font_id) {
   fonsSetFont(fons, font_id);
 
   /* Top-left header text: "Care Center • <Floor>" + Walk/Run stance. */
-  static const char* const kFloorFull[4] = {
-    "Basement (B)", "1st Floor (1F)", "2nd Floor (2F)", "3rd Floor (3F)"
+  static const char* const kFloorFull[3] = {
+    "1st Floor (1F)", "2nd Floor (2F)", "3rd Floor (3F)"
   };
   const char* floor_full =
-      state->active_floor < 4u ? kFloorFull[state->active_floor] : "1F";
+      state->active_floor < 3u ? kFloorFull[state->active_floor] : "1F";
   if (state->map_loaded && state->active_floor < state->map.floor_count &&
-      state->active_floor >= 4u) {
+      state->active_floor >= 3u) {
     floor_full = state->map.floors[state->active_floor].short_name;
   }
   char hdr_buf[96];
@@ -824,7 +823,7 @@ void render_hud_draw(const AppState* state, FONScontext* fons, int font_id) {
   /* Bottom-center keybind legend drawn over bottom of map area. */
   static const char kLegend[] =
       "[MMB] Current Location     [WASD] Move     [Shift] Run     "
-      "[R] Reload     [Arrows] Quick Switch     [1-4] Floor     [I] Inventory";
+      "[R] Reload     [Arrows] Quick Switch     [1-3] Floor     [I] Inventory";
   fonsSetAlign(fons, FONS_ALIGN_CENTER | FONS_ALIGN_MIDDLE);
   fonsSetSize(fons, 14.5f * s);
   fonsSetColor(fons, sfons_rgba(IR_COLOR_RE9_TEXT.r, IR_COLOR_RE9_TEXT.g,

@@ -52,8 +52,10 @@ LABEL = struct.Struct("<BBHI3f")
 NAV_VERT = struct.Struct("<2f")
 NAV_TRI = struct.Struct("<3I3h3BB3h")
 
-FLOOR_NAMES = ["B", "1F", "2F", "3F"]
-PLAYER_SPAWN = (1, 797.0, 483.0)  # Central Hall 1F
+# Grace-accessible Care Center floors only: 0=1F, 1=2F, 2=3F.
+# Basement (floor_B) is completely removed.
+FLOOR_NAMES = ["1F", "2F", "3F"]
+PLAYER_SPAWN = (0, 797.0, 483.0)  # Central Hall 1F
 
 
 # ---------------------------------------------------------------------------
@@ -410,14 +412,13 @@ def trace_region_loops(mask_bool: np.ndarray, region_val: bool = True):
 # Care Center static definitions (exact RE9 coordinates)
 # ---------------------------------------------------------------------------
 
-# 3 Permanent shutters matching RE9 barricades & dead-end exit gates
+# 2 Permanent shutters matching RE9 barricades inside the kept Care Center areas.
+# The Courtyard North Exit Gate shutter was removed with the Courtyard (M030_001_400).
 SHUTTERS_DEF = [
     # 1F Front Entrance Barricade (b000 in ui2500_m030_001.gui at (796, 706))
     {"floor": "1F", "x0": 776.0, "y0": 706.0, "x1": 816.0, "y1": 706.0, "thickness": 8.0},
     # 2F Central Hall South Barricade (b002 in ui2500_m030_002.gui at (796, 606.5))
     {"floor": "2F", "x0": 776.0, "y0": 606.5, "x1": 818.0, "y1": 606.5, "thickness": 8.0},
-    # 1F Courtyard North Exit Gate (dead-end north exit of Care Center)
-    {"floor": "1F", "x0": 773.0, "y0": 134.0, "x1": 820.0, "y1": 134.0, "thickness": 8.0},
 ]
 
 # 7 Bidirectional Stairways = 14 paired IrStair transitions (exact RE9 treads!)
@@ -534,39 +535,9 @@ STAIR_PAIRS_DEF = [
     },
 ]
 
-# 2 Bidirectional Portals = 4 paired IrPortal transitions
-PORTAL_PAIRS_DEF = [
-    # 1. East Elevator: B <-> 1F (Gm25_001 at (1034.5, 659.1))
-    {
-        "a": {
-            "key": "B:east_elev", "floor": "B", "target": "1F", "kind": PORTAL_ELEVATOR,
-            "x": 1033.0, "y": 659.0, "radius": 10.0,
-            "exit": (1002.0, 659.0), "exit_dir": (-1.0, 0.0),
-            "name": "East Elevator (B -> 1F)", "icon_angle": 0.0,
-        },
-        "b": {
-            "key": "1F:east_elev", "floor": "1F", "target": "B", "kind": PORTAL_ELEVATOR,
-            "x": 1033.0, "y": 659.0, "radius": 10.0,
-            "exit": (1002.0, 659.0), "exit_dir": (-1.0, 0.0),
-            "name": "East Elevator (1F -> B)", "icon_angle": 0.0,
-        },
-    },
-    # 2. Attic Ladder: 2F Chairman's Office <-> 3F Attic Storage (Gm05_009 at (556, 598))
-    {
-        "a": {
-            "key": "2F:attic_ladder", "floor": "2F", "target": "3F", "kind": PORTAL_LADDER,
-            "x": 564.0, "y": 592.0, "radius": 10.0,
-            "exit": (564.0, 560.0), "exit_dir": (0.0, -1.0),
-            "name": "Attic Ladder (2F -> 3F)", "icon_angle": 0.0,
-        },
-        "b": {
-            "key": "3F:attic_ladder", "floor": "3F", "target": "2F", "kind": PORTAL_LADDER,
-            "x": 564.0, "y": 584.0, "radius": 10.0,
-            "exit": (568.0, 564.0), "exit_dir": (0.0, -1.0),
-            "name": "Attic Ladder (3F -> 2F)", "icon_angle": 0.0,
-        },
-    },
-]
+# B <-> 1F elevator and 2F <-> 3F attic ladder portals were removed along with
+# the Basement and the unreachable 3F rooms (only M030_003_010 remains on 3F).
+PORTAL_PAIRS_DEF = []
 
 
 # ---------------------------------------------------------------------------
@@ -579,6 +550,27 @@ def load_floor_masks(fl: str):
   wall_im = Image.open(os.path.join(ASSETS_FLOORS, f"floor_{fl}_walls.png")).convert("RGBA")
   fa = np.array(fill_im.split()[3], dtype=np.uint8)
   wa = np.array(wall_im.split()[3], dtype=np.uint8)
+  # In-memory removal masks for Grace-inaccessible areas. Source PNGs on disk
+  # are never modified. Coordinates below are in 1x (0.5x-world) pixels.
+  if fl == "1F":
+    # Remove the 1F Courtyard north of Central Hall's north Quartz door
+    # (M030_001_400, y < 375 across x=675..925). Keep Central Hall (M030_001_410)
+    # and its north door Gm01_071 at (~798, 377) intact and sealed.
+    y1 = min(fa.shape[0], int(round(375.0 * 2.0)))
+    x0 = max(0, int(round(675.0 * 2.0)))
+    x1 = min(fa.shape[1], int(round(925.0 * 2.0)))
+    fa[:y1, x0:x1] = 0
+    wa[:y1, x0:x1] = 0
+  elif fl == "3F":
+    # Keep ONLY section M030_003_010 (x=255..355, y <= 374, the NW stair
+    # landing/vestibule north of the Lounge door). Remove all other 3F rooms.
+    keep = np.zeros_like(fa, dtype=np.bool_)
+    x0 = max(0, int(round(255.0 * 2.0)))
+    x1 = min(fa.shape[1], int(round(355.0 * 2.0)))
+    y1 = min(fa.shape[0], int(round(375.0 * 2.0)))
+    keep[:y1, x0:x1] = True
+    fa[~keep] = 0
+    wa[~keep] = 0
   return fa, wa
 
 
@@ -804,16 +796,286 @@ EXTRA_RE9_DOORS = [
     {"floor": "2F", "name": "Room203_South", "x": 1362.0, "y": 269.5, "orient": "H"},
     {"floor": "2F", "name": "Conference_East", "x": 1144.0, "y": 589.5, "orient": "V"},
     {"floor": "2F", "name": "Conference_South", "x": 1111.0, "y": 634.5, "orient": "H"},
-    # B
-    {"floor": "B", "name": "EastElevator_B", "x": 1023.5, "y": 659.0, "orient": "V"},
-    {"floor": "B", "name": "Furnace_WestSlide", "x": 624.5, "y": 624.5, "orient": "V"},
-    {"floor": "B", "name": "Collection_WestSlide", "x": 631.5, "y": 807.5, "orient": "V"},
-    {"floor": "B", "name": "Processing_SWSlide", "x": 302.5, "y": 896.5, "orient": "V"},
-    # 3F
-    {"floor": "3F", "name": "Directors_EastSlide", "x": 465.5, "y": 434.0, "orient": "V"},
-    {"floor": "3F", "name": "WestElevator_W", "x": 518.5, "y": 379.0, "orient": "V"},
-    {"floor": "3F", "name": "WestElevator_E", "x": 537.0, "y": 379.0, "orient": "V"},
+    # 3F rooms 020..120 (Lounge, Director's Office, Attic, Medical Supply, etc.)
+    # are removed; only M030_003_010 and its south Lounge door remain on 3F.
 ]
+
+# ---------------------------------------------------------------------------
+# Initial RE9 Care Center door states (matching UI2500GuiBehavior.DoorIconStatus)
+# ---------------------------------------------------------------------------
+# RE9 map door colors:
+#   DOOR_WHITE (0) = NeverOpened: normal unlocked door not yet opened
+#   DOOR_RED   (1) = Locked: locked/blocked door (or inaccessible boundary)
+#   DOOR_BLUE  (2) = Opened: already opened/passed through by Grace in chap3_01
+#
+# Every kept Care Center door is listed explicitly. RED entries are grounded in
+# RE9's st30_*_gimmick_common*.scn.21 / chap3_01_gimmick_unique.scn.21 door and
+# lock/key/switch components (app.GmLockV2, app.GmUseKeyItemV3, app.Gm02_016,
+# app.Gm02_012 + app.GmWristTagAuthenticator, app.GmDoorCrash, app.GmSwitchV2,
+# app.GmJackActionV2, app.GmWrench/Gm02_032, elevator Gm02_001, Quartz boundary)
+# plus the two unreachable-area boundary doors. BLUE doors are the two doors on
+# Grace's chap3_01 route from Room 203 -> 2F corridor/Nurses' Station -> 2F
+# Central Hall east entrance (Gm01_042 and CentralHall_East2F).
+INITIAL_DOOR_STATES = [
+    # ---- 1F (floor_id=0) ----
+    # Guard Office <-> Central Hall; plain GmDoorV3 with no lock components.
+    ("1F", "Gm01_066", 750.0, 606.0, DOOR_WHITE,
+     "1F Guard Office door; plain GmDoorV3, no lock/key/switch components"),
+    # Central Hall north Quartz exit door: GmLockV2 + Gm02_016 (3 Quartz socket
+    # placeholders in st30_005) and boundary of removed Courtyard.
+    ("1F", "Gm01_071", 798.0, 377.0, DOOR_RED,
+     "st30_005 GmLockV2+Gm02_016 Quartz lock; removed Courtyard boundary"),
+    # West Wing keycard double doors: GmLockV2 + GmSwitchV2 + GmUseKeyItemV3.
+    ("1F", "Gm08_016", 722.0, 536.0, DOOR_RED,
+     "st30_005 West Wing keycard double door GmLockV2+GmUseKeyItemV3"),
+    # 1F Elevator / Rehabilitation Ward south-east locked doors.
+    # Gm08_022 at (867,659) is explicitly RED in reference sec_100.png
+    # (Elevator west door). The remaining south/east Rehab doors are locked /
+    # switch-or-jack operated (st30_007/008/009/010).
+    ("1F", "Gm08_022", 1079.5, 766.5, DOOR_RED,
+     "1F Elevator east / Rehabilitation Ward locked double door (st30_007)"),
+    ("1F", "Gm08_022", 867.0, 659.0, DOOR_RED,
+     "1F Elevator west door Gm08_022 explicitly RED in sec_100.png"),
+    ("1F", "Gm08_023", 1121.0, 766.5, DOOR_RED,
+     "1F Rehabilitation Ward locked double door (st30_007)"),
+    ("1F", "Gm08_024", 1203.0, 895.0, DOOR_RED,
+     "1F Rehabilitation Ward south GmJackActionV2+GmSwitchV2 double door (st30_008)"),
+    ("1F", "Gm01_039", 1305.0, 803.0, DOOR_RED,
+     "1F Rehabilitation Ward east GmDoorCrash locked door (st30_009)"),
+    ("1F", "Gm01_076", 1085.0, 938.5, DOOR_RED,
+     "1F Rehabilitation Ward south locked door (st30_010)"),
+    # Medication Room doors: GmLockV2 + GmUseKeyItemV3 + GmSwitchV2.
+    ("1F", "Gm01_074", 588.5, 646.5, DOOR_RED,
+     "st30_013 Medication Room lock GmLockV2+GmUseKeyItemV3+GmSwitchV2"),
+    # Security Manager's corridor door; plain GmDoorV3, no lock component.
+    ("1F", "Gm01_073", 1497.0, 371.5, DOOR_WHITE,
+     "1F Security Manager's Office corridor door; plain GmDoorV3"),
+    # Parlor/Kitchen inner door: GmLockV2 + GmUseKeyItemV3 + GmSwitchV2.
+    ("1F", "Gm01_091", 587.5, 587.5, DOOR_RED,
+     "st30_030 Parlor intercom/lock door GmLockV2+GmUseKeyItemV3+GmSwitchV2"),
+    # Kitchen inner door, no lock component.
+    ("1F", "Gm01_050", 495.5, 545.5, DOOR_WHITE,
+     "1F Kitchen inner door; plain GmDoorV3"),
+    # Pantry Key door: st30_035 GmLockV2+GmUseKeyItemV3.
+    ("1F", "Gm01_155", 377.5, 521.0, DOOR_RED,
+     "Pantry Key door: st30_035 GmLockV2+GmUseKeyItemV3"),
+    # Kitchen double doors / inner doors with no lock components.
+    ("1F", "Gm08_005", 496.0, 449.0, DOOR_WHITE,
+     "1F Kitchen double door; plain GmDoubleDoorV3"),
+    ("1F", "Gm01_099", 439.0, 377.5, DOOR_WHITE,
+     "1F Restroom entrance door; plain GmDoorV3"),
+    # Restroom stalls Gm01_055: plain GmDoorV3 (no lock components).
+    ("1F", "Gm01_055", 381.5, 316.0, DOOR_WHITE,
+     "1F Restroom stall Gm01_055; plain GmDoorV3, no lock"),
+    ("1F", "Gm01_055", 402.0, 316.0, DOOR_WHITE,
+     "1F Restroom stall Gm01_055; plain GmDoorV3, no lock"),
+    ("1F", "Gm01_055", 361.0, 316.0, DOOR_WHITE,
+     "1F Restroom stall Gm01_055; plain GmDoorV3, no lock"),
+    # Custodian's Office interior door; plain GmDoorV3.
+    ("1F", "Gm01_066", 402.5, 659.0, DOOR_WHITE,
+     "1F Custodian's Office interior door; plain GmDoorV3"),
+    # Custodian's Office locked slide door: st30_038 Gm02_012
+    # (GmLockV2+GmUseKeyItemV3+GmSwitchV2+GmWristTagAuthenticator).
+    ("1F", "Gm16_004", 402.5, 574.0, DOOR_RED,
+     "Custodian's Office: st30_038 Gm02_012 ID-wristband lock GmLocks/UseKey"),
+    # Filing Room locked door: st30_041 GmLockV2+GmUseKeyItemV3+GmSwitchV2.
+    ("1F", "Gm01_146", 490.5, 284.0, DOOR_RED,
+     "Filing Room: st30_041 GmLockV2+GmUseKeyItemV3+GmSwitchV2"),
+    # Dining Room doors: plain GmDoorV3.
+    ("1F", "Gm01_116", 572.0, 213.0, DOOR_WHITE,
+     "1F Dining Room door; plain GmDoorV3"),
+    ("1F", "Gm01_117", 459.5, 224.5, DOOR_WHITE,
+     "1F Filing/Dining corridor door; plain GmDoorV3"),
+    # Cold Storage locked door: st30_045 GmLockV2+GmUseKeyItemV3.
+    ("1F", "Gm01_090", 205.0, 259.5, DOOR_RED,
+     "Cold Storage: st30_045 GmLockV2+GmUseKeyItemV3"),
+    # Examination Room door: plain GmDoorV3, no lock.
+    ("1F", "Gm01_111", 966.5, 392.5, DOOR_WHITE,
+     "1F Examination Room door; plain GmDoorV3"),
+    # East Wing Treatment Room locked/crash door (st30_058 GmSwitchV2+GmDoorCrash).
+    ("1F", "Gm01_021", 1028.5, 301.0, DOOR_RED,
+     "1F Treatment Room east locked door: st30_058 GmSwitchV2+GmDoorCrash"),
+    # Blood Lab / Waiting Room corridor locked doors.
+    ("1F", "Gm01_148", 1254.5, 434.5, DOOR_RED,
+     "1F Blood Lab corridor: st30_060 GmLockV2+GmUseKeyItemV3+GmSwitchV2+GmDoorCrash"),
+    ("1F", "Gm01_039", 1126.0, 604.0, DOOR_RED,
+     "1F Closet/east corridor: st30_061 GmLockV2+GmUseKeyItemV3+GmSwitchV2+GmDoorCrash"),
+    # Isolation Ward doors (ID Wristband Level 1/2/3 access).
+    ("1F", "Gm01_154", 1364.5, 408.0, DOOR_RED,
+     "1F Isolation Ward boundary door (st30_062); ID-wristband locked ward"),
+    ("1F", "Gm16_014", 1351.0, 361.5, DOOR_RED,
+     "1F Isolation Ward ID-Wristband slide door (st30_062 GmSlideDoorV2)"),
+    ("1F", "Gm16_014", 1397.5, 239.5, DOOR_RED,
+     "1F Isolation Ward ID-Wristband Level door (st30_062 GmSlideDoorV2)"),
+    ("1F", "Gm16_014", 1433.5, 239.5, DOOR_RED,
+     "1F Isolation Ward ID-Wristband Level door (st30_062 GmSlideDoorV2)"),
+    # East Wing keycard double doors: st30_005 GmLockV2+Switch+GmUseKeyItemV3.
+    ("1F", "CentralHall_EastDouble", 874.0, 536.5, DOOR_RED,
+     "East Wing keycard double doors: st30_005 GmLockV2+GmUseKeyItemV3"),
+    # East Wing Lobby <-> Waiting Room: st30_061 GmLockV2.
+    ("1F", "EastWing_WaitingRoom", 1003.0, 536.5, DOOR_RED,
+     "East Wing Lobby/Waiting Room: st30_061 GmLockV2"),
+    # Waiting Room north corridor door: plain extra map door, no lock.
+    ("1F", "WaitingRoom_North", 1128.0, 487.0, DOOR_WHITE,
+     "1F Waiting Room north door; normal unlocked door"),
+    # Blood Lab NW door: st30_058 GmSwitchV2+GmDoorCrash.
+    ("1F", "BloodLab_NW", 1197.5, 286.0, DOOR_RED,
+     "Blood Lab NW: st30_058 GmSwitchV2+GmDoorCrash lock door"),
+    # Blood Lab NE / Isolation corridor: st30_059 GmLockV2+GmUseKeyItemV3+
+    # GmWristTagAuthenticator (ID Wristband).
+    ("1F", "BloodLab_NE", 1248.5, 374.0, DOOR_RED,
+     "Blood Lab NE: st30_059 Gm02_012 GmLocks+UseKey+WristTagAuthenticator"),
+    # Waiting Room east door: st30_060 GmSwitchV2+GmDoorCrash.
+    ("1F", "WaitingRoom_East", 1180.5, 546.5, DOOR_RED,
+     "Waiting Room east: st30_060 GmSwitchV2+GmDoorCrash lock door"),
+    # Parlor north locked door: st30_030 GmLockV2 lock GO near (667,433).
+    ("1F", "Parlor_North", 648.5, 433.0, DOOR_RED,
+     "Parlor north: st30_030 GmLockV2 (lock GO at 667,433)"),
+    # Medication Room east door: plain GmDoorV3 (the lock is on Gm01_074).
+    ("1F", "Medication_East", 649.0, 646.0, DOOR_WHITE,
+     "1F Medication Room east door; plain GmDoorV3"),
+    # Medication Room south locked door: st30_013 GmLockV2+UseKey+Switch.
+    ("1F", "Medication_South", 634.0, 695.5, DOOR_RED,
+     "Medication Room south: st30_013 GmLockV2+GmUseKeyItemV3+GmSwitchV2"),
+    # Dining Room south double door: plain GmDoubleDoorV3.
+    ("1F", "DiningRoom_South", 612.0, 351.5, DOOR_WHITE,
+     "1F Dining Room south double door; no lock component"),
+    # Garage north door: plain GmDoorV3.
+    ("1F", "Garage_North", 386.5, 756.0, DOOR_WHITE,
+     "1F Garage north door; plain GmDoorV3"),
+    # East Elevator access door: st30_007_gimmick_unique Gm02_001 GmLockV2.
+    ("1F", "EastElevator_1F", 1020.5, 659.0, DOOR_RED,
+     "1F East Elevator access: st30_007 Gm02_001 GmLockV2"),
+    # ---- 2F (floor_id=1) ----
+    # Central Hall west / Gallery: st30_005 GmLockV2.
+    ("2F", "Gm01_056", 706.0, 536.5, DOOR_RED,
+     "2F Central Hall/Gallery: st30_005 GmLockV2"),
+    # Chairman's Office/Gallery: st30_046 GmLockV2+GmUseKeyItemV3 lock GO.
+    ("2F", "Gm01_081", 603.0, 459.0, DOOR_RED,
+     "2F Chairman's Office: st30_046 GmLockV2+GmUseKeyItemV3"),
+    # Bar & Lounge doors.
+    ("2F", "Gm01_116", 506.0, 351.5, DOOR_WHITE,
+     "2F Bar & Lounge door; plain GmDoorV3"),
+    ("2F", "Gm01_098", 362.0, 331.0, DOOR_RED,
+     "2F Kitchenette/Bar & Lounge: st30_050 GmLockV2"),
+    ("2F", "Gm01_116", 419.0, 287.5, DOOR_WHITE,
+     "2F Bar & Lounge inner door; plain GmDoorV3"),
+    ("2F", "Gm01_117", 418.5, 495.5, DOOR_WHITE,
+     "2F Records Room/Office door; plain GmDoorV3"),
+    ("2F", "Gm08_006", 357.0, 547.0, DOOR_WHITE,
+     "2F Office double door; plain GmDoubleDoorV3"),
+    # Lead Researcher's Office / Conference locked one-way doors.
+    ("2F", "Gm01_079", 1351.5, 659.5, DOOR_RED,
+     "2F Lead Researcher's Office: st30_064 GmDoorCrash one-way lock"),
+    ("2F", "Gm01_022", 1208.5, 623.0, DOOR_RED,
+     "2F Lead Researcher's Office corridor: st30_064 GmDoorCrash+GmSwitchV2"),
+    ("2F", "Gm01_080", 1257.0, 716.0, DOOR_WHITE,
+     "2F Lead Researcher's Office inner door; plain GmDoorV3"),
+    # Grace's chap3_01 route: Room 203 south door (Gm01_042) -> 2F corridor /
+    # Nurses' Station -> 2F Central Hall east entrance (CentralHall_East2F).
+    # Both have no lock component and were already passed/opened by Grace.
+    ("2F", "Gm01_042", 1362.0, 268.0, DOOR_BLUE,
+     "chap3_01 Room 203 south door opened by Grace (Gm01_042, plain GmDoorV3)"),
+    ("2F", "CentralHall_East2F", 905.0, 558.0, DOOR_BLUE,
+     "chap3_01 2F Central Hall east entrance opened by Grace (plain GmDoorV3)"),
+    # Room 201/202 doors in chap3_01_gimmick_unique: directional crash locks /
+    # GmLockV2+GmUseKeyItemV3 -> initially locked (RED).
+    ("2F", "Room201_North", 970.0, 339.0, DOOR_RED,
+     "chap3_01_gimmick_unique Room 201 north: GmDoorCrash one-way lock"),
+    ("2F", "Room201_South", 970.0, 373.0, DOOR_RED,
+     "chap3_01_gimmick_unique Room 201 south: GmLockV2+GmUseKeyItemV3"),
+    ("2F", "Room202_South", 1074.0, 373.0, DOOR_RED,
+     "chap3_01_gimmick_unique Room 202 south: GmDoorCrash one-way lock"),
+    # Conference Room doors: normal unlocked interior doors.
+    ("2F", "Conference_East", 1144.5, 589.5, DOOR_WHITE,
+     "2F Conference Room east door; normal unlocked interior door"),
+    ("2F", "Conference_South", 1111.0, 635.0, DOOR_WHITE,
+     "2F Conference Room south door; normal unlocked interior door"),
+    # ---- 3F (floor_id=2, only M030_003_010 remains) ----
+    # South door of the NW staircase vestibule into the removed Lounge.
+    # RE9 places a Gm08_004 double door at (287.9, 372.1) on this wall
+    # (GmJackActionV2 node; the raw Gm01_086 door at 873,580 is in removed 3F).
+    ("3F", "Gm08_004", 288.0, 371.5, DOOR_RED,
+     "3F NW vestibule south Lounge boundary door at y~371 (Gm08_004); unreachable area seal"),
+]
+
+
+def initial_door_color(floor: str, name: str, cx: float, cy: float) -> int:
+  """Return the initial IrDoorColor for a kept door from INITIAL_DOOR_STATES."""
+  best = None
+  for row in INITIAL_DOOR_STATES:
+    if row[0] != floor or row[1] != name:
+      continue
+    d = math.hypot(row[2] - cx, row[3] - cy)
+    if best is None or d < best[0]:
+      best = (d, row)
+  if best is None or best[0] > 15.0:
+    raise RuntimeError(
+        f"missing/ambiguous initial door state for {floor} {name} at ({cx:.1f},{cy:.1f})"
+    )
+  return best[1][4]
+
+
+# Boundary doors sit on the edge of a removed area (only one side is walkable)
+# but must remain in the map as sealed, colored door bars. They are emitted as
+# normal IrDoor records with the wall opening clipped out of collision walls;
+# they intentionally have no navmesh portal into the removed region.
+BOUNDARY_SEALED_DOORS = [
+    # 1F Central Hall north Quartz door (Gm01_071) -> removed Courtyard.
+    ("1F", "Gm01_071", 804.0, 377.2),
+    # 3F NW staircase vestibule south Lounge door (Gm08_004 at y~371.5;
+    # the raw Gm01_086 door at 873,580 belongs to a removed 3F room).
+    ("3F", "Gm08_004", 287.9, 372.1),
+]
+
+
+def is_boundary_sealed_door(fl: str, name: str, wx: float, wy: float) -> bool:
+  for bfloor, bname, bx, by in BOUNDARY_SEALED_DOORS:
+    if fl == bfloor and name == bname and math.hypot(wx - bx, wy - by) < 12.0:
+      return True
+  return False
+
+
+def clip_walls_for_boundary_doors(walls, boundary_doors):
+  """Split/remove wall segments across a boundary door's opening in world coords."""
+  out = []
+  for x0, y0, x1, y1, wk in walls:
+    segs = [(x0, y0, x1, y1)]
+    for bd in boundary_doors:
+      bx0 = min(bd["x0"], bd["x1"]) * 0.5
+      bx1 = max(bd["x0"], bd["x1"]) * 0.5
+      by0 = min(bd["y0"], bd["y1"]) * 0.5
+      by1 = max(bd["y0"], bd["y1"]) * 0.5
+      next_segs = []
+      for sx0, sy0, sx1, sy1 in segs:
+        if bd["orient"] == "H":
+          if (abs(sy0 - by0) <= 7.5 and abs(sy1 - by1) <= 7.5 and
+              min(sy0, sy1) <= max(by0, by1) + 7.0 and
+              max(sy0, sy1) >= min(by0, by1) - 7.0):
+            lo, hi = min(sx0, sx1), max(sx0, sx1)
+            if abs(hi - lo) > 1e-4 and hi > bx0 and lo < bx1:
+              if lo < bx0 - 1e-3:
+                next_segs.append((lo, sy0, bx0, sy1))
+              if hi > bx1 + 1e-3:
+                next_segs.append((bx1, sy0, hi, sy1))
+              continue
+        else:
+          if (abs(sx0 - bx0) <= 7.5 and abs(sx1 - bx1) <= 7.5 and
+              min(sx0, sx1) <= max(bx0, bx1) + 7.0 and
+              max(sx0, sx1) >= min(bx0, bx1) - 7.0):
+            lo, hi = min(sy0, sy1), max(sy0, sy1)
+            if abs(hi - lo) > 1e-4 and hi > by0 and lo < by1:
+              if lo < by0 - 1e-3:
+                next_segs.append((sx0, lo, sx1, by0))
+              if hi > by1 + 1e-3:
+                next_segs.append((sx0, by1, sx1, hi))
+              continue
+        next_segs.append((sx0, sy0, sx1, sy1))
+      segs = next_segs
+    for sx0, sy0, sx1, sy1 in segs:
+      if abs(sx1 - sx0) > 1e-3 or abs(sy1 - sy0) > 1e-3:
+        out.append((sx0, sy0, sx1, sy1, wk))
+  return out
 
 # Explicit, audited doorless archways, stair thresholds, ramps, and crawl-tunnels
 # verified directly against floor_{B,1F,2F,3F}_walls.png (replaces blind MST carving
@@ -991,6 +1253,7 @@ def build_floor_walk_and_doors(fl: str, fid: int, raw_doors: list):
 
   # Snap each door to its exact native-2x wall centerline & carve ONLY the narrow wall throat!
   candidate_doors = []
+  boundary_doors = []
   for d in merged_raw:
     wx, wy = float(d["x"]), float(d["y"])
     if not (20.0 <= wx < WORLD_W - 20.0 and 20.0 <= wy < WORLD_H - 20.0):
@@ -1042,6 +1305,13 @@ def build_floor_walk_and_doors(fl: str, fid: int, raw_doors: list):
         t0 = max(2, t1 - min_span)
       if t1 - t0 < 18:
         continue
+      if is_boundary_sealed_door(fl, d["name"] or f"{fl}_door", wx, wy):
+        boundary_doors.append({
+            "name": d["name"] or f"{fl}_door", "orient": "H",
+            "x0": t0, "y0": y_edge, "x1": t1, "y1": y_edge,
+            "cx": (t0 + t1) // 2, "cy": y_edge, "double": is_double,
+        })
+        continue
       # Carve ONLY the narrow wall thickness [lo - 1 .. hi + 1] across [t0 .. t1)!
       walk[max(1, lo - 1) : min(H2 - 1, hi + 2), t0:t1] = True
       candidate_doors.append({
@@ -1079,6 +1349,13 @@ def build_floor_walk_and_doors(fl: str, fid: int, raw_doors: list):
         t1 = min(H2 - 2, t0 + min_span)
         t0 = max(2, t1 - min_span)
       if t1 - t0 < 18:
+        continue
+      if is_boundary_sealed_door(fl, d["name"] or f"{fl}_door", wx, wy):
+        boundary_doors.append({
+            "name": d["name"] or f"{fl}_door", "orient": "V",
+            "x0": x_edge, "y0": t0, "x1": x_edge, "y1": t1,
+            "cx": x_edge, "cy": (t0 + t1) // 2, "double": is_double,
+        })
         continue
       walk[t0:t1, max(1, lo - 1) : min(W2 - 1, hi + 2)] = True
       candidate_doors.append({
@@ -1190,7 +1467,7 @@ def build_floor_walk_and_doors(fl: str, fid: int, raw_doors: list):
           "double": cd.get("double", False),
       })
 
-  return walk, clean_doors
+  return walk, clean_doors, boundary_doors
 
 
 # ---------------------------------------------------------------------------
@@ -1690,6 +1967,12 @@ def compile_care_center():
       wx = (float(lb["x"]) - ox) * 0.5
       wy = (float(lb["y"]) - oy) * 0.5
       flat_name = " ".join(text.split())
+      # Removed areas: Courtyard (1F) and all other 3F rooms (only M030_003_010
+      # remains, which has no label). Basement labels disappear with FLOOR_NAMES.
+      if fl == "3F":
+        continue
+      if fl == "1F" and flat_name == "Courtyard":
+        continue
       scls = LABEL_MAJOR if flat_name in ("Central Hall", "Courtyard", "Garage", "Rehabilitation Ward", "Attic") else LABEL_NORMAL
       all_labels.append({
           "floor_id": fid,
@@ -1704,7 +1987,7 @@ def compile_care_center():
 
   # 2. Per-floor walkability, doors, walls, and navmesh
   for fid, fl in enumerate(FLOOR_NAMES):
-    walk, clean_doors = build_floor_walk_and_doors(fl, fid, raw_doors)
+    walk, clean_doors, boundary_doors = build_floor_walk_and_doors(fl, fid, raw_doors)
     rid, num_rooms, final_doors, final_chords = partition_walk_into_rooms(walk, clean_doors)
     floor_walks[fl] = walk
 
@@ -1715,6 +1998,8 @@ def compile_care_center():
     walls, nav_verts, nav_tris = build_floor_geometry(
         fl, fid, walk, rid, num_rooms, final_doors, final_chords, door_offset
     )
+    if boundary_doors:
+      walls = clip_walls_for_boundary_doors(walls, boundary_doors)
 
     # Verify every final door has exactly 2 EDGE_DOOR links in nav_tris!
     door_links = [0] * len(final_doors)
@@ -1749,10 +2034,12 @@ def compile_care_center():
       x0, y0, x1, y1 = d["x0"] * 0.5, d["y0"] * 0.5, d["x1"] * 0.5, d["y1"] * 0.5
       dx, dy = x1 - x0, y1 - y0
       ln = math.hypot(dx, dy) or 1.0
+      door_cx, door_cy = (x0 + x1) * 0.5, (y0 + y1) * 0.5
+      door_color = initial_door_color(fl, d["name"], door_cx, door_cy)
       all_doors.append({
           "id": new_gid,
           "floor_id": fid,
-          "color": DOOR_WHITE,
+          "color": door_color,
           "name": f"{fl}_{d['name']}",
           "name_offset": strings.add(f"{fl} {d['name']}"),
           "x0": x0, "y0": y0, "x1": x1, "y1": y1,
@@ -1770,6 +2057,29 @@ def compile_care_center():
 
     all_nav_verts.extend(nav_verts)
     all_nav_tris.extend(nav_tris)
+
+    # Append sealed boundary doors (no nav portal into removed areas).
+    for bd in boundary_doors:
+      x0 = bd["x0"] * 0.5
+      y0 = bd["y0"] * 0.5
+      x1 = bd["x1"] * 0.5
+      y1 = bd["y1"] * 0.5
+      dx, dy = x1 - x0, y1 - y0
+      ln = math.hypot(dx, dy) or 1.0
+      door_cx, door_cy = (x0 + x1) * 0.5, (y0 + y1) * 0.5
+      door_color = initial_door_color(fl, bd["name"], door_cx, door_cy)
+      new_gid = len(all_doors)
+      all_doors.append({
+          "id": new_gid,
+          "floor_id": fid,
+          "color": door_color,
+          "name": f"{fl}_{bd['name']}",
+          "name_offset": strings.add(f"{fl} {bd['name']}"),
+          "x0": x0, "y0": y0, "x1": x1, "y1": y1,
+          "nx": -dy / ln, "ny": dx / ln,
+          "room_a": IR_NO_ID, "room_b": IR_NO_ID,
+      })
+
     for x0, y0, x1, y1, wk in walls:
       all_walls.append((fid, wk, 0, x0, y0, x1, y1, 0))
 

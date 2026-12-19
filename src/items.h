@@ -68,6 +68,7 @@ typedef struct IrMapItem {
 typedef struct IrItemWorld {
   IrMapItem items[IR_MAP_ITEM_MAX];
   uint32_t count;
+  bool reveal_all;
 } IrItemWorld;
 
 uint32_t items_def_count(void);
@@ -75,6 +76,7 @@ const IrItemDef* items_get_def(uint16_t def_id);
 const char* items_category_name(IrItemCategory cat);
 
 void items_world_init(IrItemWorld* world);
+bool items_is_visible(const IrItemWorld* world, const IrMapItem* item);
 void items_reveal_near(IrItemWorld* world, uint8_t floor_id,
                        float x, float y, float reveal_dist, float dt);
 int32_t items_find_nearest_uncollected(const IrItemWorld* world,

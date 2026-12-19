@@ -20,7 +20,7 @@ typedef struct Re9AssetsState {
   bool initialized;
   sg_sampler sampler;
   sgl_pipeline alpha_pip;
-  Re9Tex floors[4];
+  Re9Tex floors[3];
   Re9Tex player_arrow;
   Re9Tex player_glow;
   Re9Tex map_cursor;
@@ -210,16 +210,15 @@ bool re9_assets_init(void) {
     .label = "re9-alpha-sgl-pip",
   });
 
-  static const char* const floor_paths[4][2] = {
-    { "assets/re9/floors/floor_B.png", "../assets/re9/floors/floor_B.png" },
+  static const char* const floor_paths[3][2] = {
     { "assets/re9/floors/floor_1F.png", "../assets/re9/floors/floor_1F.png" },
     { "assets/re9/floors/floor_2F.png", "../assets/re9/floors/floor_2F.png" },
     { "assets/re9/floors/floor_3F.png", "../assets/re9/floors/floor_3F.png" },
   };
-  static const char* const floor_labels[4] = {
-    "re9-floor-B", "re9-floor-1F", "re9-floor-2F", "re9-floor-3F",
+  static const char* const floor_labels[3] = {
+    "re9-floor-1F", "re9-floor-2F", "re9-floor-3F",
   };
-  for (int i = 0; i < 4; ++i) {
+  for (int i = 0; i < 3; ++i) {
     (void)load_tex_candidates(&g_re9.floors[i], floor_paths[i], 2u,
                               floor_labels[i]);
   }
@@ -295,8 +294,6 @@ bool re9_assets_init(void) {
                             "re9-hud-ui2020-atlas");
 
   static const char* const kLinePaths[IR_RE9_MAP_ATLAS_COUNT][2] = {
-    { "assets/re9/raw_textures/ui2500_m030_102_0_iam.png",
-      "../assets/re9/raw_textures/ui2500_m030_102_0_iam.png" },
     { "assets/re9/raw_textures/ui2500_m030_001_0_0_iam.png",
       "../assets/re9/raw_textures/ui2500_m030_001_0_0_iam.png" },
     { "assets/re9/raw_textures/ui2500_m030_001_1_0_iam.png",
@@ -307,8 +304,6 @@ bool re9_assets_init(void) {
       "../assets/re9/raw_textures/ui2500_m030_003_0_iam.png" },
   };
   static const char* const kFillPaths[IR_RE9_MAP_ATLAS_COUNT][2] = {
-    { "assets/re9/raw_textures/ui2500_m030_102_1_iam.png",
-      "../assets/re9/raw_textures/ui2500_m030_102_1_iam.png" },
     { "assets/re9/raw_textures/ui2500_m030_001_0_1_iam.png",
       "../assets/re9/raw_textures/ui2500_m030_001_0_1_iam.png" },
     { "assets/re9/raw_textures/ui2500_m030_001_1_1_iam.png",
@@ -319,15 +314,15 @@ bool re9_assets_init(void) {
       "../assets/re9/raw_textures/ui2500_m030_003_1_iam.png" },
   };
   static const char* const kLineLabels[IR_RE9_MAP_ATLAS_COUNT] = {
-    "re9-sec-line-B", "re9-sec-line-1F-0", "re9-sec-line-1F-1",
+    "re9-sec-line-1F-0", "re9-sec-line-1F-1",
     "re9-sec-line-2F", "re9-sec-line-3F"
   };
   static const char* const kFillLabels[IR_RE9_MAP_ATLAS_COUNT] = {
-    "re9-sec-fill-B", "re9-sec-fill-1F-0", "re9-sec-fill-1F-1",
+    "re9-sec-fill-1F-0", "re9-sec-fill-1F-1",
     "re9-sec-fill-2F", "re9-sec-fill-3F"
   };
   static const char* const kMaskLabels[IR_RE9_MAP_ATLAS_COUNT] = {
-    "re9-sec-mask-B", "re9-sec-mask-1F-0", "re9-sec-mask-1F-1",
+    "re9-sec-mask-1F-0", "re9-sec-mask-1F-1",
     "re9-sec-mask-2F", "re9-sec-mask-3F"
   };
   bool all_sec_ok = true;
@@ -345,14 +340,14 @@ bool re9_assets_init(void) {
   g_re9.sections_ready = all_sec_ok;
 
   g_re9.initialized = true;
-  return g_re9.floors[1].ready;
+  return g_re9.floors[0].ready;
 }
 
 void re9_assets_shutdown(void) {
   if (!g_re9.initialized) {
     return;
   }
-  for (int i = 0; i < 4; ++i) {
+  for (int i = 0; i < 3; ++i) {
     destroy_tex(&g_re9.floors[i]);
   }
   destroy_tex(&g_re9.player_arrow);
@@ -377,7 +372,7 @@ void re9_assets_shutdown(void) {
 }
 
 bool re9_assets_has_floor(uint32_t floor_id) {
-  return g_re9.initialized && floor_id < 4u && g_re9.floors[floor_id].ready;
+  return g_re9.initialized && floor_id < 3u && g_re9.floors[floor_id].ready;
 }
 
 sg_view re9_assets_floor_view(uint32_t floor_id) {
