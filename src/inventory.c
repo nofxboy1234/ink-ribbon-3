@@ -191,6 +191,10 @@ bool inventory_pickup_map_item(IrInventory* inv, IrItemWorld* world,
   }
   it->collected = true;
   inv->items_collected += 1u;
+  /* Map pickups are acknowledged in-world by the item disappearing; keep the
+     bottom-screen action toast free of the redundant "Collected ..." text. */
+  inv->status_msg[0] = '\0';
+  inv->status_timer = 0.0f;
   return true;
 }
 

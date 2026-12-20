@@ -563,6 +563,23 @@ def load_floor_masks(fl: str):
     x1 = min(fa.shape[1], int(round(925.0 * 2.0)))
     fa[:y1, x0:x1] = 0
     wa[:y1, x0:x1] = 0
+    # Remove the two orphaned Courtyard corridor stubs that survived pruning
+    # above Central Hall 1F (NW x=706..776, y=375..404; NE x=819..887,
+    # y=375..404). They belong to the removed M030_001_400 Courtyard. Clear
+    # their exact L-shaped footprints so Central Hall 1F's north shoulder
+    # (x=754.5..776, y=399..404) and Quartz-door bay stay untouched.
+    for cx0, cy0, cx1, cy1 in (
+        (706.0, 375.0, 776.0, 388.0),
+        (706.0, 388.0, 736.0, 404.0),
+        (819.0, 375.0, 887.0, 388.0),
+        (858.5, 388.0, 887.0, 404.0),
+    ):
+      rx0 = max(0, int(round(cx0 * 2.0)))
+      rx1 = min(fa.shape[1], int(round(cx1 * 2.0)))
+      ry0 = max(0, int(round(cy0 * 2.0)))
+      ry1 = min(fa.shape[0], int(round(cy1 * 2.0)))
+      fa[ry0:ry1, rx0:rx1] = 0
+      wa[ry0:ry1, rx0:rx1] = 0
   elif fl == "3F":
     # Keep ONLY section M030_003_010 (x=255..355, y <= 374, the NW stair
     # landing/vestibule north of the Lounge door). Remove all other 3F rooms.
@@ -1265,6 +1282,14 @@ def build_floor_walk_and_doors(fl: str, fid: int, raw_doors: list):
     walk[184 * 2 : 191 * 2, 314 * 2 : 344 * 2] = False
     walk[184 * 2 : 189 * 2, 319 * 2 : 341 * 2] = True
     walk[189 * 2 + 1 : 191 * 2, 319 * 2 : 341 * 2] = True
+    # Straighten the two square north mezzanine landings above Central Hall
+    # 2F into clean rectangles (x=708..750.5 and x=844..885, y=412..444) so the
+    # inner collision walls match the straight custom/RE9 wall lines instead
+    # of the 1px fill-fade corner steps.
+    walk[411 * 2 : 412 * 2, 747 * 2 : 751 * 2] = False
+    walk[444 * 2 : 445 * 2, 747 * 2 : 751 * 2] = False
+    walk[411 * 2 : 412 * 2, 844 * 2 : 847 * 2] = False
+    walk[444 * 2 : 445 * 2, 844 * 2 : 847 * 2] = False
     # SW stair bottom: clip to x=348..370 and end flush at the native y=684
     # wall line so the 2F->1F y=675.5 trigger clears the cap by >R+1.0u.
     walk[672 * 2 : 684 * 2, 344 * 2 : 374 * 2] = False

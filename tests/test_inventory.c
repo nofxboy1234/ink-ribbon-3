@@ -179,6 +179,9 @@ static void test_map_pickup(void) {
   CHECK(inventory_pickup_map_item(&inv, &world, nearest));
   CHECK(world.items[nearest].collected);
   CHECK(inv.items_collected == 1u);
+  /* Map pickups must not leave a "Collected ..." status toast on screen. */
+  CHECK(inv.status_msg[0] == '\0');
+  CHECK(inv.status_timer == 0.0f);
 }
 
 static void test_reserve_ammo_helpers(void) {
