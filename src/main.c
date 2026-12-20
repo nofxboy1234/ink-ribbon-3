@@ -1,6 +1,7 @@
 #include <math.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <string.h>
 
 #include "cimgui.h"
 #include "sokol_app.h"
@@ -29,6 +30,10 @@
 #include "render_hud.h"
 #include "render_map.h"
 #include "theme.h"
+
+#ifndef IR_CUSTOM_MAP_DEFAULT
+#define IR_CUSTOM_MAP_DEFAULT 0
+#endif
 
 typedef struct InputState {
   bool pan_pressed;
@@ -80,10 +85,20 @@ void app_state_update_window_title(AppState* state) {
   if (state == NULL) {
     return;
   }
+  const bool custom = state->custom_map_mode;
   if (state->map_loaded && state->map.modified) {
-    sapp_set_window_title("Ink Ribbon \xE2\x80\x94 Care Center [Modified]");
+    if (custom) {
+      sapp_set_window_title(
+          "Ink Ribbon \xE2\x80\x94 Care Center (Custom) [Modified]");
+    } else {
+      sapp_set_window_title("Ink Ribbon \xE2\x80\x94 Care Center [Modified]");
+    }
   } else {
-    sapp_set_window_title("Ink Ribbon \xE2\x80\x94 Care Center");
+    if (custom) {
+      sapp_set_window_title("Ink Ribbon \xE2\x80\x94 Care Center (Custom)");
+    } else {
+      sapp_set_window_title("Ink Ribbon \xE2\x80\x94 Care Center");
+    }
   }
 }
 
@@ -922,11 +937,22 @@ static bool set_zoom_key(sapp_keycode key, bool down) {
 }
 
 static bool load_map_file(AppState* state) {
-  static const char* const candidates[] = {
+  static const char* const original_candidates[] = {
     "data/care_center.irmap",
     "../data/care_center.irmap",
   };
-  for (size_t i = 0; i < sizeof(candidates) / sizeof(candidates[0]); ++i) {
+  static const char* const custom_candidates[] = {
+    "data/care_center_custom.irmap",
+    "../data/care_center_custom.irmap",
+  };
+  const char* const* candidates = state->custom_map_mode
+                                      ? custom_candidates
+                                      : original_candidates;
+  const size_t candidate_count =
+      state->custom_map_mode
+          ? sizeof(custom_candidates) / sizeof(custom_candidates[0])
+          : sizeof(original_candidates) / sizeof(original_candidates[0]);
+  for (size_t i = 0; i < candidate_count; ++i) {
     if (ir_map_load(&state->map, candidates[i])) {
       copy_cstr(state->map_path, sizeof(state->map_path), candidates[i]);
       return true;
@@ -953,8 +979,8 @@ static void init(void) {
   });
 
   debug_ui_apply_dracula_theme();
-  (void)item_atlas_init();
-  (void)re9_assets_init();
+  (void)item_atlas_init(g_state.custom_map_mode);
+  (void)re9_assets_init(g_state.custom_map_mode);
 
   g_fons = sfons_create(&(sfons_desc_t){
     .width = 2048,
@@ -1872,8 +1898,15 @@ static void event(const sapp_event* ev) {
 }
 
 sapp_desc sokol_main(int argc, char* argv[]) {
-  (void)argc;
-  (void)argv;
+  bool custom = IR_CUSTOM_MAP_DEFAULT != 0;
+  for (int i = 1; i < argc; ++i) {
+    if (argv[i] != NULL && strcmp(argv[i], "--custom") == 0) {
+      custom = true;
+    } else if (argv[i] != NULL && strcmp(argv[i], "--original") == 0) {
+      custom = false;
+    }
+  }
+  g_state.custom_map_mode = custom;
   return (sapp_desc){
     .init_cb = init,
     .frame_cb = frame,
@@ -1885,7 +1918,9 @@ sapp_desc sokol_main(int argc, char* argv[]) {
     .sample_count = 4,
     .swap_interval = 1,
     .high_dpi = true,
-    .window_title = "Ink Ribbon \xE2\x80\x94 Care Center",
+    .window_title = custom
+                        ? "Ink Ribbon \xE2\x80\x94 Care Center (Custom)"
+                        : "Ink Ribbon \xE2\x80\x94 Care Center",
     .logger.func = slog_func,
   };
 }

@@ -81,7 +81,7 @@ target_include_directories(ir_sim PUBLIC src)
 target_compile_options(ir_sim PRIVATE ${IR_STRICT_C_FLAGS})
 target_link_libraries(ir_sim PUBLIC m)
 
-add_executable(ink_ribbon
+set(IR_APP_SOURCES
   src/main.c
   src/camera.c
   src/item_atlas.c
@@ -91,10 +91,6 @@ add_executable(ink_ribbon
   src/render_hud.c
   src/debug_ui.c
 )
-target_include_directories(ink_ribbon PRIVATE src)
-target_compile_options(ink_ribbon PRIVATE ${IR_STRICT_C_FLAGS} -pthread)
-target_link_options(ink_ribbon PRIVATE -pthread)
-set_target_properties(ink_ribbon PROPERTIES LINKER_LANGUAGE CXX)
 
 find_library(IR_LIB_GL GL REQUIRED)
 find_library(IR_LIB_X11 X11 REQUIRED)
@@ -104,20 +100,32 @@ find_library(IR_LIB_XRANDR Xrandr REQUIRED)
 set(THREADS_PREFER_PTHREAD_FLAG ON)
 find_package(Threads REQUIRED)
 
-target_link_libraries(ink_ribbon PRIVATE
-  sokol_impl
-  map_io
-  ir_sim
-  dcimgui
-  ${IR_LIB_GL}
-  ${IR_LIB_X11}
-  ${IR_LIB_XI}
-  ${IR_LIB_XCURSOR}
-  ${IR_LIB_XRANDR}
-  dl
-  Threads::Threads
-  m
-)
+function(ir_add_app_target target_name custom_default)
+  add_executable(${target_name} ${IR_APP_SOURCES})
+  target_include_directories(${target_name} PRIVATE src)
+  target_compile_options(${target_name} PRIVATE ${IR_STRICT_C_FLAGS} -pthread)
+  target_compile_definitions(${target_name} PRIVATE
+    IR_CUSTOM_MAP_DEFAULT=${custom_default})
+  target_link_options(${target_name} PRIVATE -pthread)
+  set_target_properties(${target_name} PROPERTIES LINKER_LANGUAGE CXX)
+  target_link_libraries(${target_name} PRIVATE
+    sokol_impl
+    map_io
+    ir_sim
+    dcimgui
+    ${IR_LIB_GL}
+    ${IR_LIB_X11}
+    ${IR_LIB_XI}
+    ${IR_LIB_XCURSOR}
+    ${IR_LIB_XRANDR}
+    dl
+    Threads::Threads
+    m
+  )
+endfunction()
+
+ir_add_app_target(ink_ribbon 0)
+ir_add_app_target(ink_ribbon_custom 1)
 
 enable_testing()
 

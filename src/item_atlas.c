@@ -10,9 +10,11 @@
 #include "stb_image.h"
 
 #include "item_atlas.h"
+#include "custom_item_uvs.h"
 
 typedef struct ItemAtlasState {
   bool ready;
+  bool custom_mode;
   sg_image image;
   sg_view view;
   sg_sampler sampler;
@@ -22,18 +24,27 @@ typedef struct ItemAtlasState {
 
 static ItemAtlasState g_atlas;
 
-bool item_atlas_init(void) {
-  static const char* const candidates[] = {
+bool item_atlas_init(bool custom_mode) {
+  static const char* const original_candidates[] = {
     "assets/re9/sprites/ui0110_items.png",
     "../assets/re9/sprites/ui0110_items.png",
     "assets/icons/items_atlas.png",
     "../assets/icons/items_atlas.png",
   };
+  static const char* const custom_candidates[] = {
+    "assets/icons/custom_items_atlas.png",
+    "../assets/icons/custom_items_atlas.png",
+  };
+  const char* const* candidates =
+      custom_mode ? custom_candidates : original_candidates;
+  const size_t candidate_count =
+      custom_mode ? sizeof(custom_candidates) / sizeof(custom_candidates[0])
+                  : sizeof(original_candidates) / sizeof(original_candidates[0]);
   int w = 0;
   int h = 0;
   int comp = 0;
   unsigned char* pixels = NULL;
-  for (size_t i = 0; i < sizeof(candidates) / sizeof(candidates[0]); ++i) {
+  for (size_t i = 0; i < candidate_count; ++i) {
     pixels = stbi_load(candidates[i], &w, &h, &comp, 4);
     if (pixels != NULL) {
       break;
@@ -88,7 +99,37 @@ bool item_atlas_init(void) {
   });
   g_atlas.imgui_tex_id =
       simgui_imtextureid_with_sampler(g_atlas.view, g_atlas.sampler);
+  g_atlas.custom_mode = custom_mode;
   g_atlas.ready = true;
+  return true;
+}
+
+bool item_atlas_get_uv(uint16_t def_id, const IrItemDef* def,
+                       float* u0, float* v0, float* u1, float* v1) {
+  if (u0 == NULL || v0 == NULL || u1 == NULL || v1 == NULL) {
+    return false;
+  }
+  if (g_atlas.custom_mode) {
+    if (def_id >= IR_ITEM_DEF_COUNT) {
+      return false;
+    }
+    const IrCustomItemUv* uv = &IR_CUSTOM_ITEM_UVS[def_id];
+    if (!uv->has_uv) {
+      return false;
+    }
+    *u0 = uv->u0;
+    *v0 = uv->v0;
+    *u1 = uv->u1;
+    *v1 = uv->v1;
+    return true;
+  }
+  if (def == NULL) {
+    return false;
+  }
+  *u0 = def->u0;
+  *v0 = def->v0;
+  *u1 = def->u1;
+  *v1 = def->v1;
   return true;
 }
 
@@ -101,6 +142,7 @@ void item_atlas_shutdown(void) {
   sg_destroy_view(g_atlas.view);
   sg_destroy_image(g_atlas.image);
   g_atlas.ready = false;
+  g_atlas.custom_mode = false;
   g_atlas.imgui_tex_id = 0u;
 }
 

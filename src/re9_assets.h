@@ -11,7 +11,7 @@
 #define IR_RE9_MAP_WORLD_W 1568.0f
 #define IR_RE9_MAP_WORLD_H 1035.0f
 
-bool re9_assets_init(void);
+bool re9_assets_init(bool custom_mode);
 void re9_assets_shutdown(void);
 
 bool re9_assets_has_floor(uint32_t floor_id);

@@ -132,13 +132,19 @@ static void draw_grid_slot(IrInventory* inv, IrMapRevealState* map_reveal,
   ImDrawList_AddRectFilledEx(dl, p0, p1, rgba_u32(bg), 5.0f, 0);
 
   if (s->occupied && def != NULL) {
-    if (atlas_ok) {
+    float u0 = 0.0f;
+    float v0 = 0.0f;
+    float u1 = 0.0f;
+    float v1 = 0.0f;
+    const bool icon_ok =
+        atlas_ok && item_atlas_get_uv(s->def_id, def, &u0, &v0, &u1, &v1);
+    if (icon_ok) {
       const float pad = 8.0f;
       ImDrawList_AddImageEx(dl, atlas_ref,
                             (ImVec2){ p0.x + pad, p0.y + pad },
                             (ImVec2){ p1.x - pad, p1.y - pad },
-                            (ImVec2){ def->u0, def->v0 },
-                            (ImVec2){ def->u1, def->v1 },
+                            (ImVec2){ u0, v0 },
+                            (ImVec2){ u1, v1 },
                             rgba_u32(IR_COLOR_WHITE));
     } else {
       ImDrawList_AddText(dl, (ImVec2){ p0.x + 6.0f, p0.y + 30.0f },
@@ -408,10 +414,16 @@ void inventory_ui_build(AppState* state) {
         const IrInvSlot* slot = &inv->slots[sel];
         const IrItemDef* def = items_get_def(slot->def_id);
         if (def != NULL) {
-          if (atlas_ok) {
+          float u0 = 0.0f;
+          float v0 = 0.0f;
+          float u1 = 0.0f;
+          float v1 = 0.0f;
+          const bool icon_ok = atlas_ok && item_atlas_get_uv(
+              slot->def_id, def, &u0, &v0, &u1, &v1);
+          if (icon_ok) {
             igImageEx(atlas_ref, (ImVec2){ 76.0f, 76.0f },
-                      (ImVec2){ def->u0, def->v0 },
-                      (ImVec2){ def->u1, def->v1 });
+                      (ImVec2){ u0, v0 },
+                      (ImVec2){ u1, v1 });
             igSameLineEx(0.0f, 12.0f);
           }
           igBeginGroup();

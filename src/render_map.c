@@ -1779,7 +1779,10 @@ static void emit_route_text(const MapStroke* stroke, const AppState* state,
 }
 
 /* Item icons stay constant screen size across all zoom levels (RE9 behavior). */
-static float map_item_icon_px(const IrCamera* camera) {
+static float map_item_icon_px(const AppState* state, const IrCamera* camera) {
+  if (state != NULL && state->custom_map_mode) {
+    return 1.8f * 28.0f * map_vh_scale(camera);
+  }
   return 28.0f * map_vh_scale(camera);
 }
 
@@ -1790,7 +1793,7 @@ int32_t render_map_pick_item(const AppState* state, float logical_x,
   if (state == NULL || !state->map_loaded) {
     return -1;
   }
-  const float icon_px = map_item_icon_px(&state->camera);
+  const float icon_px = map_item_icon_px(state, &state->camera);
   const float cursor_r = map_cursor_radius_px(&state->camera);
   const float hit_r = cursor_r + icon_px * 0.50f;
   const float hit_r2 = hit_r * hit_r;
@@ -1829,7 +1832,7 @@ static void emit_item_icons(const MapStroke* stroke, const AppState* state,
   if (!item_atlas_ready()) {
     return;
   }
-  const float icon_px = map_item_icon_px(stroke->camera);
+  const float icon_px = map_item_icon_px(state, stroke->camera);
   const float vw = stroke->camera->viewport_w;
   const float vh = stroke->camera->viewport_h;
 
@@ -1853,7 +1856,15 @@ static void emit_item_icons(const MapStroke* stroke, const AppState* state,
     float sx = 0.0f;
     float sy = 0.0f;
     camera_world_to_screen(stroke->camera, it->x, it->y, &sx, &sy);
-    if (sx < -48.0f || sy < -48.0f || sx > vw + 48.0f || sy > vh + 48.0f) {
+    const float margin = ir_maxf(48.0f, icon_px);
+    if (sx < -margin || sy < -margin || sx > vw + margin || sy > vh + margin) {
+      continue;
+    }
+    float u0 = 0.0f;
+    float v0 = 0.0f;
+    float u1 = 0.0f;
+    float v1 = 0.0f;
+    if (!item_atlas_get_uv(it->def_id, def, &u0, &v0, &u1, &v1)) {
       continue;
     }
     const float half = icon_px * 0.50f;
@@ -1862,13 +1873,13 @@ static void emit_item_icons(const MapStroke* stroke, const AppState* state,
     const float x1 = sx + half;
     const float y1 = sy + half;
 
-    sgl_v2f_t2f(x0, y0, def->u0, def->v0);
-    sgl_v2f_t2f(x1, y0, def->u1, def->v0);
-    sgl_v2f_t2f(x1, y1, def->u1, def->v1);
+    sgl_v2f_t2f(x0, y0, u0, v0);
+    sgl_v2f_t2f(x1, y0, u1, v0);
+    sgl_v2f_t2f(x1, y1, u1, v1);
 
-    sgl_v2f_t2f(x0, y0, def->u0, def->v0);
-    sgl_v2f_t2f(x1, y1, def->u1, def->v1);
-    sgl_v2f_t2f(x0, y1, def->u0, def->v1);
+    sgl_v2f_t2f(x0, y0, u0, v0);
+    sgl_v2f_t2f(x1, y1, u1, v1);
+    sgl_v2f_t2f(x0, y1, u0, v1);
   }
 
   sgl_end();
@@ -1886,7 +1897,7 @@ static void emit_item_reveal_rings(const MapStroke* stroke, const AppState* stat
     return;
   }
   const float vh_scale = map_vh_scale(stroke->camera);
-  const float icon_px = map_item_icon_px(stroke->camera);
+  const float icon_px = map_item_icon_px(state, stroke->camera);
   const float ring_r = icon_px * 0.56f;
   const float ring_thick = 1.8f * vh_scale;
   const float r_in = ring_r - ring_thick * 0.5f;
@@ -2074,7 +2085,7 @@ static void emit_nearby_pickup_prompt(const MapStroke* stroke,
   float sy = 0.0f;
   camera_world_to_screen(stroke->camera, it->x, it->y, &sx, &sy);
   const float vh_scale = map_vh_scale(stroke->camera);
-  const float icon_px = map_item_icon_px(stroke->camera);
+  const float icon_px = map_item_icon_px(state, stroke->camera);
   const float r = 11.5f * vh_scale;
   const float cx = sx;
   const float cy = sy - icon_px * 0.55f - r - 8.5f * vh_scale;
@@ -2541,6 +2552,314 @@ static void emit_aim_reticle(const MapStroke* stroke, const AppState* state) {
   sgl_pop_pipeline();
 }
 
+static bool custom_point_in_section_poly(const IrRe9MapSectionDef* sec,
+                                         float px, float py) {
+  const uint32_t n = sec->poly_count;
+  if (n < 3u) {
+    return false;
+  }
+  bool inside = false;
+  uint32_t j = n - 1u;
+  for (uint32_t i = 0u; i < n; ++i) {
+    const float xi = sec->poly_x[i];
+    const float yi = sec->poly_y[i];
+    const float xj = sec->poly_x[j];
+    const float yj = sec->poly_y[j];
+    if (((yi > py) != (yj > py)) &&
+        (px < (xj - xi) * (py - yi) / (yj - yi) + xi)) {
+      inside = !inside;
+    }
+    j = i;
+  }
+  return inside;
+}
+
+static float custom_point_segment_dist2(float px, float py, float ax, float ay,
+                                        float bx, float by) {
+  const float abx = bx - ax;
+  const float aby = by - ay;
+  const float apx = px - ax;
+  const float apy = py - ay;
+  const float ab2 = abx * abx + aby * aby;
+  float t = 0.0f;
+  if (ab2 > 1e-6f) {
+    t = ir_clampf((apx * abx + apy * aby) / ab2, 0.0f, 1.0f);
+  }
+  const float cx = ax + abx * t;
+  const float cy = ay + aby * t;
+  const float dx = px - cx;
+  const float dy = py - cy;
+  return dx * dx + dy * dy;
+}
+
+static float custom_point_section_dist2(const IrRe9MapSectionDef* sec,
+                                        float px, float py) {
+  if (custom_point_in_section_poly(sec, px, py)) {
+    return 0.0f;
+  }
+  if (sec->poly_count < 2u) {
+    return 1e30f;
+  }
+  float best = 1e30f;
+  uint32_t j = (uint32_t)sec->poly_count - 1u;
+  for (uint32_t i = 0u; i < sec->poly_count; ++i) {
+    const float d2 = custom_point_segment_dist2(
+        px, py, sec->poly_x[j], sec->poly_y[j],
+        sec->poly_x[i], sec->poly_y[i]);
+    if (d2 < best) {
+      best = d2;
+    }
+    j = i;
+  }
+  return best;
+}
+
+/* Resolve a point's reveal status with a nearest-section fallback so triangles,
+   walls, and stairs that sit within polygon-boundary tolerance of a revealed
+   section never vanish. */
+static IrMapSectionStatus custom_floor_point_status(const MapStroke* stroke,
+                                                    uint32_t floor_id,
+                                                    float wx, float wy,
+                                                    float margin) {
+  if (stroke_reveal_bypass(stroke)) {
+    return IR_MAP_SEC_ENTERED;
+  }
+  IrMapSectionStatus st =
+      stroke_point_reveal_status(stroke, floor_id, wx, wy, margin);
+  if (st != IR_MAP_SEC_LOCKED) {
+    return st;
+  }
+  if (stroke->app == NULL) {
+    return IR_MAP_SEC_LOCKED;
+  }
+  const IrMapRevealState* rev = &stroke->app->map_reveal;
+  bool found = false;
+  uint32_t best_idx = 0u;
+  float best_d2 = 1e30f;
+  for (uint32_t i = 0u; i < IR_RE9_SECTION_COUNT; ++i) {
+    const IrRe9MapSectionDef* sec = map_reveal_get_section(i);
+    if (sec == NULL || sec->floor_id != floor_id) {
+      continue;
+    }
+    const float d2 = custom_point_section_dist2(sec, wx, wy);
+    if (!found || d2 < best_d2) {
+      found = true;
+      best_d2 = d2;
+      best_idx = i;
+    }
+  }
+  if (!found) {
+    return IR_MAP_SEC_LOCKED;
+  }
+  return map_reveal_section_status(rev, best_idx);
+}
+
+static IrMapSectionStatus custom_triangle_status(const MapStroke* stroke,
+                                                 const IrNavTri* tri,
+                                                 uint32_t floor_id) {
+  if (stroke_reveal_bypass(stroke)) {
+    return IR_MAP_SEC_ENTERED;
+  }
+  const IrMap* map = stroke->map;
+  const IrNavVert* a = &map->nav_verts[tri->v[0]];
+  const IrNavVert* b = &map->nav_verts[tri->v[1]];
+  const IrNavVert* c = &map->nav_verts[tri->v[2]];
+  const float cx = (a->x + b->x + c->x) / 3.0f;
+  const float cy = (a->y + b->y + c->y) / 3.0f;
+  return custom_floor_point_status(stroke, floor_id, cx, cy, 0.0f);
+}
+
+static void emit_custom_room_fills(const MapStroke* stroke, uint32_t floor_id) {
+  const IrMap* map = stroke->map;
+  for (uint32_t ti = 0u; ti < map->nav_tri_count; ++ti) {
+    const IrNavTri* tri = &map->nav_tris[ti];
+    if (tri->floor_id != floor_id) {
+      continue;
+    }
+    const IrMapSectionStatus st = custom_triangle_status(stroke, tri, floor_id);
+    if (st == IR_MAP_SEC_LOCKED) {
+      continue;
+    }
+    const IrRgba col = (st == IR_MAP_SEC_ENTERED)
+                           ? IR_COLOR_CUSTOM_ROOM_FILL
+                           : IR_COLOR_CUSTOM_ROOM_MAPPED;
+    const IrNavVert* a = &map->nav_verts[tri->v[0]];
+    const IrNavVert* b = &map->nav_verts[tri->v[1]];
+    const IrNavVert* c = &map->nav_verts[tri->v[2]];
+    float ax = 0.0f;
+    float ay = 0.0f;
+    float bx = 0.0f;
+    float by = 0.0f;
+    float cx = 0.0f;
+    float cy = 0.0f;
+    camera_world_to_screen(stroke->camera, a->x, a->y, &ax, &ay);
+    camera_world_to_screen(stroke->camera, b->x, b->y, &bx, &by);
+    camera_world_to_screen(stroke->camera, c->x, c->y, &cx, &cy);
+    emit_screen_triangle(ax, ay, bx, by, cx, cy, col);
+  }
+}
+
+static void emit_custom_straight_stair_treads(const MapStroke* stroke,
+                                              const IrStair* st) {
+  const IrVec2 q0 = ir_v2(st->quad_x[0], st->quad_y[0]);
+  const IrVec2 q1 = ir_v2(st->quad_x[1], st->quad_y[1]);
+  const IrVec2 q2 = ir_v2(st->quad_x[2], st->quad_y[2]);
+  const IrVec2 q3 = ir_v2(st->quad_x[3], st->quad_y[3]);
+  const float tread = ir_maxf(1.05f, stroke->stair_tread_px * 0.82f);
+  int n = (int)st->tread_count;
+  if (n < 1) {
+    n = 1;
+  }
+  for (int k = 0; k < n; ++k) {
+    const float t = (float)(k + 1) / (float)(n + 1);
+    const IrVec2 a =
+        ir_v2_add(q0, ir_v2_scale(ir_v2_sub(q3, q0), t));
+    const IrVec2 b =
+        ir_v2_add(q1, ir_v2_scale(ir_v2_sub(q2, q1), t));
+    emit_world_segment(stroke, a.x, a.y, b.x, b.y, tread, tread * 0.5f,
+                       IR_COLOR_CUSTOM_STAIR_TREAD);
+  }
+}
+
+static void emit_custom_curved_stair_treads(const MapStroke* stroke,
+                                            const IrStair* st) {
+  const float cx = st->arc_cx;
+  const float cy = st->arc_cy;
+  const float ri = st->arc_inner_r;
+  const float ro = st->arc_outer_r;
+  const float a0 = st->arc_angle_start;
+  const float a1 = st->arc_angle_end;
+  const float tread = ir_maxf(1.05f, stroke->stair_tread_px * 0.82f);
+  int n = (int)st->tread_count;
+  if (n < 1) {
+    n = 1;
+  }
+  for (int k = 0; k < n; ++k) {
+    const float t = (float)(k + 1) / (float)(n + 1);
+    const float angle = a0 + (a1 - a0) * t;
+    const float ca = cosf(angle);
+    const float sa = sinf(angle);
+    emit_world_segment(stroke, cx + ri * ca, cy + ri * sa,
+                       cx + ro * ca, cy + ro * sa, tread, tread * 0.5f,
+                       IR_COLOR_CUSTOM_STAIR_TREAD);
+  }
+}
+
+static void emit_custom_stair_treads(const MapStroke* stroke,
+                                     uint32_t floor_id) {
+  const IrMap* map = stroke->map;
+  for (uint32_t i = 0u; i < map->stair_count; ++i) {
+    const IrStair* st = &map->stairs[i];
+    if (st->floor_id != floor_id) {
+      continue;
+    }
+    IrMapSectionStatus status = IR_MAP_SEC_LOCKED;
+    if (st->shape == STAIR_CURVED_ARC) {
+      const float am = (st->arc_angle_start + st->arc_angle_end) * 0.5f;
+      const float rm = (st->arc_inner_r + st->arc_outer_r) * 0.5f;
+      const float mx = st->arc_cx + cosf(am) * rm;
+      const float my = st->arc_cy + sinf(am) * rm;
+      status = custom_floor_point_status(stroke, floor_id, mx, my, 2.5f);
+    } else {
+      for (int k = 0; k < 4; ++k) {
+        const IrMapSectionStatus s = custom_floor_point_status(
+            stroke, floor_id, st->quad_x[k], st->quad_y[k], 2.5f);
+        if (s > status) {
+          status = s;
+        }
+      }
+      const float mx = (st->quad_x[0] + st->quad_x[1] + st->quad_x[2] +
+                        st->quad_x[3]) * 0.25f;
+      const float my = (st->quad_y[0] + st->quad_y[1] + st->quad_y[2] +
+                        st->quad_y[3]) * 0.25f;
+      const IrMapSectionStatus s =
+          custom_floor_point_status(stroke, floor_id, mx, my, 2.5f);
+      if (s > status) {
+        status = s;
+      }
+    }
+    if (status == IR_MAP_SEC_LOCKED) {
+      continue;
+    }
+    if (st->shape == STAIR_CURVED_ARC) {
+      emit_custom_curved_stair_treads(stroke, st);
+    } else {
+      emit_custom_straight_stair_treads(stroke, st);
+    }
+  }
+}
+
+static void emit_custom_walls(const MapStroke* stroke, uint32_t floor_id) {
+  const IrMap* map = stroke->map;
+  const float wall_px =
+      ir_clampf(2.0f * sqrtf(stroke->camera->zoom_factor), 1.6f, 3.2f);
+  const float cap = wall_px * 0.5f;
+  for (uint32_t i = 0u; i < map->wall_count; ++i) {
+    const IrWall* w = &map->walls[i];
+    if (w->floor_id != floor_id) {
+      continue;
+    }
+    const float mx = (w->x0 + w->x1) * 0.5f;
+    const float my = (w->y0 + w->y1) * 0.5f;
+    const IrMapSectionStatus status =
+        custom_floor_point_status(stroke, floor_id, mx, my, 1.5f);
+    if (status == IR_MAP_SEC_LOCKED) {
+      continue;
+    }
+    const IrRgba col = (status == IR_MAP_SEC_ENTERED)
+                           ? IR_COLOR_CUSTOM_WALL
+                           : IR_COLOR_CUSTOM_WALL_MAPPED;
+    const float e0 = near_door_endpoint(stroke, w->x0, w->y0) ? 0.0f : cap;
+    const float e1 = near_door_endpoint(stroke, w->x1, w->y1) ? 0.0f : cap;
+    emit_world_segment_ext(stroke, w->x0, w->y0, w->x1, w->y1,
+                           wall_px, e0, e1, col);
+  }
+}
+
+static void emit_custom_map_geometry(const MapStroke* stroke,
+                                     uint32_t floor_id) {
+  sgl_push_pipeline();
+  sgl_load_pipeline(re9_assets_alpha_pipeline());
+  sgl_disable_texture();
+  sgl_begin_triangles();
+  emit_custom_room_fills(stroke, floor_id);
+  emit_custom_stair_treads(stroke, floor_id);
+  emit_custom_walls(stroke, floor_id);
+  sgl_end();
+  sgl_pop_pipeline();
+}
+
+static void emit_custom_doors(const MapStroke* stroke, uint32_t floor_id) {
+  const IrMap* map = stroke->map;
+  const float bar_px = ir_clampf(4.2f * stroke->pixels_per_world, 3.4f, 18.0f);
+  sgl_push_pipeline();
+  sgl_load_pipeline(re9_assets_alpha_pipeline());
+  sgl_disable_texture();
+  sgl_begin_triangles();
+  for (uint32_t i = 0u; i < map->door_count; ++i) {
+    const IrDoor* door = &map->doors[i];
+    if (door->floor_id != floor_id) {
+      continue;
+    }
+    const float dmx = (door->x0 + door->x1) * 0.5f;
+    const float dmy = (door->y0 + door->y1) * 0.5f;
+    if (stroke_point_reveal_status(stroke, floor_id, dmx, dmy, 12.0f) ==
+        IR_MAP_SEC_LOCKED) {
+      continue;
+    }
+    IrRgba col = IR_COLOR_WHITE;
+    if (door->color == DOOR_RED) {
+      col = IR_COLOR_RE9_DOOR_LOCKED;
+    } else if (door->color == DOOR_BLUE) {
+      col = IR_COLOR_RE9_DOOR_OPEN;
+    }
+    emit_world_segment(stroke, door->x0, door->y0, door->x1, door->y1,
+                       bar_px, 0.0f, col);
+  }
+  sgl_end();
+  sgl_pop_pipeline();
+}
+
 void render_map_draw(const AppState* state, FONScontext* fons, int font_id) {
   if (state == NULL || !state->map_loaded) {
     return;
@@ -2575,27 +2894,45 @@ void render_map_draw(const AppState* state, FONScontext* fons, int font_id) {
   const int sc_h = (int)ceilf((fy1 - fy0) * dpi);
   sgl_scissor_rect(sc_x, sc_y, sc_w > 1 ? sc_w : 1, sc_h > 1 ? sc_h : 1, true);
 
-  const bool has_re9_floor = re9_assets_has_floor(floor_id);
-  if (has_re9_floor) {
-    emit_re9_floor_map(&stroke, floor_id);
-  }
+  if (state->custom_map_mode) {
+    emit_custom_map_geometry(&stroke, floor_id);
+    sgl_begin_triangles();
+    if (!re9_assets_has_ladder()) {
+      emit_portals(&stroke, floor_id);
+    }
+    emit_shutters(&stroke, floor_id);
+    emit_door_halos(&stroke, floor_id);
+    sgl_end();
+    emit_custom_doors(&stroke, floor_id);
+    sgl_begin_triangles();
+    emit_door_brackets(&stroke, floor_id);
+    emit_debug_overlays(&stroke, floor_id);
+    emit_route_curves(&stroke, state, floor_id);
+    emit_item_backings(&stroke, state, floor_id);
+    sgl_end();
+  } else {
+    const bool has_re9_floor = re9_assets_has_floor(floor_id);
+    if (has_re9_floor) {
+      emit_re9_floor_map(&stroke, floor_id);
+    }
 
-  sgl_begin_triangles();
-  if (!has_re9_floor) {
-    emit_walls(&stroke, floor_id);
-    emit_stairs(&stroke, floor_id);
+    sgl_begin_triangles();
+    if (!has_re9_floor) {
+      emit_walls(&stroke, floor_id);
+      emit_stairs(&stroke, floor_id);
+    }
+    if (!re9_assets_has_ladder()) {
+      emit_portals(&stroke, floor_id);
+    }
+    emit_shutters(&stroke, floor_id);
+    emit_door_halos(&stroke, floor_id);
+    emit_doors(&stroke, floor_id);
+    emit_door_brackets(&stroke, floor_id);
+    emit_debug_overlays(&stroke, floor_id);
+    emit_route_curves(&stroke, state, floor_id);
+    emit_item_backings(&stroke, state, floor_id);
+    sgl_end();
   }
-  if (!re9_assets_has_ladder()) {
-    emit_portals(&stroke, floor_id);
-  }
-  emit_shutters(&stroke, floor_id);
-  emit_door_halos(&stroke, floor_id);
-  emit_doors(&stroke, floor_id);
-  emit_door_brackets(&stroke, floor_id);
-  emit_debug_overlays(&stroke, floor_id);
-  emit_route_curves(&stroke, state, floor_id);
-  emit_item_backings(&stroke, state, floor_id);
-  sgl_end();
 
   emit_re9_doors(&stroke, floor_id);
   emit_re9_portals(&stroke, floor_id);

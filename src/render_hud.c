@@ -300,8 +300,10 @@ void render_hud_draw_background(const AppState* state) {
   const float dot_half_lo = ir_maxf(0.85f * l.s, 0.65f);
   const float dot_half_hi = ir_maxf(1.10f * l.s, 0.85f);
   const float edge_w = l.vw * 0.16f;
-  const IrRgba dc_lo = IR_COLOR_RE9_GRID_DOT;
-  const IrRgba dc_hi = IR_COLOR_RE9_GRID_DOT_HI;
+  const IrRgba dc_lo = state->custom_map_mode ? IR_COLOR_CUSTOM_GRID_DOT
+                                              : IR_COLOR_RE9_GRID_DOT;
+  const IrRgba dc_hi = state->custom_map_mode ? IR_COLOR_CUSTOM_GRID_DOT_HI
+                                              : IR_COLOR_RE9_GRID_DOT_HI;
   const float lr = (float)dc_lo.r / 255.0f;
   const float lg = (float)dc_lo.g / 255.0f;
   const float lb = (float)dc_lo.b / 255.0f;

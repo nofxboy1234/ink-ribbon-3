@@ -184,7 +184,7 @@ static void destroy_tex(Re9Tex* tex) {
   tex->ready = false;
 }
 
-bool re9_assets_init(void) {
+bool re9_assets_init(bool custom_mode) {
   if (g_re9.initialized) {
     return true;
   }
@@ -210,25 +210,36 @@ bool re9_assets_init(void) {
     .label = "re9-alpha-sgl-pip",
   });
 
-  static const char* const floor_paths[3][2] = {
-    { "assets/re9/floors/floor_1F.png", "../assets/re9/floors/floor_1F.png" },
-    { "assets/re9/floors/floor_2F.png", "../assets/re9/floors/floor_2F.png" },
-    { "assets/re9/floors/floor_3F.png", "../assets/re9/floors/floor_3F.png" },
-  };
-  static const char* const floor_labels[3] = {
-    "re9-floor-1F", "re9-floor-2F", "re9-floor-3F",
-  };
-  for (int i = 0; i < 3; ++i) {
-    (void)load_tex_candidates(&g_re9.floors[i], floor_paths[i], 2u,
-                              floor_labels[i]);
+  if (!custom_mode) {
+    static const char* const floor_paths[3][2] = {
+      { "assets/re9/floors/floor_1F.png", "../assets/re9/floors/floor_1F.png" },
+      { "assets/re9/floors/floor_2F.png", "../assets/re9/floors/floor_2F.png" },
+      { "assets/re9/floors/floor_3F.png", "../assets/re9/floors/floor_3F.png" },
+    };
+    static const char* const floor_labels[3] = {
+      "re9-floor-1F", "re9-floor-2F", "re9-floor-3F",
+    };
+    for (int i = 0; i < 3; ++i) {
+      (void)load_tex_candidates(&g_re9.floors[i], floor_paths[i], 2u,
+                                floor_labels[i]);
+    }
   }
 
   static const char* const arrow_paths[2] = {
     "assets/re9/sprites/player_arrow.png",
     "../assets/re9/sprites/player_arrow.png",
   };
-  (void)load_tex_candidates(&g_re9.player_arrow, arrow_paths, 2u,
-                            "re9-player-arrow");
+  static const char* const custom_arrow_paths[2] = {
+    "assets/icons/custom_player_arrow.png",
+    "../assets/icons/custom_player_arrow.png",
+  };
+  if (custom_mode) {
+    (void)load_tex_candidates(&g_re9.player_arrow, custom_arrow_paths, 2u,
+                              "custom-player-arrow");
+  } else {
+    (void)load_tex_candidates(&g_re9.player_arrow, arrow_paths, 2u,
+                              "re9-player-arrow");
+  }
 
   static const char* const glow_paths[2] = {
     "assets/re9/sprites/player_point_glow.png",
@@ -244,19 +255,21 @@ bool re9_assets_init(void) {
   (void)load_tex_candidates(&g_re9.map_cursor, cursor_paths, 2u,
                             "re9-map-cursor");
 
-  static const char* const door_bar_paths[2] = {
-    "assets/re9/sprites/door_bar.png",
-    "../assets/re9/sprites/door_bar.png",
-  };
-  (void)load_tex_candidates(&g_re9.door_bar, door_bar_paths, 2u,
-                            "re9-door-bar");
+  if (!custom_mode) {
+    static const char* const door_bar_paths[2] = {
+      "assets/re9/sprites/door_bar.png",
+      "../assets/re9/sprites/door_bar.png",
+    };
+    (void)load_tex_candidates(&g_re9.door_bar, door_bar_paths, 2u,
+                              "re9-door-bar");
 
-  static const char* const door_bar_long_paths[2] = {
-    "assets/re9/sprites/door_bar_long.png",
-    "../assets/re9/sprites/door_bar_long.png",
-  };
-  (void)load_tex_candidates(&g_re9.door_bar_long, door_bar_long_paths, 2u,
-                            "re9-door-bar-long");
+    static const char* const door_bar_long_paths[2] = {
+      "assets/re9/sprites/door_bar_long.png",
+      "../assets/re9/sprites/door_bar_long.png",
+    };
+    (void)load_tex_candidates(&g_re9.door_bar_long, door_bar_long_paths, 2u,
+                              "re9-door-bar-long");
+  }
 
   static const char* const ladder_paths[2] = {
     "assets/re9/sprites/ladder_icon.png",
@@ -293,53 +306,60 @@ bool re9_assets_init(void) {
   (void)load_tex_candidates(&g_re9.hud_atlas, hud_atlas_paths, 2u,
                             "re9-hud-ui2020-atlas");
 
-  static const char* const kLinePaths[IR_RE9_MAP_ATLAS_COUNT][2] = {
-    { "assets/re9/raw_textures/ui2500_m030_001_0_0_iam.png",
-      "../assets/re9/raw_textures/ui2500_m030_001_0_0_iam.png" },
-    { "assets/re9/raw_textures/ui2500_m030_001_1_0_iam.png",
-      "../assets/re9/raw_textures/ui2500_m030_001_1_0_iam.png" },
-    { "assets/re9/raw_textures/ui2500_m030_002_0_iam.png",
-      "../assets/re9/raw_textures/ui2500_m030_002_0_iam.png" },
-    { "assets/re9/raw_textures/ui2500_m030_003_0_iam.png",
-      "../assets/re9/raw_textures/ui2500_m030_003_0_iam.png" },
-  };
-  static const char* const kFillPaths[IR_RE9_MAP_ATLAS_COUNT][2] = {
-    { "assets/re9/raw_textures/ui2500_m030_001_0_1_iam.png",
-      "../assets/re9/raw_textures/ui2500_m030_001_0_1_iam.png" },
-    { "assets/re9/raw_textures/ui2500_m030_001_1_1_iam.png",
-      "../assets/re9/raw_textures/ui2500_m030_001_1_1_iam.png" },
-    { "assets/re9/raw_textures/ui2500_m030_002_1_iam.png",
-      "../assets/re9/raw_textures/ui2500_m030_002_1_iam.png" },
-    { "assets/re9/raw_textures/ui2500_m030_003_1_iam.png",
-      "../assets/re9/raw_textures/ui2500_m030_003_1_iam.png" },
-  };
-  static const char* const kLineLabels[IR_RE9_MAP_ATLAS_COUNT] = {
-    "re9-sec-line-1F-0", "re9-sec-line-1F-1",
-    "re9-sec-line-2F", "re9-sec-line-3F"
-  };
-  static const char* const kFillLabels[IR_RE9_MAP_ATLAS_COUNT] = {
-    "re9-sec-fill-1F-0", "re9-sec-fill-1F-1",
-    "re9-sec-fill-2F", "re9-sec-fill-3F"
-  };
-  static const char* const kMaskLabels[IR_RE9_MAP_ATLAS_COUNT] = {
-    "re9-sec-mask-1F-0", "re9-sec-mask-1F-1",
-    "re9-sec-mask-2F", "re9-sec-mask-3F"
-  };
-  bool all_sec_ok = true;
-  for (uint32_t i = 0u; i < IR_RE9_MAP_ATLAS_COUNT; ++i) {
-    if (!load_tex_candidates(&g_re9.section_line[i], kLinePaths[i], 2u,
-                             kLineLabels[i])) {
-      all_sec_ok = false;
+  if (!custom_mode) {
+    static const char* const kLinePaths[IR_RE9_MAP_ATLAS_COUNT][2] = {
+      { "assets/re9/raw_textures/ui2500_m030_001_0_0_iam.png",
+        "../assets/re9/raw_textures/ui2500_m030_001_0_0_iam.png" },
+      { "assets/re9/raw_textures/ui2500_m030_001_1_0_iam.png",
+        "../assets/re9/raw_textures/ui2500_m030_001_1_0_iam.png" },
+      { "assets/re9/raw_textures/ui2500_m030_002_0_iam.png",
+        "../assets/re9/raw_textures/ui2500_m030_002_0_iam.png" },
+      { "assets/re9/raw_textures/ui2500_m030_003_0_iam.png",
+        "../assets/re9/raw_textures/ui2500_m030_003_0_iam.png" },
+    };
+    static const char* const kFillPaths[IR_RE9_MAP_ATLAS_COUNT][2] = {
+      { "assets/re9/raw_textures/ui2500_m030_001_0_1_iam.png",
+        "../assets/re9/raw_textures/ui2500_m030_001_0_1_iam.png" },
+      { "assets/re9/raw_textures/ui2500_m030_001_1_1_iam.png",
+        "../assets/re9/raw_textures/ui2500_m030_001_1_1_iam.png" },
+      { "assets/re9/raw_textures/ui2500_m030_002_1_iam.png",
+        "../assets/re9/raw_textures/ui2500_m030_002_1_iam.png" },
+      { "assets/re9/raw_textures/ui2500_m030_003_1_iam.png",
+        "../assets/re9/raw_textures/ui2500_m030_003_1_iam.png" },
+    };
+    static const char* const kLineLabels[IR_RE9_MAP_ATLAS_COUNT] = {
+      "re9-sec-line-1F-0", "re9-sec-line-1F-1",
+      "re9-sec-line-2F", "re9-sec-line-3F"
+    };
+    static const char* const kFillLabels[IR_RE9_MAP_ATLAS_COUNT] = {
+      "re9-sec-fill-1F-0", "re9-sec-fill-1F-1",
+      "re9-sec-fill-2F", "re9-sec-fill-3F"
+    };
+    static const char* const kMaskLabels[IR_RE9_MAP_ATLAS_COUNT] = {
+      "re9-sec-mask-1F-0", "re9-sec-mask-1F-1",
+      "re9-sec-mask-2F", "re9-sec-mask-3F"
+    };
+    bool all_sec_ok = true;
+    for (uint32_t i = 0u; i < IR_RE9_MAP_ATLAS_COUNT; ++i) {
+      if (!load_tex_candidates(&g_re9.section_line[i], kLinePaths[i], 2u,
+                               kLineLabels[i])) {
+        all_sec_ok = false;
+      }
+      if (!load_tex_pair_with_mask(&g_re9.section_fill[i], &g_re9.section_mask[i],
+                                   kFillPaths[i], 2u,
+                                   kFillLabels[i], kMaskLabels[i])) {
+        all_sec_ok = false;
+      }
     }
-    if (!load_tex_pair_with_mask(&g_re9.section_fill[i], &g_re9.section_mask[i],
-                                 kFillPaths[i], 2u,
-                                 kFillLabels[i], kMaskLabels[i])) {
-      all_sec_ok = false;
-    }
+    g_re9.sections_ready = all_sec_ok;
+  } else {
+    g_re9.sections_ready = false;
   }
-  g_re9.sections_ready = all_sec_ok;
 
   g_re9.initialized = true;
+  if (custom_mode) {
+    return g_re9.player_arrow.ready;
+  }
   return g_re9.floors[0].ready;
 }
 

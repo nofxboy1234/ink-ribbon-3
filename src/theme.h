@@ -119,6 +119,18 @@ _Static_assert(sizeof(IrRgba) == 4, "IrRgba must stay tightly packed");
 #define IR_COLOR_RE9_ROOM_ENTERED_TINT IR_RGBA(143, 143, 138, 245)
 #define IR_COLOR_RE9_LABEL_MAPPED      IR_RGBA(108, 112, 118, 178)
 
+/* Clean custom-art Care Center map palette. The wall/fill shades are sampled
+   from the original entered map textures (ui2500_m030_001_0_0/0_1_iam.png)
+   tinted by IR_COLOR_RE9_ROOM_ENTERED_TINT, and the mapped shades mirror the
+   official RE9 progressive-reveal palette. */
+#define IR_COLOR_CUSTOM_ROOM_FILL      IR_RGBA(22, 24, 26, 245)
+#define IR_COLOR_CUSTOM_ROOM_MAPPED    IR_RGBA(16, 18, 22, 230)
+#define IR_COLOR_CUSTOM_WALL           IR_RGBA(136, 142, 136, 255)
+#define IR_COLOR_CUSTOM_WALL_MAPPED    IR_COLOR_RE9_ROOM_MAPPED_WALL
+#define IR_COLOR_CUSTOM_STAIR_TREAD    IR_RGBA(86, 92, 86, 190)
+#define IR_COLOR_CUSTOM_GRID_DOT       IR_RGBA(198, 200, 192, 22)
+#define IR_COLOR_CUSTOM_GRID_DOT_HI    IR_RGBA(222, 224, 218, 48)
+
 /* Map item backing & inventory grid slot tints. */
 #define IR_COLOR_ITEM_BACKING      IR_RGBA(16, 18, 24, 210)
 #define IR_COLOR_INV_SLOT_LOCKED   IR_RGBA(28, 30, 38, 220)

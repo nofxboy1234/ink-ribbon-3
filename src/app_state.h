@@ -81,6 +81,7 @@ typedef struct IrQuickSwitchState {
 typedef struct AppState {
   IrMode mode;
   bool debug_open;
+  bool custom_map_mode;
 
   bool map_loaded;
   bool map_modified;
