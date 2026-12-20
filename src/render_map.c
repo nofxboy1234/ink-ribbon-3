@@ -11,6 +11,7 @@
 #include "sokol_fontstash.h"
 
 #include "camera.h"
+#include "custom_stairs.h"
 #include "item_atlas.h"
 #include "items.h"
 #include "math2d.h"
@@ -180,6 +181,16 @@ static void str_append_int(char* dst, size_t* len, size_t cap, int value) {
 
 static IrRgba rgba_alpha(IrRgba c, uint8_t alpha) {
   const IrRgba out = { c.r, c.g, c.b, alpha };
+  return out;
+}
+
+static IrRgba rgba_scale_rgb(IrRgba c, float factor) {
+  const IrRgba out = {
+    (uint8_t)ir_clampf((float)c.r * factor + 0.5f, 0.0f, 255.0f),
+    (uint8_t)ir_clampf((float)c.g * factor + 0.5f, 0.0f, 255.0f),
+    (uint8_t)ir_clampf((float)c.b * factor + 0.5f, 0.0f, 255.0f),
+    c.a
+  };
   return out;
 }
 
@@ -1781,9 +1792,9 @@ static void emit_route_text(const MapStroke* stroke, const AppState* state,
 /* Item icons stay constant screen size across all zoom levels (RE9 behavior). */
 static float map_item_icon_px(const AppState* state, const IrCamera* camera) {
   if (state != NULL && state->custom_map_mode) {
-    return 1.8f * 28.0f * map_vh_scale(camera);
+    return 1.8f * 23.8f * map_vh_scale(camera);
   }
-  return 28.0f * map_vh_scale(camera);
+  return 23.8f * map_vh_scale(camera);
 }
 
 /* Trigger item hover as soon as ANY part of the cursor circle touches the item icon
@@ -2552,6 +2563,133 @@ static void emit_aim_reticle(const MapStroke* stroke, const AppState* state) {
   sgl_pop_pipeline();
 }
 
+/* ---------------------------------------------------------------------------
+   Procedural custom-map geometry cache.
+   The custom map replaces the original RE9 floor/line textures with cached
+   Sokol geometry derived from the collision walls, navmesh and RE9 section
+   sensor polygons:
+     - room fills: navmesh triangles clipped exactly against ear-clipped
+       concave section polygons and split at doors so locked rooms never leak;
+     - inner/outer double walls: map->walls (inner face) plus an outward
+       companion line at the RE9 1.0u/1.0u/1.0u spacing, owned per section;
+     - visual stairs: hand-measured world-space flights from custom_stairs.h.
+   Everything is rebuilt once per loaded IrMap* and tagged with its owning
+   IR_RE9_SECTIONS[] index so the normal progressive-reveal animation applies.
+   --------------------------------------------------------------------------- */
+#define IR_CUSTOM_OUTER_OFFSET        2.0f
+#define IR_CUSTOM_INNER_SHIFT         0.5f
+#define IR_CUSTOM_OUTER_JOIN_EPS      0.25f
+#define IR_CUSTOM_OUTER_MITER_LIMIT   2.5f
+#define IR_CUSTOM_OUTER_JAMB_MAX_LEN  2.1f
+#define IR_CUSTOM_FILL_MAX_TRIS       16384u
+#define IR_CUSTOM_POLY_MAX_VERTS      24u
+#define IR_CUSTOM_FILL_MAX_PIECES     32
+
+typedef struct CustomSectionEar {
+  float ax;
+  float ay;
+  float bx;
+  float by;
+  float cx;
+  float cy;
+} CustomSectionEar;
+
+typedef struct CustomFillTri {
+  float ax;
+  float ay;
+  float bx;
+  float by;
+  float cx;
+  float cy;
+} CustomFillTri;
+
+typedef struct CustomFillPoly {
+  float xs[IR_CUSTOM_POLY_MAX_VERTS];
+  float ys[IR_CUSTOM_POLY_MAX_VERTS];
+  int n;
+} CustomFillPoly;
+
+typedef struct CustomWallMeta {
+  uint8_t valid;
+  uint8_t floor_id;
+  uint8_t section_id;
+  uint8_t has_outer;
+  uint8_t jamb0;
+  uint8_t jamb1;
+  uint8_t pad[2];
+  float nx;
+  float ny;
+  float outer_shift;
+  float ix0;
+  float iy0;
+  float ix1;
+  float iy1;
+} CustomWallMeta;
+
+typedef struct CustomOuterWall {
+  uint8_t floor_id;
+  uint8_t jamb0;
+  uint8_t jamb1;
+  uint8_t section_id;
+  uint32_t parent_index;
+  float x0;
+  float y0;
+  float x1;
+  float y1;
+  float nx;
+  float ny;
+} CustomOuterWall;
+
+typedef struct CustomDoorOwner {
+  int16_t pos_sec;
+  int16_t neg_sec;
+} CustomDoorOwner;
+
+typedef struct CustomHalfplane {
+  float nx;
+  float ny;
+  float c;
+  float x0;
+  float y0;
+  float tx;
+  float ty;
+  float len;
+  int16_t other_sec;
+} CustomHalfplane;
+
+typedef struct CustomNavTriBBox {
+  float min_x;
+  float min_y;
+  float max_x;
+  float max_y;
+} CustomNavTriBBox;
+
+static CustomSectionEar
+    g_section_ears[IR_RE9_SECTION_COUNT][IR_RE9_SECTION_MAX_VERTS];
+static uint8_t g_section_ear_count[IR_RE9_SECTION_COUNT];
+static CustomFillTri g_fill_tris[IR_CUSTOM_FILL_MAX_TRIS];
+static uint32_t g_fill_start[IR_RE9_SECTION_COUNT];
+static uint32_t g_fill_count[IR_RE9_SECTION_COUNT];
+static CustomWallMeta g_wall_meta[IR_MAX_WALLS];
+static CustomOuterWall g_outer_walls[IR_MAX_WALLS];
+static uint32_t g_outer_wall_count = 0u;
+static CustomDoorOwner g_door_owner[IR_MAX_DOORS];
+static CustomHalfplane g_build_door_clips[IR_MAX_DOORS];
+static CustomNavTriBBox g_nav_tri_bbox[IR_MAX_NAV_TRIS];
+
+static bool g_custom_cache_valid = false;
+static const IrMap* g_custom_cache_map = NULL;
+static const IrWall* g_custom_cache_walls = NULL;
+static uint32_t g_custom_cache_wall_count = 0u;
+static const IrDoor* g_custom_cache_doors = NULL;
+static uint32_t g_custom_cache_door_count = 0u;
+static const IrShutter* g_custom_cache_shutters = NULL;
+static uint32_t g_custom_cache_shutter_count = 0u;
+static const IrNavVert* g_custom_cache_verts = NULL;
+static uint32_t g_custom_cache_vert_count = 0u;
+static const IrNavTri* g_custom_cache_tris = NULL;
+static uint32_t g_custom_cache_tri_count = 0u;
+
 static bool custom_point_in_section_poly(const IrRe9MapSectionDef* sec,
                                          float px, float py) {
   const uint32_t n = sec->poly_count;
@@ -2614,210 +2752,1507 @@ static float custom_point_section_dist2(const IrRe9MapSectionDef* sec,
   return best;
 }
 
-/* Resolve a point's reveal status with a nearest-section fallback so triangles,
-   walls, and stairs that sit within polygon-boundary tolerance of a revealed
-   section never vanish. */
-static IrMapSectionStatus custom_floor_point_status(const MapStroke* stroke,
-                                                    uint32_t floor_id,
-                                                    float wx, float wy,
-                                                    float margin) {
-  if (stroke_reveal_bypass(stroke)) {
-    return IR_MAP_SEC_ENTERED;
+static bool custom_nav_point_walkable(const IrMap* map, uint32_t floor_id,
+                                      float px, float py) {
+  if (map == NULL || floor_id >= map->floor_count ||
+      map->nav_tris == NULL || map->nav_verts == NULL) {
+    return false;
   }
-  IrMapSectionStatus st =
-      stroke_point_reveal_status(stroke, floor_id, wx, wy, margin);
-  if (st != IR_MAP_SEC_LOCKED) {
-    return st;
-  }
-  if (stroke->app == NULL) {
-    return IR_MAP_SEC_LOCKED;
-  }
-  const IrMapRevealState* rev = &stroke->app->map_reveal;
-  bool found = false;
-  uint32_t best_idx = 0u;
-  float best_d2 = 1e30f;
-  for (uint32_t i = 0u; i < IR_RE9_SECTION_COUNT; ++i) {
-    const IrRe9MapSectionDef* sec = map_reveal_get_section(i);
-    if (sec == NULL || sec->floor_id != floor_id) {
-      continue;
+  const IrFloor* floor = &map->floors[floor_id];
+  for (uint32_t i = 0u; i < floor->nav_tri_count; ++i) {
+    const uint32_t ti = floor->first_nav_tri + i;
+    if (ti >= map->nav_tri_count || ti >= IR_MAX_NAV_TRIS) {
+      break;
     }
-    const float d2 = custom_point_section_dist2(sec, wx, wy);
-    if (!found || d2 < best_d2) {
-      found = true;
-      best_d2 = d2;
-      best_idx = i;
-    }
-  }
-  if (!found) {
-    return IR_MAP_SEC_LOCKED;
-  }
-  return map_reveal_section_status(rev, best_idx);
-}
-
-static IrMapSectionStatus custom_triangle_status(const MapStroke* stroke,
-                                                 const IrNavTri* tri,
-                                                 uint32_t floor_id) {
-  if (stroke_reveal_bypass(stroke)) {
-    return IR_MAP_SEC_ENTERED;
-  }
-  const IrMap* map = stroke->map;
-  const IrNavVert* a = &map->nav_verts[tri->v[0]];
-  const IrNavVert* b = &map->nav_verts[tri->v[1]];
-  const IrNavVert* c = &map->nav_verts[tri->v[2]];
-  const float cx = (a->x + b->x + c->x) / 3.0f;
-  const float cy = (a->y + b->y + c->y) / 3.0f;
-  return custom_floor_point_status(stroke, floor_id, cx, cy, 0.0f);
-}
-
-static void emit_custom_room_fills(const MapStroke* stroke, uint32_t floor_id) {
-  const IrMap* map = stroke->map;
-  for (uint32_t ti = 0u; ti < map->nav_tri_count; ++ti) {
     const IrNavTri* tri = &map->nav_tris[ti];
     if (tri->floor_id != floor_id) {
       continue;
     }
-    const IrMapSectionStatus st = custom_triangle_status(stroke, tri, floor_id);
-    if (st == IR_MAP_SEC_LOCKED) {
+    const CustomNavTriBBox* bb = &g_nav_tri_bbox[ti];
+    if (px < bb->min_x || px > bb->max_x ||
+        py < bb->min_y || py > bb->max_y) {
       continue;
     }
-    const IrRgba col = (st == IR_MAP_SEC_ENTERED)
-                           ? IR_COLOR_CUSTOM_ROOM_FILL
-                           : IR_COLOR_CUSTOM_ROOM_MAPPED;
     const IrNavVert* a = &map->nav_verts[tri->v[0]];
     const IrNavVert* b = &map->nav_verts[tri->v[1]];
     const IrNavVert* c = &map->nav_verts[tri->v[2]];
-    float ax = 0.0f;
-    float ay = 0.0f;
-    float bx = 0.0f;
-    float by = 0.0f;
-    float cx = 0.0f;
-    float cy = 0.0f;
-    camera_world_to_screen(stroke->camera, a->x, a->y, &ax, &ay);
-    camera_world_to_screen(stroke->camera, b->x, b->y, &bx, &by);
-    camera_world_to_screen(stroke->camera, c->x, c->y, &cx, &cy);
-    emit_screen_triangle(ax, ay, bx, by, cx, cy, col);
+    const float d1 = (b->x - a->x) * (py - a->y) -
+                     (b->y - a->y) * (px - a->x);
+    const float d2 = (c->x - b->x) * (py - b->y) -
+                     (c->y - b->y) * (px - b->x);
+    const float d3 = (a->x - c->x) * (py - c->y) -
+                     (a->y - c->y) * (px - c->x);
+    const bool neg = d1 < -1.0e-4f || d2 < -1.0e-4f || d3 < -1.0e-4f;
+    const bool pos = d1 > 1.0e-4f || d2 > 1.0e-4f || d3 > 1.0e-4f;
+    if (!(neg && pos)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+static bool custom_section_reveal(const MapStroke* stroke, uint32_t sec_id,
+                                  float* u_a, float* e_a) {
+  if (u_a != NULL) {
+    *u_a = 1.0f;
+  }
+  if (e_a != NULL) {
+    *e_a = 1.0f;
+  }
+  if (sec_id >= IR_RE9_SECTION_COUNT) {
+    return false;
+  }
+  if (stroke_reveal_bypass(stroke)) {
+    return true;
+  }
+  const IrMapRevealState* rev =
+      stroke->app != NULL ? &stroke->app->map_reveal : NULL;
+  if (map_reveal_section_status(rev, sec_id) == IR_MAP_SEC_LOCKED) {
+    return false;
+  }
+  if (u_a != NULL) {
+    *u_a = rev != NULL ? rev->unlock_alpha[sec_id] : 1.0f;
+  }
+  if (e_a != NULL) {
+    *e_a = rev != NULL ? rev->enter_alpha[sec_id] : 1.0f;
+  }
+  return true;
+}
+
+static float custom_cross3(float ax, float ay, float bx, float by,
+                           float cx, float cy) {
+  return (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+}
+
+static bool custom_point_in_triangle_ccw(float px, float py, float ax,
+                                         float ay, float bx, float by,
+                                         float cx, float cy) {
+  const float d1 = custom_cross3(ax, ay, bx, by, px, py);
+  const float d2 = custom_cross3(bx, by, cx, cy, px, py);
+  const float d3 = custom_cross3(cx, cy, ax, ay, px, py);
+  return d1 >= -1e-6f && d2 >= -1e-6f && d3 >= -1e-6f;
+}
+
+static int custom_ear_clip_section(const IrRe9MapSectionDef* sec,
+                                   CustomSectionEar* out, int max_out) {
+  float px[IR_RE9_SECTION_MAX_VERTS];
+  float py[IR_RE9_SECTION_MAX_VERTS];
+  int n = 0;
+  for (uint32_t i = 0u; i < sec->poly_count &&
+                       i < IR_RE9_SECTION_MAX_VERTS; ++i) {
+    const float x = sec->poly_x[i];
+    const float y = sec->poly_y[i];
+    if (n > 0) {
+      const float dx = x - px[n - 1];
+      const float dy = y - py[n - 1];
+      if (dx * dx + dy * dy < 1e-8f) {
+        continue;
+      }
+    }
+    px[n] = x;
+    py[n] = y;
+    n += 1;
+  }
+  if (n > 1) {
+    const float dx = px[n - 1] - px[0];
+    const float dy = py[n - 1] - py[0];
+    if (dx * dx + dy * dy < 1e-8f) {
+      n -= 1;
+    }
+  }
+  if (n < 3) {
+    return 0;
+  }
+  float area2 = 0.0f;
+  for (int i = 0; i < n; ++i) {
+    const int j = (i + 1) % n;
+    area2 += px[i] * py[j] - px[j] * py[i];
+  }
+  int order[IR_RE9_SECTION_MAX_VERTS];
+  for (int i = 0; i < n; ++i) {
+    order[i] = area2 >= 0.0f ? i : (n - 1 - i);
+  }
+  int m = n;
+  int count = 0;
+  int guard = 0;
+  while (m > 3 && guard < 64) {
+    bool found = false;
+    guard += 1;
+    for (int i = 0; i < m; ++i) {
+      const int ia = order[(i + m - 1) % m];
+      const int ib = order[i];
+      const int ic = order[(i + 1) % m];
+      const float ax = px[ia];
+      const float ay = py[ia];
+      const float bx = px[ib];
+      const float by = py[ib];
+      const float cx = px[ic];
+      const float cy = py[ic];
+      if (custom_cross3(ax, ay, bx, by, cx, cy) <= 1e-6f) {
+        continue;
+      }
+      bool contains = false;
+      for (int j = 0; j < m; ++j) {
+        const int jj = order[j];
+        if (jj == ia || jj == ib || jj == ic) {
+          continue;
+        }
+        if (custom_point_in_triangle_ccw(px[jj], py[jj], ax, ay, bx, by,
+                                         cx, cy)) {
+          contains = true;
+          break;
+        }
+      }
+      if (contains) {
+        continue;
+      }
+      if (count < max_out) {
+        out[count].ax = ax;
+        out[count].ay = ay;
+        out[count].bx = bx;
+        out[count].by = by;
+        out[count].cx = cx;
+        out[count].cy = cy;
+        count += 1;
+      }
+      for (int k = i; k + 1 < m; ++k) {
+        order[k] = order[k + 1];
+      }
+      m -= 1;
+      found = true;
+      break;
+    }
+    if (!found) {
+      for (int i = 1; i + 1 < m && count < max_out; ++i) {
+        const int ia = order[0];
+        const int ib = order[i];
+        const int ic = order[i + 1];
+        out[count].ax = px[ia];
+        out[count].ay = py[ia];
+        out[count].bx = px[ib];
+        out[count].by = py[ib];
+        out[count].cx = px[ic];
+        out[count].cy = py[ic];
+        count += 1;
+      }
+      return count;
+    }
+  }
+  if (m == 3 && count < max_out) {
+    const int ia = order[0];
+    const int ib = order[1];
+    const int ic = order[2];
+    out[count].ax = px[ia];
+    out[count].ay = py[ia];
+    out[count].bx = px[ib];
+    out[count].by = py[ib];
+    out[count].cx = px[ic];
+    out[count].cy = py[ic];
+    count += 1;
+  }
+  return count;
+}
+
+static int custom_clip_halfplane(float* xs, float* ys, int n,
+                                 float nx, float ny, float c) {
+  if (n <= 0) {
+    return 0;
+  }
+  float tx[IR_CUSTOM_POLY_MAX_VERTS];
+  float ty[IR_CUSTOM_POLY_MAX_VERTS];
+  int m = 0;
+  for (int i = 0; i < n; ++i) {
+    const int j = (i + 1) % n;
+    const float px = xs[i];
+    const float py = ys[i];
+    const float qx = xs[j];
+    const float qy = ys[j];
+    const float vp = nx * px + ny * py + c;
+    const float vq = nx * qx + ny * qy + c;
+    const bool pin = vp >= -1e-5f;
+    const bool qin = vq >= -1e-5f;
+    if (pin && m < (int)IR_CUSTOM_POLY_MAX_VERTS) {
+      const bool dup = m > 0 &&
+                       (tx[m - 1] - px) * (tx[m - 1] - px) +
+                               (ty[m - 1] - py) * (ty[m - 1] - py) <
+                           1e-10f;
+      if (!dup) {
+        tx[m] = px;
+        ty[m] = py;
+        m += 1;
+      }
+    }
+    if (pin != qin) {
+      const float denom = vp - vq;
+      if (fabsf(denom) > 1e-9f &&
+          m < (int)IR_CUSTOM_POLY_MAX_VERTS) {
+        const float t = vp / denom;
+        const float ix = px + (qx - px) * t;
+        const float iy = py + (qy - py) * t;
+        const bool dup = m > 0 &&
+                         (tx[m - 1] - ix) * (tx[m - 1] - ix) +
+                                 (ty[m - 1] - iy) * (ty[m - 1] - iy) <
+                             1e-10f;
+        if (!dup) {
+          tx[m] = ix;
+          ty[m] = iy;
+          m += 1;
+        }
+      }
+    }
+  }
+  if (m > 1) {
+    const float dx = tx[m - 1] - tx[0];
+    const float dy = ty[m - 1] - ty[0];
+    if (dx * dx + dy * dy < 1e-10f) {
+      m -= 1;
+    }
+  }
+  for (int i = 0; i < m; ++i) {
+    xs[i] = tx[i];
+    ys[i] = ty[i];
+  }
+  return m;
+}
+
+static float custom_polygon_area(const float* xs, const float* ys, int n) {
+  if (n < 3) {
+    return 0.0f;
+  }
+  float a = 0.0f;
+  for (int i = 0; i < n; ++i) {
+    const int j = (i + 1) % n;
+    a += xs[i] * ys[j] - xs[j] * ys[i];
+  }
+  return fabsf(a) * 0.5f;
+}
+
+static void custom_fill_poly_append(CustomFillPoly* out, int* count,
+                                    int max_count, const float* xs,
+                                    const float* ys, int n) {
+  if (n < 3 || *count >= max_count ||
+      custom_polygon_area(xs, ys, n) < 1e-4f) {
+    return;
+  }
+  CustomFillPoly* poly = &out[*count];
+  for (int i = 0; i < n; ++i) {
+    poly->xs[i] = xs[i];
+    poly->ys[i] = ys[i];
+  }
+  poly->n = n;
+  *count += 1;
+}
+
+static float custom_door_section_extent(const IrRe9MapSectionDef* sec,
+                                        float mx, float my, float nx, float ny,
+                                        float sign) {
+  bool started = false;
+  float length = 0.0f;
+  float gap = 0.0f;
+  for (int i = 1; i <= 160; ++i) {
+    const float d = 0.5f * (float)i;
+    if (!started && d > 8.0f) {
+      return 0.0f;
+    }
+    const bool inside = custom_point_in_section_poly(
+        sec, mx + nx * sign * d, my + ny * sign * d);
+    if (inside) {
+      started = true;
+      length = d;
+      gap = 0.0f;
+    } else if (started) {
+      gap += 0.5f;
+      if (gap > 1.5f) {
+        break;
+      }
+    }
+  }
+  return started ? length : 0.0f;
+}
+
+static void custom_build_door_owners(const IrMap* map) {
+  const uint32_t doors = map->door_count < IR_MAX_DOORS
+                             ? map->door_count
+                             : IR_MAX_DOORS;
+  for (uint32_t di = 0u; di < IR_MAX_DOORS; ++di) {
+    g_door_owner[di].pos_sec = -1;
+    g_door_owner[di].neg_sec = -1;
+  }
+  for (uint32_t di = 0u; di < doors; ++di) {
+    const IrDoor* door = &map->doors[di];
+    const uint32_t fl = door->floor_id;
+    const float mx = (door->x0 + door->x1) * 0.5f;
+    const float my = (door->y0 + door->y1) * 0.5f;
+    float nx = door->nx;
+    float ny = door->ny;
+    const float nlen = sqrtf(nx * nx + ny * ny);
+    if (nlen <= 1e-6f) {
+      continue;
+    }
+    nx /= nlen;
+    ny /= nlen;
+    int best_pos = -1;
+    int best_neg = -1;
+    float best_pos_len = 2.0f;
+    float best_neg_len = 2.0f;
+    for (uint32_t si = 0u; si < IR_RE9_SECTION_COUNT; ++si) {
+      const IrRe9MapSectionDef* sec = &IR_RE9_SECTIONS[si];
+      if (sec->floor_id != fl) {
+        continue;
+      }
+      if (mx < sec->min_x - 90.0f || mx > sec->max_x + 90.0f ||
+          my < sec->min_y - 90.0f || my > sec->max_y + 90.0f) {
+        continue;
+      }
+      const float ep = custom_door_section_extent(sec, mx, my, nx, ny, 1.0f);
+      const float en = custom_door_section_extent(sec, mx, my, nx, ny, -1.0f);
+      if (ep > best_pos_len) {
+        best_pos_len = ep;
+        best_pos = (int)si;
+      }
+      if (en > best_neg_len) {
+        best_neg_len = en;
+        best_neg = (int)si;
+      }
+    }
+    g_door_owner[di].pos_sec = (int16_t)best_pos;
+    g_door_owner[di].neg_sec = (int16_t)best_neg;
   }
 }
 
-static void emit_custom_straight_stair_treads(const MapStroke* stroke,
-                                              const IrStair* st) {
-  const IrVec2 q0 = ir_v2(st->quad_x[0], st->quad_y[0]);
-  const IrVec2 q1 = ir_v2(st->quad_x[1], st->quad_y[1]);
-  const IrVec2 q2 = ir_v2(st->quad_x[2], st->quad_y[2]);
-  const IrVec2 q3 = ir_v2(st->quad_x[3], st->quad_y[3]);
-  const float tread = ir_maxf(1.05f, stroke->stair_tread_px * 0.82f);
-  int n = (int)st->tread_count;
-  if (n < 1) {
-    n = 1;
+static void custom_build_fills(const IrMap* map) {
+  for (uint32_t si = 0u; si < IR_RE9_SECTION_COUNT; ++si) {
+    g_fill_start[si] = 0u;
+    g_fill_count[si] = 0u;
   }
-  for (int k = 0; k < n; ++k) {
-    const float t = (float)(k + 1) / (float)(n + 1);
-    const IrVec2 a =
-        ir_v2_add(q0, ir_v2_scale(ir_v2_sub(q3, q0), t));
-    const IrVec2 b =
-        ir_v2_add(q1, ir_v2_scale(ir_v2_sub(q2, q1), t));
-    emit_world_segment(stroke, a.x, a.y, b.x, b.y, tread, tread * 0.5f,
-                       IR_COLOR_CUSTOM_STAIR_TREAD);
+  uint32_t total = 0u;
+  const uint32_t doors = map->door_count < IR_MAX_DOORS
+                             ? map->door_count
+                             : IR_MAX_DOORS;
+  for (uint32_t si = 0u; si < IR_RE9_SECTION_COUNT; ++si) {
+    const IrRe9MapSectionDef* sec = &IR_RE9_SECTIONS[si];
+    if (sec->floor_id >= map->floor_count) {
+      continue;
+    }
+    g_fill_start[si] = total;
+    uint32_t clip_count = 0u;
+    for (uint32_t di = 0u; di < doors; ++di) {
+      const IrDoor* door = &map->doors[di];
+      if (door->floor_id != sec->floor_id) {
+        continue;
+      }
+      const int16_t pos = g_door_owner[di].pos_sec;
+      const int16_t neg = g_door_owner[di].neg_sec;
+      bool clip = false;
+      bool keep_pos = false;
+      if (pos == (int16_t)si && neg != (int16_t)si) {
+        clip = true;
+        keep_pos = true;
+      } else if (neg == (int16_t)si && pos != (int16_t)si) {
+        clip = true;
+        keep_pos = false;
+      }
+      if (!clip || clip_count >= IR_MAX_DOORS) {
+        continue;
+      }
+      float nx = door->nx;
+      float ny = door->ny;
+      const float nlen = sqrtf(nx * nx + ny * ny);
+      if (nlen <= 1e-6f) {
+        continue;
+      }
+      nx /= nlen;
+      ny /= nlen;
+      const float mx = (door->x0 + door->x1) * 0.5f;
+      const float my = (door->y0 + door->y1) * 0.5f;
+      const float c = nx * mx + ny * my;
+      const float dx = door->x1 - door->x0;
+      const float dy = door->y1 - door->y0;
+      const float len = sqrtf(dx * dx + dy * dy);
+      const float tx = len > 1e-6f ? dx / len : 1.0f;
+      const float ty = len > 1e-6f ? dy / len : 0.0f;
+      CustomHalfplane* hp = &g_build_door_clips[clip_count++];
+      if (keep_pos) {
+        hp->nx = nx;
+        hp->ny = ny;
+        hp->c = -c;
+      } else {
+        hp->nx = -nx;
+        hp->ny = -ny;
+        hp->c = c;
+      }
+      hp->x0 = door->x0;
+      hp->y0 = door->y0;
+      hp->tx = tx;
+      hp->ty = ty;
+      hp->len = len;
+      hp->other_sec = keep_pos ? neg : pos;
+    }
+
+    const uint32_t ear_count = g_section_ear_count[si];
+    const uint32_t floors = map->floor_count;
+    if (sec->floor_id >= floors || map->nav_tris == NULL ||
+        map->nav_verts == NULL || ear_count == 0u) {
+      g_fill_count[si] = total - g_fill_start[si];
+      continue;
+    }
+    const uint32_t fl = sec->floor_id;
+    const IrFloor* floor = &map->floors[fl];
+    for (uint32_t k = 0u; k < floor->nav_tri_count; ++k) {
+      const uint32_t ti = floor->first_nav_tri + k;
+      if (ti >= map->nav_tri_count) {
+        break;
+      }
+      const IrNavTri* tri = &map->nav_tris[ti];
+      if (tri->floor_id != fl) {
+        continue;
+      }
+      const IrNavVert* va = &map->nav_verts[tri->v[0]];
+      const IrNavVert* vb = &map->nav_verts[tri->v[1]];
+      const IrNavVert* vc = &map->nav_verts[tri->v[2]];
+      const float tri_min_x =
+          ir_minf(va->x, ir_minf(vb->x, vc->x));
+      const float tri_max_x =
+          ir_maxf(va->x, ir_maxf(vb->x, vc->x));
+      const float tri_min_y =
+          ir_minf(va->y, ir_minf(vb->y, vc->y));
+      const float tri_max_y =
+          ir_maxf(va->y, ir_maxf(vb->y, vc->y));
+      const float tri_cx = (va->x + vb->x + vc->x) / 3.0f;
+      const float tri_cy = (va->y + vb->y + vc->y) / 3.0f;
+      if (tri_max_x < sec->min_x || tri_min_x > sec->max_x ||
+          tri_max_y < sec->min_y || tri_min_y > sec->max_y) {
+        continue;
+      }
+      for (uint32_t e = 0u; e < ear_count; ++e) {
+        const CustomSectionEar* ear = &g_section_ears[si][e];
+        float xs[IR_CUSTOM_POLY_MAX_VERTS];
+        float ys[IR_CUSTOM_POLY_MAX_VERTS];
+        xs[0] = va->x;
+        ys[0] = va->y;
+        xs[1] = vb->x;
+        ys[1] = vb->y;
+        xs[2] = vc->x;
+        ys[2] = vc->y;
+        int n = 3;
+        for (int edge = 0; edge < 3 && n >= 3; ++edge) {
+          float ax = ear->ax;
+          float ay = ear->ay;
+          float bx = ear->bx;
+          float by = ear->by;
+          if (edge == 1) {
+            ax = ear->bx;
+            ay = ear->by;
+            bx = ear->cx;
+            by = ear->cy;
+          } else if (edge == 2) {
+            ax = ear->cx;
+            ay = ear->cy;
+            bx = ear->ax;
+            by = ear->ay;
+          }
+          const float ex = bx - ax;
+          const float ey = by - ay;
+          const float hnx = -ey;
+          const float hny = ex;
+          const float hc = ey * ax - ex * ay;
+          n = custom_clip_halfplane(xs, ys, n, hnx, hny, hc);
+        }
+        if (n < 3 || custom_polygon_area(xs, ys, n) < 1e-4f) {
+          continue;
+        }
+        CustomFillPoly poly_buf_a[IR_CUSTOM_FILL_MAX_PIECES];
+        CustomFillPoly poly_buf_b[IR_CUSTOM_FILL_MAX_PIECES];
+        CustomFillPoly* polys = poly_buf_a;
+        CustomFillPoly* next_polys = poly_buf_b;
+        int poly_count = 0;
+        custom_fill_poly_append(polys, &poly_count,
+                                IR_CUSTOM_FILL_MAX_PIECES, xs, ys, n);
+        for (uint32_t ci = 0u; ci < clip_count && poly_count > 0; ++ci) {
+          const CustomHalfplane* hp = &g_build_door_clips[ci];
+          int next_count = 0;
+          const float t0 = hp->tx * hp->x0 + hp->ty * hp->y0;
+          for (int pi = 0; pi < poly_count; ++pi) {
+            const CustomFillPoly* poly = &polys[pi];
+            float t_min = 1e30f;
+            float t_max = -1e30f;
+            float d_min = 1e30f;
+            float d_max = -1e30f;
+            for (int vi = 0; vi < poly->n; ++vi) {
+              const float t = hp->tx * poly->xs[vi] +
+                              hp->ty * poly->ys[vi] - t0;
+              const float d = hp->nx * poly->xs[vi] +
+                              hp->ny * poly->ys[vi] + hp->c;
+              if (t < t_min) {
+                t_min = t;
+              }
+              if (t > t_max) {
+                t_max = t;
+              }
+              if (d < d_min) {
+                d_min = d;
+              }
+              if (d > d_max) {
+                d_max = d;
+              }
+            }
+            const bool tangent_overlap =
+                t_max >= -2.0f && t_min <= hp->len + 2.0f;
+            const bool normal_relevant =
+                (d_min < -1e-4f && d_max > 1e-4f) ||
+                (d_max <= 1e-4f && d_min >= -12.0f);
+            if (!(tangent_overlap && normal_relevant)) {
+              bool owned_by_other = false;
+              if (d_max <= 1e-4f && hp->other_sec >= 0 && poly->n > 0) {
+                float pmx = 0.0f;
+                float pmy = 0.0f;
+                for (int vi = 0; vi < poly->n; ++vi) {
+                  pmx += poly->xs[vi];
+                  pmy += poly->ys[vi];
+                }
+                pmx /= (float)poly->n;
+                pmy /= (float)poly->n;
+                owned_by_other =
+                    custom_point_in_section_poly(
+                        &IR_RE9_SECTIONS[hp->other_sec], pmx, pmy) ||
+                    custom_point_in_section_poly(
+                        &IR_RE9_SECTIONS[hp->other_sec], tri_cx, tri_cy);
+              }
+              if (!owned_by_other && next_count < IR_CUSTOM_FILL_MAX_PIECES) {
+                next_polys[next_count++] = *poly;
+              }
+              continue;
+            }
+            float cx[IR_CUSTOM_POLY_MAX_VERTS];
+            float cy[IR_CUSTOM_POLY_MAX_VERTS];
+            /* Keep the correct side everywhere. */
+            memcpy(cx, poly->xs, (size_t)poly->n * sizeof(float));
+            memcpy(cy, poly->ys, (size_t)poly->n * sizeof(float));
+            int cn = custom_clip_halfplane(cx, cy, poly->n, hp->nx, hp->ny,
+                                           hp->c);
+            custom_fill_poly_append(next_polys, &next_count,
+                                    IR_CUSTOM_FILL_MAX_PIECES, cx, cy, cn);
+            /* Preserve wrong-side geometry outside the doorway span. */
+            memcpy(cx, poly->xs, (size_t)poly->n * sizeof(float));
+            memcpy(cy, poly->ys, (size_t)poly->n * sizeof(float));
+            cn = custom_clip_halfplane(cx, cy, poly->n, -hp->nx, -hp->ny,
+                                       -hp->c);
+            if (cn >= 3) {
+              float lx[IR_CUSTOM_POLY_MAX_VERTS];
+              float ly[IR_CUSTOM_POLY_MAX_VERTS];
+              memcpy(lx, cx, (size_t)cn * sizeof(float));
+              memcpy(ly, cy, (size_t)cn * sizeof(float));
+              int ln = custom_clip_halfplane(lx, ly, cn, -hp->tx, -hp->ty,
+                                             t0);
+              if (ln >= 3) {
+                float mx = 0.0f;
+                float my = 0.0f;
+                for (int k = 0; k < ln; ++k) {
+                  mx += lx[k];
+                  my += ly[k];
+                }
+                mx /= (float)ln;
+                my /= (float)ln;
+                if (hp->other_sec < 0 ||
+                    (!custom_point_in_section_poly(
+                         &IR_RE9_SECTIONS[hp->other_sec], mx, my) &&
+                     !custom_point_in_section_poly(
+                         &IR_RE9_SECTIONS[hp->other_sec], tri_cx, tri_cy))) {
+                  custom_fill_poly_append(next_polys, &next_count,
+                                          IR_CUSTOM_FILL_MAX_PIECES,
+                                          lx, ly, ln);
+                }
+              }
+              int rn = custom_clip_halfplane(cx, cy, cn, hp->tx, hp->ty,
+                                             -t0 - hp->len);
+              if (rn >= 3) {
+                float mx = 0.0f;
+                float my = 0.0f;
+                for (int k = 0; k < rn; ++k) {
+                  mx += cx[k];
+                  my += cy[k];
+                }
+                mx /= (float)rn;
+                my /= (float)rn;
+                if (hp->other_sec < 0 ||
+                    (!custom_point_in_section_poly(
+                         &IR_RE9_SECTIONS[hp->other_sec], mx, my) &&
+                     !custom_point_in_section_poly(
+                         &IR_RE9_SECTIONS[hp->other_sec], tri_cx, tri_cy))) {
+                  custom_fill_poly_append(next_polys, &next_count,
+                                          IR_CUSTOM_FILL_MAX_PIECES,
+                                          cx, cy, rn);
+                }
+              }
+            }
+          }
+          CustomFillPoly* swap = polys;
+          polys = next_polys;
+          next_polys = swap;
+          poly_count = next_count;
+        }
+        for (int pi = 0; pi < poly_count; ++pi) {
+          const CustomFillPoly* poly = &polys[pi];
+          for (int t = 1; t + 1 < poly->n; ++t) {
+            const float area = fabsf(custom_cross3(
+                poly->xs[0], poly->ys[0], poly->xs[t], poly->ys[t],
+                poly->xs[t + 1], poly->ys[t + 1])) * 0.5f;
+            if (area < 1e-5f) {
+              continue;
+            }
+            if (total >= IR_CUSTOM_FILL_MAX_TRIS) {
+              break;
+            }
+            CustomFillTri* out = &g_fill_tris[total++];
+            out->ax = poly->xs[0];
+            out->ay = poly->ys[0];
+            out->bx = poly->xs[t];
+            out->by = poly->ys[t];
+            out->cx = poly->xs[t + 1];
+            out->cy = poly->ys[t + 1];
+          }
+        }
+      }
+    }
+    g_fill_count[si] = total - g_fill_start[si];
   }
 }
 
-static void emit_custom_curved_stair_treads(const MapStroke* stroke,
-                                            const IrStair* st) {
-  const float cx = st->arc_cx;
-  const float cy = st->arc_cy;
-  const float ri = st->arc_inner_r;
-  const float ro = st->arc_outer_r;
-  const float a0 = st->arc_angle_start;
-  const float a1 = st->arc_angle_end;
-  const float tread = ir_maxf(1.05f, stroke->stair_tread_px * 0.82f);
-  int n = (int)st->tread_count;
-  if (n < 1) {
-    n = 1;
+static bool custom_wall_point_near_door_endpoint(const IrMap* map,
+                                                 uint32_t floor_id,
+                                                 float wx, float wy,
+                                                 float radius) {
+  const float r2 = radius * radius;
+  for (uint32_t i = 0u; i < map->door_count; ++i) {
+    const IrDoor* d = &map->doors[i];
+    if (d->floor_id != floor_id) {
+      continue;
+    }
+    float dx = wx - d->x0;
+    float dy = wy - d->y0;
+    if (dx * dx + dy * dy <= r2) {
+      return true;
+    }
+    dx = wx - d->x1;
+    dy = wy - d->y1;
+    if (dx * dx + dy * dy <= r2) {
+      return true;
+    }
   }
-  for (int k = 0; k < n; ++k) {
-    const float t = (float)(k + 1) / (float)(n + 1);
-    const float angle = a0 + (a1 - a0) * t;
-    const float ca = cosf(angle);
-    const float sa = sinf(angle);
-    emit_world_segment(stroke, cx + ri * ca, cy + ri * sa,
-                       cx + ro * ca, cy + ro * sa, tread, tread * 0.5f,
-                       IR_COLOR_CUSTOM_STAIR_TREAD);
+  return false;
+}
+
+static bool custom_wall_is_jamb_return(const IrMap* map, const IrWall* w,
+                                       float len) {
+  if (len > IR_CUSTOM_OUTER_JAMB_MAX_LEN) {
+    return false;
   }
+  return custom_wall_point_near_door_endpoint(map, w->floor_id,
+                                              w->x0, w->y0, 0.5f) ||
+         custom_wall_point_near_door_endpoint(map, w->floor_id,
+                                              w->x1, w->y1, 0.5f);
+}
+
+static bool custom_endpoint_at_linear_jamb(const IrMap* map,
+                                           const IrWall* w,
+                                           float px, float py) {
+  const float wdx = w->x1 - w->x0;
+  const float wdy = w->y1 - w->y0;
+  const float wlen = sqrtf(wdx * wdx + wdy * wdy);
+  if (wlen <= 1e-5f) {
+    return false;
+  }
+  const float ux = wdx / wlen;
+  const float uy = wdy / wlen;
+  for (uint32_t i = 0u; i < map->door_count; ++i) {
+    const IrDoor* d = &map->doors[i];
+    if (d->floor_id != w->floor_id) {
+      continue;
+    }
+    const float ddx = d->x1 - d->x0;
+    const float ddy = d->y1 - d->y0;
+    const float dlen = sqrtf(ddx * ddx + ddy * ddy);
+    if (dlen <= 1e-5f) {
+      continue;
+    }
+    const float dux = ddx / dlen;
+    const float duy = ddy / dlen;
+    if (fabsf(ux * dux + uy * duy) < 0.7f) {
+      continue;
+    }
+    const float ex[2] = { d->x0, d->x1 };
+    const float ey[2] = { d->y0, d->y1 };
+    for (int k = 0; k < 2; ++k) {
+      const float vx = px - ex[k];
+      const float vy = py - ey[k];
+      const float along = vx * dux + vy * duy;
+      const float perp = fabsf(vx * (-duy) + vy * dux);
+      if (fabsf(along) <= 0.75f && perp >= 0.05f && perp <= 3.2f) {
+        return true;
+      }
+    }
+  }
+  for (uint32_t i = 0u; i < map->shutter_count; ++i) {
+    const IrShutter* sh = &map->shutters[i];
+    if (sh->floor_id != w->floor_id) {
+      continue;
+    }
+    const float sdx = sh->x1 - sh->x0;
+    const float sdy = sh->y1 - sh->y0;
+    const float slen = sqrtf(sdx * sdx + sdy * sdy);
+    if (slen <= 1e-5f) {
+      continue;
+    }
+    const float sux = sdx / slen;
+    const float suy = sdy / slen;
+    if (fabsf(ux * sux + uy * suy) < 0.7f) {
+      continue;
+    }
+    const float ex[2] = { sh->x0, sh->x1 };
+    const float ey[2] = { sh->y0, sh->y1 };
+    for (int k = 0; k < 2; ++k) {
+      const float vx = px - ex[k];
+      const float vy = py - ey[k];
+      const float along = vx * sux + vy * suy;
+      const float perp = fabsf(vx * (-suy) + vy * sux);
+      if (fabsf(along) <= 1.0f && perp >= 0.05f && perp <= 3.2f) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+static float custom_section_inward_depth(const IrRe9MapSectionDef* sec,
+                                         float px, float py,
+                                         float ix, float iy) {
+  if (!custom_point_in_section_poly(sec, px, py)) {
+    return -1.0f;
+  }
+  float last = 0.0f;
+  float gap = 0.0f;
+  for (int k = 1; k <= 120; ++k) {
+    const float d = 0.5f * (float)k;
+    if (custom_point_in_section_poly(sec, px + ix * d, py + iy * d)) {
+      last = d;
+      gap = 0.0f;
+    } else {
+      gap += 0.5f;
+      if (gap > 2.0f) {
+        break;
+      }
+    }
+  }
+  return last;
+}
+
+static uint32_t custom_wall_section_owner(const IrWall* w, float mx, float my,
+                                          float ox, float oy) {
+  static const float kProbeDist[3] = { 1.2f, 0.6f, 0.0f };
+  for (int pi = 0; pi < 3; ++pi) {
+    const float px = mx - ox * kProbeDist[pi];
+    const float py = my - oy * kProbeDist[pi];
+    int best = -1;
+    float best_depth = -1.0f;
+    for (uint32_t si = 0u; si < IR_RE9_SECTION_COUNT; ++si) {
+      const IrRe9MapSectionDef* sec = &IR_RE9_SECTIONS[si];
+      if (sec->floor_id != w->floor_id) {
+        continue;
+      }
+      if (px < sec->min_x - 1e-3f || px > sec->max_x + 1e-3f ||
+          py < sec->min_y - 1e-3f || py > sec->max_y + 1e-3f) {
+        continue;
+      }
+      if (!custom_point_in_section_poly(sec, px, py)) {
+        continue;
+      }
+      const float depth =
+          custom_section_inward_depth(sec, px, py, -ox, -oy);
+      if (depth > best_depth + 1e-4f) {
+        best_depth = depth;
+        best = (int)si;
+      }
+    }
+    if (best >= 0) {
+      return (uint32_t)best;
+    }
+  }
+  int best = -1;
+  float best_d2 = 1e30f;
+  for (uint32_t si = 0u; si < IR_RE9_SECTION_COUNT; ++si) {
+    const IrRe9MapSectionDef* sec = &IR_RE9_SECTIONS[si];
+    if (sec->floor_id != w->floor_id) {
+      continue;
+    }
+    const float d2 = custom_point_section_dist2(sec, mx, my);
+    if (d2 < best_d2) {
+      best_d2 = d2;
+      best = (int)si;
+    }
+  }
+  return best >= 0 ? (uint32_t)best : IR_RE9_SECTION_COUNT;
+}
+
+static float custom_wall_outward_walk_distance(const IrMap* map,
+                                               const IrWall* w,
+                                               float ox, float oy) {
+  static const float kSampleT[3] = { 0.25f, 0.5f, 0.75f };
+  const float dx = w->x1 - w->x0;
+  const float dy = w->y1 - w->y0;
+  float best = 100.0f;
+  for (int k = 0; k < 3; ++k) {
+    const float px = w->x0 + dx * kSampleT[k];
+    const float py = w->y0 + dy * kSampleT[k];
+    for (int j = 1; j <= 24; ++j) {
+      const float d = 0.25f * (float)j;
+      if (d >= best) {
+        break;
+      }
+      if (custom_nav_point_walkable(map, w->floor_id,
+                                    px + ox * d, py + oy * d)) {
+        best = d;
+        break;
+      }
+    }
+  }
+  return best;
+}
+
+static float custom_wall_opposing_distance(const IrMap* map, uint32_t self_index,
+                                           const IrWall* w, float ux, float uy,
+                                           float ox, float oy) {
+  const float len = sqrtf((w->x1 - w->x0) * (w->x1 - w->x0) +
+                          (w->y1 - w->y0) * (w->y1 - w->y0));
+  float best = 100.0f;
+  const uint32_t count = map->wall_count < IR_MAX_WALLS
+                             ? map->wall_count
+                             : IR_MAX_WALLS;
+  for (uint32_t j = 0u; j < count; ++j) {
+    if (j == self_index) {
+      continue;
+    }
+    const IrWall* other = &map->walls[j];
+    if (other->floor_id != w->floor_id ||
+        other->wall_kind != IR_WALL_OUTLINE) {
+      continue;
+    }
+    const CustomWallMeta* om = &g_wall_meta[j];
+    if (om->valid == 0u) {
+      continue;
+    }
+    const float odx = other->x1 - other->x0;
+    const float ody = other->y1 - other->y0;
+    const float olen = sqrtf(odx * odx + ody * ody);
+    if (olen < 0.5f || custom_wall_is_jamb_return(map, other, olen)) {
+      continue;
+    }
+    const float oux = odx / olen;
+    const float ouy = ody / olen;
+    if (fabsf(ux * oux + uy * ouy) < 0.85f) {
+      continue;
+    }
+    if (ox * om->nx + oy * om->ny > -0.5f) {
+      continue;
+    }
+    const float t0 = (other->x0 - w->x0) * ux +
+                     (other->y0 - w->y0) * uy;
+    const float t1 = (other->x1 - w->x0) * ux +
+                     (other->y1 - w->y0) * uy;
+    const float overlap =
+        ir_minf(len, ir_maxf(t0, t1)) - ir_maxf(0.0f, ir_minf(t0, t1));
+    if (overlap <= 0.25f) {
+      continue;
+    }
+    const float mx = (other->x0 + other->x1) * 0.5f;
+    const float my = (other->y0 + other->y1) * 0.5f;
+    const float perp = (mx - w->x0) * ox + (my - w->y0) * oy;
+    if (perp > 0.15f && perp <= 8.0f && perp < best) {
+      best = perp;
+    }
+  }
+  return best;
+}
+
+static bool custom_miter_join_point(float px, float py,
+                                    float d1, float n1x, float n1y,
+                                    float u1x, float u1y,
+                                    float d2, float n2x, float n2y,
+                                    float u2x, float u2y,
+                                    float* out_x, float* out_y) {
+  const float denom = u1x * u2y - u1y * u2x;
+  if (fabsf(denom) < 0.05f) {
+    return false;
+  }
+  const float vx = d1 * n1x - d2 * n2x;
+  const float vy = d1 * n1y - d2 * n2y;
+  const float t = -(vx * u2y - vy * u2x) / denom;
+  const float qx = px + d1 * n1x + t * u1x;
+  const float qy = py + d1 * n1y + t * u1y;
+  const float limit = ir_maxf(d1, d2) * IR_CUSTOM_OUTER_MITER_LIMIT;
+  const float dx = qx - px;
+  const float dy = qy - py;
+  if (dx * dx + dy * dy > limit * limit) {
+    return false;
+  }
+  *out_x = qx;
+  *out_y = qy;
+  return true;
+}
+
+static void custom_build_walls(const IrMap* map) {
+  const uint32_t wall_count = map->wall_count < IR_MAX_WALLS
+                                  ? map->wall_count
+                                  : IR_MAX_WALLS;
+  for (uint32_t i = 0u; i < IR_MAX_WALLS; ++i) {
+    g_wall_meta[i].valid = 0u;
+  }
+  g_outer_wall_count = 0u;
+
+  /* Pass 1: interior/outward side and section ownership for every wall. */
+  for (uint32_t i = 0u; i < wall_count; ++i) {
+    const IrWall* w = &map->walls[i];
+    if (w->wall_kind != IR_WALL_OUTLINE) {
+      continue;
+    }
+    const float dx = w->x1 - w->x0;
+    const float dy = w->y1 - w->y0;
+    const float len = sqrtf(dx * dx + dy * dy);
+    if (len < 0.25f) {
+      continue;
+    }
+    const float ux = dx / len;
+    const float uy = dy / len;
+    const float nx = -uy;
+    const float ny = ux;
+    static const float kSampleT[3] = { 0.25f, 0.5f, 0.75f };
+    static const float kProbeD[3] = { 0.5f, 1.0f, 1.8f };
+    float left_score = 0.0f;
+    float right_score = 0.0f;
+    for (int k = 0; k < 3; ++k) {
+      const float px = w->x0 + dx * kSampleT[k];
+      const float py = w->y0 + dy * kSampleT[k];
+      for (int j = 0; j < 3; ++j) {
+        const float d = kProbeD[j];
+        const float weight = 1.0f / d;
+        if (custom_nav_point_walkable(map, w->floor_id,
+                                      px + nx * d, py + ny * d)) {
+          left_score += weight;
+        }
+        if (custom_nav_point_walkable(map, w->floor_id,
+                                      px - nx * d, py - ny * d)) {
+          right_score += weight;
+        }
+      }
+    }
+    float ox = -nx;
+    float oy = -ny;
+    if (right_score > left_score + 1e-4f) {
+      ox = nx;
+      oy = ny;
+    }
+    const float mx = (w->x0 + w->x1) * 0.5f;
+    const float my = (w->y0 + w->y1) * 0.5f;
+    const uint32_t sec = custom_wall_section_owner(w, mx, my, ox, oy);
+    if (sec >= IR_RE9_SECTION_COUNT) {
+      continue;
+    }
+    CustomWallMeta* meta = &g_wall_meta[i];
+    meta->valid = 1u;
+    meta->floor_id = w->floor_id;
+    meta->section_id = (uint8_t)sec;
+    meta->nx = ox;
+    meta->ny = oy;
+    meta->outer_shift = 0.0f;
+    meta->jamb0 = custom_endpoint_at_linear_jamb(map, w, w->x0, w->y0) ? 1u : 0u;
+    meta->jamb1 = custom_endpoint_at_linear_jamb(map, w, w->x1, w->y1) ? 1u : 0u;
+    meta->ix0 = w->x0 + ox * IR_CUSTOM_INNER_SHIFT;
+    meta->iy0 = w->y0 + oy * IR_CUSTOM_INNER_SHIFT;
+    meta->ix1 = w->x1 + ox * IR_CUSTOM_INNER_SHIFT;
+    meta->iy1 = w->y1 + oy * IR_CUSTOM_INNER_SHIFT;
+  }
+
+  /* Pass 2: outer companion lines with capped void/opposing-wall distance. */
+  for (uint32_t i = 0u; i < wall_count; ++i) {
+    CustomWallMeta* meta = &g_wall_meta[i];
+    if (meta->valid == 0u) {
+      continue;
+    }
+    const IrWall* w = &map->walls[i];
+    const float dx = w->x1 - w->x0;
+    const float dy = w->y1 - w->y0;
+    const float len = sqrtf(dx * dx + dy * dy);
+    if (custom_wall_is_jamb_return(map, w, len)) {
+      continue;
+    }
+    const float ux = dx / len;
+    const float uy = dy / len;
+    const float ox = meta->nx;
+    const float oy = meta->ny;
+    const float d_opp =
+        custom_wall_opposing_distance(map, i, w, ux, uy, ox, oy);
+    const bool has_opp = d_opp < 50.0f;
+    const float d_walk = custom_wall_outward_walk_distance(map, w, ox, oy);
+    const float d_void = has_opp && d_opp < d_walk ? d_opp : d_walk;
+    float outer_off = 0.0f;
+    bool has_outer = false;
+    if (d_void >= 2.4f && (!has_opp || d_opp >= 3.0f)) {
+      outer_off = IR_CUSTOM_OUTER_OFFSET;
+      has_outer = true;
+    } else if (has_opp && d_opp >= 1.6f) {
+      const float safe_off = ir_minf(d_opp * 0.5f, d_opp - 1.0f);
+      outer_off = ir_minf(IR_CUSTOM_OUTER_OFFSET, safe_off);
+      if (outer_off >= 0.8f) {
+        has_outer = true;
+      }
+    } else if (!has_opp && d_walk >= 1.6f) {
+      outer_off = ir_minf(IR_CUSTOM_OUTER_OFFSET, d_walk * 0.5f);
+      if (outer_off >= 0.8f) {
+        has_outer = true;
+      }
+    }
+    if (!has_outer || g_outer_wall_count >= IR_MAX_WALLS) {
+      continue;
+    }
+    const float outer_shift = IR_CUSTOM_INNER_SHIFT + outer_off;
+    meta->has_outer = 1u;
+    meta->outer_shift = outer_shift;
+    CustomOuterWall* out = &g_outer_walls[g_outer_wall_count++];
+    out->floor_id = w->floor_id;
+    out->jamb0 = meta->jamb0;
+    out->jamb1 = meta->jamb1;
+    out->section_id = meta->section_id;
+    out->parent_index = i;
+    out->x0 = w->x0 + ox * outer_shift;
+    out->y0 = w->y0 + oy * outer_shift;
+    out->x1 = w->x1 + ox * outer_shift;
+    out->y1 = w->y1 + oy * outer_shift;
+    out->nx = ox;
+    out->ny = oy;
+  }
+
+  /* Pass 3: miter consecutive inner-wall corners at the same vertex. */
+  for (uint32_t i = 0u; i < wall_count; ++i) {
+    CustomWallMeta* meta = &g_wall_meta[i];
+    if (meta->valid == 0u) {
+      continue;
+    }
+    const IrWall* w = &map->walls[i];
+    const float wdx = w->x1 - w->x0;
+    const float wdy = w->y1 - w->y0;
+    const float wlen = sqrtf(wdx * wdx + wdy * wdy);
+    if (wlen < 1e-5f) {
+      continue;
+    }
+    const float ux = wdx / wlen;
+    const float uy = wdy / wlen;
+    for (int side = 0; side < 2; ++side) {
+      const float px = side == 0 ? w->x0 : w->x1;
+      const float py = side == 0 ? w->y0 : w->y1;
+      const IrWall* match = NULL;
+      int matches = 0;
+      for (uint32_t j = 0u; j < wall_count; ++j) {
+        if (j == i || g_wall_meta[j].valid == 0u ||
+            g_wall_meta[j].floor_id != meta->floor_id) {
+          continue;
+        }
+        const IrWall* ow = &map->walls[j];
+        const bool m0 = fabsf(ow->x0 - px) <= IR_CUSTOM_OUTER_JOIN_EPS &&
+                        fabsf(ow->y0 - py) <= IR_CUSTOM_OUTER_JOIN_EPS;
+        const bool m1 = fabsf(ow->x1 - px) <= IR_CUSTOM_OUTER_JOIN_EPS &&
+                        fabsf(ow->y1 - py) <= IR_CUSTOM_OUTER_JOIN_EPS;
+        if (m0 || m1) {
+          match = ow;
+          matches += 1;
+        }
+      }
+      if (matches != 1 || match == NULL) {
+        continue;
+      }
+      const float odx = match->x1 - match->x0;
+      const float ody = match->y1 - match->y0;
+      const float olen = sqrtf(odx * odx + ody * ody);
+      if (olen < 1e-5f) {
+        continue;
+      }
+      float qx = 0.0f;
+      float qy = 0.0f;
+      if (!custom_miter_join_point(
+              px, py, IR_CUSTOM_INNER_SHIFT, meta->nx, meta->ny, ux, uy,
+              IR_CUSTOM_INNER_SHIFT, g_wall_meta[match - map->walls].nx,
+              g_wall_meta[match - map->walls].ny, odx / olen, ody / olen,
+              &qx, &qy)) {
+        continue;
+      }
+      if (side == 0) {
+        meta->ix0 = qx;
+        meta->iy0 = qy;
+      } else {
+        meta->ix1 = qx;
+        meta->iy1 = qy;
+      }
+    }
+  }
+
+  /* Pass 4: miter consecutive outer-wall corners at the same vertex. */
+  for (uint32_t i = 0u; i < g_outer_wall_count; ++i) {
+    CustomOuterWall* e = &g_outer_walls[i];
+    const IrWall* parent = &map->walls[e->parent_index];
+    const CustomWallMeta* pm = &g_wall_meta[e->parent_index];
+    const float pdx = parent->x1 - parent->x0;
+    const float pdy = parent->y1 - parent->y0;
+    const float plen = sqrtf(pdx * pdx + pdy * pdy);
+    if (plen < 1e-5f) {
+      continue;
+    }
+    const float pux = pdx / plen;
+    const float puy = pdy / plen;
+    for (int side = 0; side < 2; ++side) {
+      const float px = side == 0 ? parent->x0 : parent->x1;
+      const float py = side == 0 ? parent->y0 : parent->y1;
+      const CustomOuterWall* match = NULL;
+      int matches = 0;
+      for (uint32_t j = 0u; j < g_outer_wall_count; ++j) {
+        if (j == i) {
+          continue;
+        }
+        const CustomOuterWall* o = &g_outer_walls[j];
+        if (o->floor_id != e->floor_id) {
+          continue;
+        }
+        const IrWall* op = &map->walls[o->parent_index];
+        const bool m0 = fabsf(op->x0 - px) <= IR_CUSTOM_OUTER_JOIN_EPS &&
+                        fabsf(op->y0 - py) <= IR_CUSTOM_OUTER_JOIN_EPS;
+        const bool m1 = fabsf(op->x1 - px) <= IR_CUSTOM_OUTER_JOIN_EPS &&
+                        fabsf(op->y1 - py) <= IR_CUSTOM_OUTER_JOIN_EPS;
+        if (m0 || m1) {
+          match = o;
+          matches += 1;
+        }
+      }
+      if (matches != 1 || match == NULL) {
+        continue;
+      }
+      const IrWall* op = &map->walls[match->parent_index];
+      const float odx = op->x1 - op->x0;
+      const float ody = op->y1 - op->y0;
+      const float olen = sqrtf(odx * odx + ody * ody);
+      if (olen < 1e-5f) {
+        continue;
+      }
+      const CustomWallMeta* om2 = &g_wall_meta[match->parent_index];
+      float qx = 0.0f;
+      float qy = 0.0f;
+      if (!custom_miter_join_point(
+              px, py, pm->outer_shift, e->nx, e->ny, pux, puy,
+              om2->outer_shift, match->nx, match->ny,
+              odx / olen, ody / olen, &qx, &qy)) {
+        continue;
+      }
+      if (side == 0) {
+        e->x0 = qx;
+        e->y0 = qy;
+      } else {
+        e->x1 = qx;
+        e->y1 = qy;
+      }
+    }
+  }
+}
+
+static void custom_map_cache_rebuild(const IrMap* map) {
+  for (uint32_t i = 0u; i < map->nav_tri_count && i < IR_MAX_NAV_TRIS; ++i) {
+    const IrNavTri* tri = &map->nav_tris[i];
+    const IrNavVert* a = &map->nav_verts[tri->v[0]];
+    const IrNavVert* b = &map->nav_verts[tri->v[1]];
+    const IrNavVert* c = &map->nav_verts[tri->v[2]];
+    CustomNavTriBBox* bb = &g_nav_tri_bbox[i];
+    bb->min_x = ir_minf(a->x, ir_minf(b->x, c->x));
+    bb->max_x = ir_maxf(a->x, ir_maxf(b->x, c->x));
+    bb->min_y = ir_minf(a->y, ir_minf(b->y, c->y));
+    bb->max_y = ir_maxf(a->y, ir_maxf(b->y, c->y));
+  }
+  for (uint32_t si = 0u; si < IR_RE9_SECTION_COUNT; ++si) {
+    g_section_ear_count[si] = (uint8_t)custom_ear_clip_section(
+        &IR_RE9_SECTIONS[si], g_section_ears[si],
+        (int)IR_RE9_SECTION_MAX_VERTS);
+  }
+  custom_build_door_owners(map);
+  custom_build_fills(map);
+  custom_build_walls(map);
+}
+
+static void custom_map_cache_prepare(const IrMap* map) {
+  if (map == NULL) {
+    return;
+  }
+  const bool same =
+      g_custom_cache_valid &&
+      g_custom_cache_map == map &&
+      g_custom_cache_walls == map->walls &&
+      g_custom_cache_wall_count == map->wall_count &&
+      g_custom_cache_doors == map->doors &&
+      g_custom_cache_door_count == map->door_count &&
+      g_custom_cache_shutters == map->shutters &&
+      g_custom_cache_shutter_count == map->shutter_count &&
+      g_custom_cache_verts == map->nav_verts &&
+      g_custom_cache_vert_count == map->nav_vert_count &&
+      g_custom_cache_tris == map->nav_tris &&
+      g_custom_cache_tri_count == map->nav_tri_count;
+  if (same) {
+    return;
+  }
+  custom_map_cache_rebuild(map);
+  g_custom_cache_valid = true;
+  g_custom_cache_map = map;
+  g_custom_cache_walls = map->walls;
+  g_custom_cache_wall_count = map->wall_count;
+  g_custom_cache_doors = map->doors;
+  g_custom_cache_door_count = map->door_count;
+  g_custom_cache_shutters = map->shutters;
+  g_custom_cache_shutter_count = map->shutter_count;
+  g_custom_cache_verts = map->nav_verts;
+  g_custom_cache_vert_count = map->nav_vert_count;
+  g_custom_cache_tris = map->nav_tris;
+  g_custom_cache_tri_count = map->nav_tri_count;
+}
+
+static IrRgba rgba_lerp(IrRgba a, IrRgba b, float t) {
+  const float tt = ir_clampf(t, 0.0f, 1.0f);
+  const IrRgba out = {
+    (uint8_t)ir_clampf((float)a.r + ((float)b.r - (float)a.r) * tt + 0.5f,
+                       0.0f, 255.0f),
+    (uint8_t)ir_clampf((float)a.g + ((float)b.g - (float)a.g) * tt + 0.5f,
+                       0.0f, 255.0f),
+    (uint8_t)ir_clampf((float)a.b + ((float)b.b - (float)a.b) * tt + 0.5f,
+                       0.0f, 255.0f),
+    (uint8_t)ir_clampf((float)a.a + ((float)b.a - (float)a.a) * tt + 0.5f,
+                       0.0f, 255.0f)
+  };
+  return out;
+}
+
+static IrRgba rgba_from_packed(uint32_t v) {
+  const IrRgba out = {
+    (uint8_t)(v & 0xFFu),
+    (uint8_t)((v >> 8) & 0xFFu),
+    (uint8_t)((v >> 16) & 0xFFu),
+    (uint8_t)((v >> 24) & 0xFFu)
+  };
+  return out;
+}
+
+static IrRgba rgba_scale_alpha(IrRgba c, float factor) {
+  const IrRgba out = {
+    c.r, c.g, c.b,
+    (uint8_t)ir_clampf((float)c.a * factor + 0.5f, 0.0f, 255.0f)
+  };
+  return out;
+}
+
+static void emit_custom_room_fills(const MapStroke* stroke, uint32_t floor_id) {
+  for (uint32_t si = 0u; si < IR_RE9_SECTION_COUNT; ++si) {
+    const IrRe9MapSectionDef* sec = &IR_RE9_SECTIONS[si];
+    if (sec->floor_id != floor_id) {
+      continue;
+    }
+    float u_a = 1.0f;
+    float e_a = 1.0f;
+    if (!custom_section_reveal(stroke, si, &u_a, &e_a)) {
+      continue;
+    }
+    const uint32_t count = g_fill_count[si];
+    if (count == 0u) {
+      continue;
+    }
+    IrRgba col = rgba_lerp(IR_COLOR_CUSTOM_ROOM_MAPPED,
+                           IR_COLOR_CUSTOM_ROOM_FILL, e_a);
+    col = rgba_scale_alpha(col, u_a);
+    if (col.a == 0u) {
+      continue;
+    }
+    set_color(col);
+    const uint32_t start = g_fill_start[si];
+    for (uint32_t i = 0u; i < count; ++i) {
+      const CustomFillTri* tri = &g_fill_tris[start + i];
+      float ax = 0.0f;
+      float ay = 0.0f;
+      float bx = 0.0f;
+      float by = 0.0f;
+      float cx = 0.0f;
+      float cy = 0.0f;
+      camera_world_to_screen(stroke->camera, tri->ax, tri->ay, &ax, &ay);
+      camera_world_to_screen(stroke->camera, tri->bx, tri->by, &bx, &by);
+      camera_world_to_screen(stroke->camera, tri->cx, tri->cy, &cx, &cy);
+      sgl_v2f(ax, ay);
+      sgl_v2f(bx, by);
+      sgl_v2f(cx, cy);
+    }
+  }
+}
+
+static void emit_world_quad(const MapStroke* stroke,
+                            const float* wx, const float* wy, IrRgba color) {
+  float sx[4];
+  float sy[4];
+  for (int i = 0; i < 4; ++i) {
+    camera_world_to_screen(stroke->camera, wx[i], wy[i], &sx[i], &sy[i]);
+  }
+  emit_quad_xy(sx[0], sy[0], sx[1], sy[1], sx[2], sy[2], sx[3], sy[3], color);
 }
 
 static void emit_custom_stair_treads(const MapStroke* stroke,
                                      uint32_t floor_id) {
-  const IrMap* map = stroke->map;
-  for (uint32_t i = 0u; i < map->stair_count; ++i) {
-    const IrStair* st = &map->stairs[i];
+  const uint32_t stair_total =
+      (uint32_t)(sizeof(IR_CUSTOM_STAIRS) / sizeof(IR_CUSTOM_STAIRS[0]));
+  for (uint32_t si = 0u; si < stair_total; ++si) {
+    const CustomVisualStair* st = &IR_CUSTOM_STAIRS[si];
     if (st->floor_id != floor_id) {
       continue;
     }
-    IrMapSectionStatus status = IR_MAP_SEC_LOCKED;
-    if (st->shape == STAIR_CURVED_ARC) {
-      const float am = (st->arc_angle_start + st->arc_angle_end) * 0.5f;
-      const float rm = (st->arc_inner_r + st->arc_outer_r) * 0.5f;
-      const float mx = st->arc_cx + cosf(am) * rm;
-      const float my = st->arc_cy + sinf(am) * rm;
-      status = custom_floor_point_status(stroke, floor_id, mx, my, 2.5f);
-    } else {
-      for (int k = 0; k < 4; ++k) {
-        const IrMapSectionStatus s = custom_floor_point_status(
-            stroke, floor_id, st->quad_x[k], st->quad_y[k], 2.5f);
-        if (s > status) {
-          status = s;
-        }
-      }
-      const float mx = (st->quad_x[0] + st->quad_x[1] + st->quad_x[2] +
-                        st->quad_x[3]) * 0.25f;
-      const float my = (st->quad_y[0] + st->quad_y[1] + st->quad_y[2] +
-                        st->quad_y[3]) * 0.25f;
-      const IrMapSectionStatus s =
-          custom_floor_point_status(stroke, floor_id, mx, my, 2.5f);
-      if (s > status) {
-        status = s;
-      }
-    }
-    if (status == IR_MAP_SEC_LOCKED) {
+    float u_a = 1.0f;
+    float e_a = 1.0f;
+    if (!custom_section_reveal(stroke, st->section_id, &u_a, &e_a)) {
       continue;
     }
-    if (st->shape == STAIR_CURVED_ARC) {
-      emit_custom_curved_stair_treads(stroke, st);
-    } else {
-      emit_custom_straight_stair_treads(stroke, st);
+    (void)u_a;
+    if (e_a <= 0.004f) {
+      continue;
+    }
+    const int count = st->tread_count > 0u ? (int)st->tread_count : 1;
+    if (st->shape == IR_CUSTOM_STAIR_SHAPE_CURVED) {
+      const float sweep = st->arc_angle_high - st->arc_angle_low;
+      const float r_mid = (st->arc_r_in + st->arc_r_out) * 0.5f;
+      const float half_ang =
+          r_mid > 1e-4f ? st->thickness * 0.5f / r_mid : 0.02f;
+      for (int i = 0; i < count; ++i) {
+        const float t = count > 1 ? (float)i / (float)(count - 1) : 0.0f;
+        IrRgba col = rgba_lerp(rgba_from_packed(st->low_color),
+                               rgba_from_packed(st->high_color), t);
+        col = rgba_scale_alpha(col, e_a);
+        if (col.a == 0u) {
+          continue;
+        }
+        const float ang = st->arc_angle_low + sweep * t;
+        const float a0 = ang - half_ang;
+        const float a1 = ang + half_ang;
+        const float c0 = cosf(a0);
+        const float s0 = sinf(a0);
+        const float c1 = cosf(a1);
+        const float s1 = sinf(a1);
+        float wx[4];
+        float wy[4];
+        wx[0] = st->arc_cx + c0 * st->arc_r_in;
+        wy[0] = st->arc_cy + s0 * st->arc_r_in;
+        wx[1] = st->arc_cx + c0 * st->arc_r_out;
+        wy[1] = st->arc_cy + s0 * st->arc_r_out;
+        wx[2] = st->arc_cx + c1 * st->arc_r_out;
+        wy[2] = st->arc_cy + s1 * st->arc_r_out;
+        wx[3] = st->arc_cx + c1 * st->arc_r_in;
+        wy[3] = st->arc_cy + s1 * st->arc_r_in;
+        emit_world_quad(stroke, wx, wy, col);
+      }
+      continue;
+    }
+    const float pdx = st->end_x - st->start_x;
+    const float pdy = st->end_y - st->start_y;
+    const bool stack_y = fabsf(pdy) >= fabsf(pdx);
+    for (int i = 0; i < count; ++i) {
+      const float t = count > 1 ? (float)i / (float)(count - 1) : 0.0f;
+      IrRgba col = rgba_lerp(rgba_from_packed(st->low_color),
+                               rgba_from_packed(st->high_color), t);
+      col = rgba_scale_alpha(col, e_a);
+      if (col.a == 0u) {
+        continue;
+      }
+      const float cx = st->start_x + pdx * t;
+      const float cy = st->start_y + pdy * t;
+      const float half_t = st->thickness * 0.5f;
+      float wx[4];
+      float wy[4];
+      if (stack_y) {
+        wx[0] = st->x0;
+        wy[0] = cy - half_t;
+        wx[1] = st->x1;
+        wy[1] = cy - half_t;
+        wx[2] = st->x1;
+        wy[2] = cy + half_t;
+        wx[3] = st->x0;
+        wy[3] = cy + half_t;
+      } else {
+        wx[0] = cx - half_t;
+        wy[0] = st->y0;
+        wx[1] = cx - half_t;
+        wy[1] = st->y1;
+        wx[2] = cx + half_t;
+        wy[2] = st->y1;
+        wx[3] = cx + half_t;
+        wy[3] = st->y0;
+      }
+      emit_world_quad(stroke, wx, wy, col);
     }
   }
 }
 
 static void emit_custom_walls(const MapStroke* stroke, uint32_t floor_id) {
-  const IrMap* map = stroke->map;
   const float wall_px =
-      ir_clampf(2.0f * sqrtf(stroke->camera->zoom_factor), 1.6f, 3.2f);
+      ir_maxf(1.0f * stroke->pixels_per_world, 1.0f);
   const float cap = wall_px * 0.5f;
-  for (uint32_t i = 0u; i < map->wall_count; ++i) {
-    const IrWall* w = &map->walls[i];
-    if (w->floor_id != floor_id) {
+  const uint32_t wall_count = stroke->map->wall_count < IR_MAX_WALLS
+                                  ? stroke->map->wall_count
+                                  : IR_MAX_WALLS;
+
+  /* Outer companion lines first so inner faces win at tight shared walls. */
+  for (uint32_t i = 0u; i < g_outer_wall_count; ++i) {
+    const CustomOuterWall* ow = &g_outer_walls[i];
+    if (ow->floor_id != floor_id) {
       continue;
     }
-    const float mx = (w->x0 + w->x1) * 0.5f;
-    const float my = (w->y0 + w->y1) * 0.5f;
-    const IrMapSectionStatus status =
-        custom_floor_point_status(stroke, floor_id, mx, my, 1.5f);
-    if (status == IR_MAP_SEC_LOCKED) {
+    float u_a = 1.0f;
+    float e_a = 1.0f;
+    if (!custom_section_reveal(stroke, ow->section_id, &u_a, &e_a)) {
       continue;
     }
-    const IrRgba col = (status == IR_MAP_SEC_ENTERED)
-                           ? IR_COLOR_CUSTOM_WALL
-                           : IR_COLOR_CUSTOM_WALL_MAPPED;
+    IrRgba col = rgba_lerp(IR_COLOR_CUSTOM_WALL_OUTER_MAPPED,
+                           IR_COLOR_CUSTOM_WALL_OUTER_ENTERED, e_a);
+    col = rgba_scale_alpha(col, u_a);
+    if (col.a == 0u) {
+      continue;
+    }
+    const float e0 = ow->jamb0 != 0u ? 0.0f : cap;
+    const float e1 = ow->jamb1 != 0u ? 0.0f : cap;
+    emit_world_segment_ext(stroke, ow->x0, ow->y0, ow->x1, ow->y1,
+                           wall_px, e0, e1, col);
+  }
+
+  /* Inner collision-wall face. */
+  for (uint32_t i = 0u; i < wall_count; ++i) {
+    const CustomWallMeta* meta = &g_wall_meta[i];
+    if (meta->valid == 0u || meta->floor_id != floor_id) {
+      continue;
+    }
+    float u_a = 1.0f;
+    float e_a = 1.0f;
+    if (!custom_section_reveal(stroke, meta->section_id, &u_a, &e_a)) {
+      continue;
+    }
+    IrRgba col = rgba_lerp(IR_COLOR_CUSTOM_WALL_INNER_MAPPED,
+                           IR_COLOR_CUSTOM_WALL_INNER_ENTERED, e_a);
+    col = rgba_scale_alpha(col, u_a);
+    if (col.a == 0u) {
+      continue;
+    }
+    const IrWall* w = &stroke->map->walls[i];
     const float e0 = near_door_endpoint(stroke, w->x0, w->y0) ? 0.0f : cap;
     const float e1 = near_door_endpoint(stroke, w->x1, w->y1) ? 0.0f : cap;
-    emit_world_segment_ext(stroke, w->x0, w->y0, w->x1, w->y1,
+    emit_world_segment_ext(stroke, meta->ix0, meta->iy0,
+                           meta->ix1, meta->iy1,
                            wall_px, e0, e1, col);
   }
 }
 
 static void emit_custom_map_geometry(const MapStroke* stroke,
                                      uint32_t floor_id) {
+  custom_map_cache_prepare(stroke->map);
   sgl_push_pipeline();
   sgl_load_pipeline(re9_assets_alpha_pipeline());
   sgl_disable_texture();
@@ -2831,7 +4266,13 @@ static void emit_custom_map_geometry(const MapStroke* stroke,
 
 static void emit_custom_doors(const MapStroke* stroke, uint32_t floor_id) {
   const IrMap* map = stroke->map;
-  const float bar_px = ir_clampf(4.2f * stroke->pixels_per_world, 3.4f, 18.0f);
+  const float ppw = stroke->pixels_per_world;
+  const float bar_thick_px = ir_maxf(4.65f * ppw, 3.6f);
+  const float outer_thick_px =
+      bar_thick_px * IR_COLOR_RE9_DOOR_BAR_OPAQUE_SCALE;
+  const float inner_thick_px =
+      bar_thick_px * IR_COLOR_RE9_DOOR_BAR_CORE_SCALE;
+  const float border_px = outer_thick_px * IR_COLOR_RE9_DOOR_BAR_BORDER_FRAC;
   sgl_push_pipeline();
   sgl_load_pipeline(re9_assets_alpha_pipeline());
   sgl_disable_texture();
@@ -2853,8 +4294,29 @@ static void emit_custom_doors(const MapStroke* stroke, uint32_t floor_id) {
     } else if (door->color == DOOR_BLUE) {
       col = IR_COLOR_RE9_DOOR_OPEN;
     }
+    const IrRgba border_col =
+        rgba_scale_rgb(col, IR_COLOR_RE9_DOOR_BAR_BORDER_SCALE);
+    /* Outer opaque dark-tinted bar spans the full door collision span. */
     emit_world_segment(stroke, door->x0, door->y0, door->x1, door->y1,
-                       bar_px, 0.0f, col);
+                       outer_thick_px, 0.0f, border_col);
+    const float dx = door->x1 - door->x0;
+    const float dy = door->y1 - door->y0;
+    const float len = sqrtf(dx * dx + dy * dy);
+    if (len <= 1e-4f) {
+      continue;
+    }
+    const float ux = dx / len;
+    const float uy = dy / len;
+    float inset_world = ppw > 1e-6f ? border_px / ppw : 0.0f;
+    if (inset_world > len * 0.25f) {
+      inset_world = len * 0.25f;
+    }
+    /* Bright core fill inset by one border thickness on every side. */
+    emit_world_segment(stroke, door->x0 + ux * inset_world,
+                       door->y0 + uy * inset_world,
+                       door->x1 - ux * inset_world,
+                       door->y1 - uy * inset_world,
+                       inner_thick_px, 0.0f, col);
   }
   sgl_end();
   sgl_pop_pipeline();
@@ -2934,7 +4396,9 @@ void render_map_draw(const AppState* state, FONScontext* fons, int font_id) {
     sgl_end();
   }
 
-  emit_re9_doors(&stroke, floor_id);
+  if (!state->custom_map_mode) {
+    emit_re9_doors(&stroke, floor_id);
+  }
   emit_re9_portals(&stroke, floor_id);
   emit_item_icons(&stroke, state, floor_id);
   emit_item_reveal_rings(&stroke, state, floor_id);

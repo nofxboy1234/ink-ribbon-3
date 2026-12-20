@@ -732,7 +732,7 @@ static void test_plan_state_helpers(void) {
 }
 
 static void verify_initial_door_states(void) {
-  CHECK(g_map.door_count == 63u);
+  CHECK(g_map.door_count == 68u);
   uint32_t red = 0u;
   uint32_t blue = 0u;
   uint32_t white = 0u;
@@ -747,9 +747,9 @@ static void verify_initial_door_states(void) {
       white += 1u;
     }
   }
-  CHECK(red == 38u);
+  CHECK(red == 41u);
   CHECK(blue == 2u);
-  CHECK(white == 23u);
+  CHECK(white == 25u);
   /* Spot-check critical doors: Quartz boundary, Cold Storage, Elevator west,
      3F Lounge boundary are RED; Grace's chap3_01 route doors are BLUE;
      Restroom stalls remain WHITE. */

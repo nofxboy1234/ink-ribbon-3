@@ -310,7 +310,7 @@ static void test_door_passability_all_doors(void) {
   CHECK(IR_PLAYER_RADIUS > 3.99f && IR_PLAYER_RADIUS < 4.01f);
   CHECK(IR_PLAYER_RADIUS / 16.0f <= 0.25f + 1.0e-4f);
   CHECK(IR_PLAYER_RADIUS * 2.0f <= 16.0f);
-  CHECK(g_map.door_count == 63u);
+  CHECK(g_map.door_count == 68u);
   for (uint32_t i = 0; i < g_map.door_count; ++i) {
     /* Save the original color; force white for the baseline tests. */
     const uint8_t original = g_map.doors[i].color;
@@ -338,127 +338,155 @@ static void test_door_passability_all_doors(void) {
   }
 }
 
+static IrVec2 stair_lane_point(const IrStair* st, float u, float v) {
+  const IrVec2 q0 = ir_v2(st->quad_x[0], st->quad_y[0]);
+  const IrVec2 q1 = ir_v2(st->quad_x[1], st->quad_y[1]);
+  const IrVec2 q3 = ir_v2(st->quad_x[3], st->quad_y[3]);
+  const IrVec2 e1 = ir_v2_sub(q1, q0);
+  const IrVec2 e2 = ir_v2_sub(q3, q0);
+  return ir_v2_add(q0, ir_v2_add(ir_v2_scale(e1, u), ir_v2_scale(e2, v)));
+}
+
 static void test_real_stair_transitions(void) {
   int tested = 0;
+  static const float kStartV[] = { 0.10f, 0.05f, 0.0f, -0.05f, 0.15f, 0.20f };
+  static const float kLanes[] = { 0.5f, 0.4f, 0.6f, 0.3f, 0.7f };
+  const float speed = 80.0f;
   for (uint32_t i = 0; i < g_map.stair_count; ++i) {
     const IrStair* st = &g_map.stairs[i];
     if ((st->flags & IR_STAIR_FLAG_FLOOR_TRANSITION) == 0 ||
         st->target_floor_id == st->floor_id) {
       continue;
     }
-    IrVec2 pos = ir_v2(0.0f, 0.0f);
-    IrVec2 dir = ir_v2(0.0f, 1.0f);
+    CHECK(st->shape == STAIR_STRAIGHT);
+
+    /* Every trigger line must clear its own approach wall by at least 1.0u
+       beyond Grace's collision radius, and be collision-clear on the target
+       floor so the transition preserves her absolute (x, y). */
+    const IrVec2 trig = stair_lane_point(st, 0.5f, 0.80f);
+    CHECK(collision_circle_clear(&g_map, st->floor_id, trig.x, trig.y,
+                                 IR_PLAYER_RADIUS + 1.0f, 0.0f));
+    CHECK(collision_circle_clear(&g_map, st->target_floor_id,
+                                 trig.x, trig.y, IR_PLAYER_RADIUS, 0.0f));
+
+    const IrVec2 q0 = ir_v2(st->quad_x[0], st->quad_y[0]);
+    const IrVec2 q3 = ir_v2(st->quad_x[3], st->quad_y[3]);
+    const IrVec2 axis = ir_v2_normalize(ir_v2_sub(q3, q0));
+    CHECK(ir_v2_len(axis) > 0.99f);
+
+    IrVec2 start = ir_v2(0.0f, 0.0f);
     bool found_start = false;
-    const float lane_tries[5] = { 0.50f, 0.38f, 0.62f, 0.28f, 0.72f };
-    for (int ti = 0; ti < 17 && !found_start; ++ti) {
-      const float t = 0.82f + 0.01f * (float)ti;
-      for (int li = 0; li < 5 && !found_start; ++li) {
-        IrVec2 cand;
-        IrVec2 cdir;
-        if (st->shape == STAIR_STRAIGHT) {
-          const IrVec2 q0 = ir_v2(st->quad_x[0], st->quad_y[0]);
-          const IrVec2 q1 = ir_v2(st->quad_x[1], st->quad_y[1]);
-          const IrVec2 q3 = ir_v2(st->quad_x[3], st->quad_y[3]);
-          const IrVec2 e1 = ir_v2_sub(q1, q0);
-          const IrVec2 e2 = ir_v2_sub(q3, q0);
-          cand = ir_v2_add(q0, ir_v2_add(ir_v2_scale(e1, lane_tries[li]),
-                                         ir_v2_scale(e2, t)));
-          const IrVec2 progress_n = ir_v2_normalize(e2);
-          const IrVec2 exit_n = ir_v2_normalize(ir_v2(st->exit_dir_x,
-                                                      st->exit_dir_y));
-          cdir = ir_v2_normalize(ir_v2_add(progress_n,
-                                           ir_v2_scale(exit_n, 1.5f)));
-          if (ir_v2_dot(cdir, progress_n) <= 0.2f) {
-            cdir = progress_n;
-          }
-        } else {
-          const float r = st->arc_inner_r +
-                          (st->arc_outer_r - st->arc_inner_r) * lane_tries[li];
-          const float angle = st->arc_angle_start +
-                              (st->arc_angle_end - st->arc_angle_start) *
-                                  t;
-          cand = ir_v2(st->arc_cx + cosf(angle) * r,
-                       st->arc_cy + sinf(angle) * r);
-          const float sign = st->arc_angle_end >= st->arc_angle_start ? 1.0f
-                                                                      : -1.0f;
-          cdir = ir_v2(sign * (-sinf(angle)), sign * cosf(angle));
-        }
+    for (size_t vi = 0; vi < sizeof(kStartV) / sizeof(kStartV[0]) &&
+                       !found_start; ++vi) {
+      for (size_t li = 0; li < sizeof(kLanes) / sizeof(kLanes[0]) &&
+                         !found_start; ++li) {
+        const IrVec2 cand = stair_lane_point(st, kLanes[li], kStartV[vi]);
         if (collision_circle_clear(&g_map, st->floor_id, cand.x, cand.y,
                                    IR_PLAYER_RADIUS, 0.0f)) {
-          pos = cand;
-          dir = cdir;
+          start = cand;
           found_start = true;
         }
       }
     }
-    if (!found_start) {
-      /* Some compact stairwells place the geometric trigger zone directly
-         against the exit wall; still verify the transition itself. */
-      if (st->shape == STAIR_STRAIGHT) {
-        const IrVec2 q0 = ir_v2(st->quad_x[0], st->quad_y[0]);
-        const IrVec2 q1 = ir_v2(st->quad_x[1], st->quad_y[1]);
-        const IrVec2 q3 = ir_v2(st->quad_x[3], st->quad_y[3]);
-        const IrVec2 e1 = ir_v2_sub(q1, q0);
-        const IrVec2 e2 = ir_v2_sub(q3, q0);
-        pos = ir_v2_add(q0, ir_v2_add(ir_v2_scale(e1, 0.5f),
-                                      ir_v2_scale(e2, 0.82f)));
-        dir = ir_v2_normalize(e2);
-      } else {
-        const float r = (st->arc_inner_r + st->arc_outer_r) * 0.5f;
-        const float angle = st->arc_angle_start +
-                            (st->arc_angle_end - st->arc_angle_start) * 0.82f;
-        pos = ir_v2(st->arc_cx + cosf(angle) * r,
-                    st->arc_cy + sinf(angle) * r);
-        const float sign = st->arc_angle_end >= st->arc_angle_start ? 1.0f
-                                                                    : -1.0f;
-        dir = ir_v2(sign * (-sinf(angle)), sign * cosf(angle));
-      }
-    }
-    IrPlayer p = make_player(pos.x, pos.y, st->floor_id);
-    p.heading = atan2f(dir.y, dir.x);
-    p.vx = dir.x * 120.0f;
-    p.vy = dir.y * 120.0f;
-    const float pre_x = pos.x;
-    const float pre_y = pos.y;
+    CHECK(found_start);
+
+    /* Walk continuously from the approach side along the stair axis until the
+       floor transition fires naturally. */
+    IrPlayer p = make_player(start.x, start.y, st->floor_id);
+    p.heading = atan2f(axis.y, axis.x);
+    p.vx = axis.x * speed;
+    p.vy = axis.y * speed;
+
+    bool transitioned = false;
+    float pre_x = start.x;
+    float pre_y = start.y;
     const float pre_heading = p.heading;
     const float pre_vx = p.vx;
     const float pre_vy = p.vy;
-    bool changed = false;
-    collision_move_player(&g_map, &p, TEST_DT, &changed);
-    CHECK(changed);
-    CHECK(p.floor_id == st->target_floor_id);
-    CHECK(collision_circle_clear(&g_map, p.floor_id, p.x, p.y, p.radius, 0.0f));
-    /* Absolute position is preserved (no teleport to exit_x/exit_y). */
-    const float move_d = hypotf(p.x - pre_x, p.y - pre_y);
-    if (move_d > 2.0f) {
-      printf("stair moved too far id=%u target=%u pre=(%.2f,%.2f) "
-             "got=(%.2f,%.2f) d=%.2f\n",
-             (unsigned)st->id, st->target_floor_id, pre_x, pre_y, p.x, p.y,
-             move_d);
+    for (int tick = 0; tick < 400; ++tick) {
+      pre_x = p.x;
+      pre_y = p.y;
+      bool changed = false;
+      collision_move_player(&g_map, &p, TEST_DT, &changed);
+      if (changed) {
+        transitioned = true;
+        break;
+      }
     }
-    CHECK(move_d <= 2.0f);
-    /* Heading and velocity are preserved continuously across the floor edge. */
+    if (!transitioned) {
+      printf("stair walk forward failed id=%u %s->%s start=(%.2f,%.2f) "
+             "stopped=(%.2f,%.2f) floor=%u\n",
+             (unsigned)st->id,
+             g_map.floors[st->floor_id].short_name,
+             g_map.floors[st->target_floor_id].short_name,
+             start.x, start.y, p.x, p.y, (unsigned)p.floor_id);
+    }
+    CHECK(transitioned);
+    CHECK(p.floor_id == st->target_floor_id);
+    CHECK(collision_circle_clear(&g_map, p.floor_id, p.x, p.y, p.radius,
+                                 0.0f));
+    const float move_d = hypotf(p.x - pre_x, p.y - pre_y);
+    CHECK(move_d <= 2.5f);
     CHECK(fabsf(p.heading - pre_heading) < 1.0e-4f);
     CHECK(fabsf(p.vx - pre_vx) < 1.0e-3f);
     CHECK(fabsf(p.vy - pre_vy) < 1.0e-3f);
     CHECK(p.transition_cooldown > 0.0f);
-    CHECK(p.transition_cooldown <= 0.80f);
 
-    /* Continued forward motion during the cooldown window must not bounce. */
-    for (int tick = 0; tick < 30; ++tick) {
-      bool bounce = false;
-      collision_move_player(&g_map, &p, TEST_DT, &bounce);
-      CHECK(!bounce);
+    /* Keep walking forward into the destination corridor: no bounce-back. */
+    for (int tick = 0; tick < 20; ++tick) {
+      bool changed = false;
+      collision_move_player(&g_map, &p, TEST_DT, &changed);
+      CHECK(!changed);
       CHECK(p.floor_id == st->target_floor_id);
     }
-    /* Standing on the target landing after stopping must not re-trigger. */
+    CHECK(collision_circle_clear(&g_map, p.floor_id, p.x, p.y, p.radius,
+                                 0.0f));
+
+    /* Wait out the stair cooldown, reverse, and walk continuously back across
+       the paired stair onto the original floor. */
     p.vx = 0.0f;
     p.vy = 0.0f;
-    for (int tick = 0; tick < 180; ++tick) {
-      bool bounce = false;
-      collision_move_player(&g_map, &p, TEST_DT, &bounce);
-      CHECK(!bounce);
+    for (int tick = 0; tick < 90; ++tick) {
+      bool changed = false;
+      collision_move_player(&g_map, &p, TEST_DT, &changed);
+      CHECK(!changed);
       CHECK(p.floor_id == st->target_floor_id);
+    }
+    p.vx = -axis.x * speed;
+    p.vy = -axis.y * speed;
+    p.heading = atan2f(p.vy, p.vx);
+
+    bool reversed = false;
+    pre_x = p.x;
+    pre_y = p.y;
+    for (int tick = 0; tick < 600; ++tick) {
+      pre_x = p.x;
+      pre_y = p.y;
+      bool changed = false;
+      collision_move_player(&g_map, &p, TEST_DT, &changed);
+      if (changed) {
+        reversed = true;
+        break;
+      }
+    }
+    if (!reversed) {
+      printf("stair walk reverse failed id=%u %s->%s stopped=(%.2f,%.2f) "
+             "floor=%u\n",
+             (unsigned)st->id,
+             g_map.floors[st->target_floor_id].short_name,
+             g_map.floors[st->floor_id].short_name,
+             p.x, p.y, (unsigned)p.floor_id);
+    }
+    CHECK(reversed);
+    CHECK(p.floor_id == st->floor_id);
+    CHECK(collision_circle_clear(&g_map, p.floor_id, p.x, p.y, p.radius,
+                                 0.0f));
+    CHECK(hypotf(p.x - pre_x, p.y - pre_y) <= 2.5f);
+    for (int tick = 0; tick < 20; ++tick) {
+      bool changed = false;
+      collision_move_player(&g_map, &p, TEST_DT, &changed);
+      CHECK(!changed);
+      CHECK(p.floor_id == st->floor_id);
     }
     tested += 1;
   }

@@ -59,6 +59,14 @@ _Static_assert(sizeof(IrRgba) == 4, "IrRgba must stay tightly packed");
 #define IR_COLOR_RE9_DOOR_LOCKED   IR_RGBA(218, 62, 62, 255)
 #define IR_COLOR_RE9_DOOR_KEY      IR_RGBA(86, 152, 245, 255)
 
+/* Official door_bar.png (12x28 px, 1px transparent border) metrics used by the
+   procedural custom-map door bars to match the RE9 door sprite 1-to-1:
+   10 opaque columns (8 bright core columns) and a 52/255 dark border tint. */
+#define IR_COLOR_RE9_DOOR_BAR_OPAQUE_SCALE (10.0f / 12.0f)
+#define IR_COLOR_RE9_DOOR_BAR_CORE_SCALE   (8.0f / 12.0f)
+#define IR_COLOR_RE9_DOOR_BAR_BORDER_SCALE (52.0f / 255.0f)
+#define IR_COLOR_RE9_DOOR_BAR_BORDER_FRAC  (0.10f)
+
 /* Official RE9 aiming reticle green (measured from reference/aiming.mp4) & muzzle flash. */
 #define IR_COLOR_AIM_RETICLE       IR_RGBA(83, 232, 88, 255)
 #define IR_COLOR_AIM_RETICLE_DARK  IR_RGBA(6, 14, 7, 210)
@@ -119,17 +127,54 @@ _Static_assert(sizeof(IrRgba) == 4, "IrRgba must stay tightly packed");
 #define IR_COLOR_RE9_ROOM_ENTERED_TINT IR_RGBA(143, 143, 138, 245)
 #define IR_COLOR_RE9_LABEL_MAPPED      IR_RGBA(108, 112, 118, 178)
 
-/* Clean custom-art Care Center map palette. The wall/fill shades are sampled
-   from the original entered map textures (ui2500_m030_001_0_0/0_1_iam.png)
-   tinted by IR_COLOR_RE9_ROOM_ENTERED_TINT, and the mapped shades mirror the
-   official RE9 progressive-reveal palette. */
-#define IR_COLOR_CUSTOM_ROOM_FILL      IR_RGBA(22, 24, 26, 245)
-#define IR_COLOR_CUSTOM_ROOM_MAPPED    IR_RGBA(16, 18, 22, 230)
-#define IR_COLOR_CUSTOM_WALL           IR_RGBA(136, 142, 136, 255)
-#define IR_COLOR_CUSTOM_WALL_MAPPED    IR_COLOR_RE9_ROOM_MAPPED_WALL
-#define IR_COLOR_CUSTOM_STAIR_TREAD    IR_RGBA(86, 92, 86, 190)
-#define IR_COLOR_CUSTOM_GRID_DOT       IR_RGBA(198, 200, 192, 22)
-#define IR_COLOR_CUSTOM_GRID_DOT_HI    IR_RGBA(222, 224, 218, 48)
+/* Clean custom-art Care Center map palette, matched 1:1 to the rendered
+   RE9 Care Center map (ui2500_m030_* floor textures):
+   - Entered room fill: RE9 floor interior (20,20,20) * entered tint (143,143,138)
+     drawn at tint alpha 245 -> rendered pixel (11,11,11).
+   - Mapped room fill: exact IR_COLOR_RE9_ROOM_MAPPED_FILL reveal blank.
+   - Inner wall base RGB (109,117,117); outer wall base RGB ~ (158,174,166)
+     (the RE9 outer wall line is brighter than the inner wall line), tinted by
+     the entered tint (alpha 245) or mapped wall colour (alpha 205). */
+#define IR_COLOR_CUSTOM_ROOM_FILL          IR_RGBA(11, 11, 11, 245)
+#define IR_COLOR_CUSTOM_ROOM_MAPPED        IR_COLOR_RE9_ROOM_MAPPED_FILL
+#define IR_COLOR_CUSTOM_WALL_INNER_ENTERED IR_RGBA(61, 66, 63, 245)
+#define IR_COLOR_CUSTOM_WALL_OUTER_ENTERED IR_RGBA(89, 96, 90, 245)
+#define IR_COLOR_CUSTOM_WALL_INNER_MAPPED  IR_RGBA(46, 52, 56, 205)
+#define IR_COLOR_CUSTOM_WALL_OUTER_MAPPED  IR_RGBA(65, 71, 73, 205)
+
+/* Procedural visual stair elevation ramp. Each colour is the corresponding
+   RE9 floor-texture tread shade multiplied by IR_COLOR_RE9_ROOM_ENTERED_TINT
+   (alpha 245), packed as 0xAABBGGRR so it can initialise static const stair
+   tables. The suffix is the source texture grey level. */
+#define IR_COLOR_CUSTOM_STAIR_BLACK        0xF5000000u
+#define IR_COLOR_CUSTOM_STAIR_037  0xF5151515u
+#define IR_COLOR_CUSTOM_STAIR_038  0xF5151615u
+#define IR_COLOR_CUSTOM_STAIR_041  0xF5171817u
+#define IR_COLOR_CUSTOM_STAIR_048  0xF51B1C1Bu
+#define IR_COLOR_CUSTOM_STAIR_051  0xF51C1E1Du
+#define IR_COLOR_CUSTOM_STAIR_062  0xF5232423u
+#define IR_COLOR_CUSTOM_STAIR_062B 0xF5232523u
+#define IR_COLOR_CUSTOM_STAIR_069  0xF5262827u
+#define IR_COLOR_CUSTOM_STAIR_069B 0xF5262927u
+#define IR_COLOR_CUSTOM_STAIR_071  0xF5282A28u
+#define IR_COLOR_CUSTOM_STAIR_073  0xF5292B29u
+#define IR_COLOR_CUSTOM_STAIR_074  0xF5292C29u
+#define IR_COLOR_CUSTOM_STAIR_077  0xF52B2D2Bu
+#define IR_COLOR_CUSTOM_STAIR_087  0xF5313431u
+#define IR_COLOR_CUSTOM_STAIR_090  0xF5323532u
+#define IR_COLOR_CUSTOM_STAIR_090B 0xF5313632u
+#define IR_COLOR_CUSTOM_STAIR_097  0xF5363936u
+#define IR_COLOR_CUSTOM_STAIR_098  0xF5373A37u
+#define IR_COLOR_CUSTOM_STAIR_102  0xF5383D39u
+#define IR_COLOR_CUSTOM_STAIR_104  0xF53A3E3Au
+#define IR_COLOR_CUSTOM_STAIR_105  0xF53B3E3Bu
+#define IR_COLOR_CUSTOM_STAIR_118  0xF5424642u
+#define IR_COLOR_CUSTOM_STAIR_125  0xF5464A46u
+#define IR_COLOR_CUSTOM_STAIR_139  0xF54D524Eu
+#define IR_COLOR_CUSTOM_STAIR_139B 0xF54D534Eu
+#define IR_COLOR_CUSTOM_STAIR_146  0xF5525752u
+#define IR_COLOR_CUSTOM_STAIR_153  0xF5565B56u
+#define IR_COLOR_CUSTOM_STAIR_160  0xF5595F5Au
 
 /* Map item backing & inventory grid slot tints. */
 #define IR_COLOR_ITEM_BACKING      IR_RGBA(16, 18, 24, 210)

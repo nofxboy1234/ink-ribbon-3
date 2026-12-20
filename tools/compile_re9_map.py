@@ -458,7 +458,9 @@ STAIR_PAIRS_DEF = [
     },
     # 3. NW Stairway (Lower): 1F <-> 2F
     # On the EAST flight (x=319.5..339.5): 1F -> 2F walking SOUTH across y=196,
-    # 2F -> 1F walking NORTH across y=193.
+    # 2F -> 1F walking NORTH across y=197. Both trigger lines sit in the
+    # collision-clear overlap band between the 1F y=203 cap and the 2F south
+    # flight barrier at y=190.5, leaving >=1.0u clearance beyond R=4.0.
     {
         "a": {
             "key": "1F:nw_up", "floor": "1F", "target": "2F",
@@ -467,14 +469,14 @@ STAIR_PAIRS_DEF = [
         },
         "b": {
             "key": "2F:nw_down", "floor": "2F", "target": "1F",
-            "quad": [(319.5, 213), (339.5, 213), (339.5, 188), (319.5, 188)],
-            "exit": (329.5, 192.0), "exit_dir": (0.0, -1.0), "treads": 10,
+            "quad": [(319.5, 213), (339.5, 213), (339.5, 193), (319.5, 193)],
+            "exit": (329.5, 196.0), "exit_dir": (0.0, -1.0), "treads": 10,
         },
     },
     # 4. NW Stairway (Upper): 2F <-> 3F
     # On 2F the north landing east side (x=319.5..339.5) transitions SOUTH across
-    # y=183 (just before the y=187.5 barrier); 3F transitions NORTH across y=183.
-    # 3F quad extends to y=177 (walkable top at y=178) for clean radius clearance.
+    # y=183 (north of the y=189 barrier); 3F transitions NORTH across y=184.
+    # 3F quad spans y=178..208 (walkable top at y=178) for clean radius clearance.
     {
         "a": {
             "key": "2F:nw_up", "floor": "2F", "target": "3F",
@@ -483,14 +485,14 @@ STAIR_PAIRS_DEF = [
         },
         "b": {
             "key": "3F:nw_down", "floor": "3F", "target": "2F",
-            "quad": [(319.5, 207), (339.5, 207), (339.5, 177), (319.5, 177)],
-            "exit": (329.5, 182.5), "exit_dir": (0.0, -1.0), "treads": 10,
+            "quad": [(319.5, 208), (339.5, 208), (339.5, 178), (319.5, 178)],
+            "exit": (329.5, 183.0), "exit_dir": (0.0, -1.0), "treads": 10,
         },
     },
     # 5. SW Stairway: 1F <-> 2F
     # On the EAST flight (x=348..365) inside the overlap band between the 1F
-    # y=667 wall and the 2F y=681 wall: 1F -> 2F walking NORTH across y=673.5,
-    # 2F -> 1F walking SOUTH across y=675.5.
+    # flight and the 2F native y=684 wall: 1F -> 2F walking NORTH across
+    # y=673.5, 2F -> 1F walking SOUTH across y=675.5.
     {
         "a": {
             "key": "1F:sw_up", "floor": "1F", "target": "2F",
@@ -648,7 +650,8 @@ def carve_rect_2x(mask: np.ndarray, fa: np.ndarray, x0_w: float, y0_w: float,
 
 
 def snap_door_to_wall_2x(wall_solid: np.ndarray, fa: np.ndarray,
-                         wx: float, wy: float, orient_hint, is_double: bool):
+                         wx: float, wy: float, orient_hint, is_double: bool,
+                         allow_one_sided: bool = False):
   """Snap a door center (wx, wy) onto the exact centerline of its native-2x wall.
   Supports BOTH continuous double-line walls (e.g. 1F Filing Room) AND pre-gapped
   walls (e.g. Basement Holding Cells). Returns (orient, cx2, cy2, lo2, hi2, g0, g1)."""
@@ -677,7 +680,10 @@ def snap_door_to_wall_2x(wall_solid: np.ndarray, fa: np.ndarray,
           continue
         f_up = int((fa[y - 14 : y - 4, max(0, cx2 - 8) : min(W2, cx2 + 9)] > 40).sum())
         f_dn = int((fa[y + 5 : y + 15, max(0, cx2 - 8) : min(W2, cx2 + 9)] > 40).sum())
-        if f_up < 24 or f_dn < 24:
+        if allow_one_sided:
+          if f_up < 24 and f_dn < 24:
+            continue
+        elif f_up < 24 or f_dn < 24:
           continue
         s = (center_w * 2 + left_w + right_w) * 3 - abs(dy) * 5
         if s > best_s:
@@ -701,7 +707,10 @@ def snap_door_to_wall_2x(wall_solid: np.ndarray, fa: np.ndarray,
           continue
         f_lt = int((fa[max(0, cy2 - 8) : min(H2, cy2 + 9), x - 14 : x - 4] > 40).sum())
         f_rt = int((fa[max(0, cy2 - 8) : min(H2, cy2 + 9), x + 5 : x + 15] > 40).sum())
-        if f_lt < 24 or f_rt < 24:
+        if allow_one_sided:
+          if f_lt < 24 and f_rt < 24:
+            continue
+        elif f_lt < 24 or f_rt < 24:
           continue
         s = (center_w * 2 + top_w + bot_w) * 3 - abs(dx) * 5
         if s > best_s:
@@ -774,26 +783,43 @@ def snap_door_to_wall_2x(wall_solid: np.ndarray, fa: np.ndarray,
 # that live in separate chapter/environment scenes outside st30_*_gimmick_common.
 EXTRA_RE9_DOORS = [
     # 1F
-    {"floor": "1F", "name": "CentralHall_EastDouble", "x": 877.0, "y": 536.5, "orient": "V", "double": True},
+    {"floor": "1F", "name": "CentralHall_EastDouble", "x": 874.0, "y": 536.5, "orient": "V", "double": True},
     {"floor": "1F", "name": "EastWing_WaitingRoom", "x": 1002.5, "y": 536.5, "orient": "V"},
     {"floor": "1F", "name": "WaitingRoom_North", "x": 1128.0, "y": 486.5, "orient": "H"},
     {"floor": "1F", "name": "BloodLab_NW", "x": 1196.5, "y": 286.0, "orient": "V"},
     {"floor": "1F", "name": "BloodLab_NE", "x": 1248.5, "y": 374.0, "orient": "V"},
     {"floor": "1F", "name": "WaitingRoom_East", "x": 1180.5, "y": 546.5, "orient": "V"},
-    {"floor": "1F", "name": "Parlor_North", "x": 648.5, "y": 436.0, "orient": "H"},
+    {"floor": "1F", "name": "Parlor_North", "x": 649.4, "y": 433.1, "orient": "H"},
     {"floor": "1F", "name": "Medication_East", "x": 648.5, "y": 646.0, "orient": "V"},
     {"floor": "1F", "name": "Medication_West", "x": 588.5, "y": 646.5, "orient": "V"},
     {"floor": "1F", "name": "Medication_South", "x": 634.0, "y": 695.0, "orient": "H"},
     {"floor": "1F", "name": "Custodian_West", "x": 402.0, "y": 659.0, "orient": "V"},
-    {"floor": "1F", "name": "DiningRoom_South", "x": 612.0, "y": 351.0, "orient": "H"},
+    # RE9 GmDoubleDoorV3 parent GO 76 at (613.4, 351.6); double leaf span.
+    {"floor": "1F", "name": "DiningRoom_South", "x": 613.4, "y": 351.6, "orient": "H", "double": True},
     {"floor": "1F", "name": "Garage_North", "x": 386.5, "y": 755.5, "orient": "H"},
-    {"floor": "1F", "name": "EastElevator_1F", "x": 1023.5, "y": 659.0, "orient": "V"},
+    {"floor": "1F", "name": "EastElevator_1F", "x": 1020.5, "y": 659.0, "orient": "V"},
+    # 1F Rehab Ward east boundary crash door (st30_009 go55 Gm01_039,
+    # hinge (1351.4,817.97), yaw=-pi/2 -> center (1351.4,823.97)).
+    {"floor": "1F", "name": "Gm01_039", "x": 1351.4, "y": 824.0, "orient": "V"},
+    # 1F Rehab Ward SE side-room door (st30_008 go138 plain GmDoorV3,
+    # hinge (1279.6,870.8), opens north along wall x~1279.5).
+    {"floor": "1F", "name": "Rehab_SideRoom", "x": 1279.6, "y": 864.8, "orient": "V"},
     # 2F
     {"floor": "2F", "name": "CentralHall_East2F", "x": 904.5, "y": 558.0, "orient": "V"},
-    {"floor": "2F", "name": "Room201_North", "x": 970.0, "y": 335.0, "orient": "H"},
-    {"floor": "2F", "name": "Room201_South", "x": 970.0, "y": 370.0, "orient": "H"},
-    {"floor": "2F", "name": "Room202_South", "x": 1074.0, "y": 369.0, "orient": "H"},
-    {"floor": "2F", "name": "Room203_South", "x": 1362.0, "y": 269.5, "orient": "H"},
+    # chap3_01 GmDoorV3 hinge positions + leaf direction:
+    #   Room201 North go376 hinge (978.9,338.5), opens west -> center (972.9,338.5)
+    #   Room201 South go430 hinge (978.8,372.9), opens west -> center (972.8,372.9)
+    #   Room202 South go224 hinge (1083.3,372.8), opens west -> center (1077.3,372.8)
+    {"floor": "2F", "name": "Room201_North", "x": 972.9, "y": 338.5, "orient": "H"},
+    {"floor": "2F", "name": "Room201_South", "x": 972.8, "y": 372.9, "orient": "H"},
+    {"floor": "2F", "name": "Room202_South", "x": 1077.3, "y": 372.8, "orient": "H"},
+    # Additional chap3_01_gimmick_unique doors inside the kept 2F East wing:
+    #   go751 switch door at pre-gapped north wall (1230,426.1), opens east.
+    #   go697 crash door on vertical wall x~1271 (1270.9,507.6), opens north.
+    #   go815 plain door on horizontal wall y~470 (1371,470.1), opens west.
+    {"floor": "2F", "name": "Chap3Door_751", "x": 1236.0, "y": 426.1, "orient": "H"},
+    {"floor": "2F", "name": "Chap3Door_697", "x": 1270.9, "y": 501.6, "orient": "V"},
+    {"floor": "2F", "name": "Chap3Door_815", "x": 1365.0, "y": 470.1, "orient": "H"},
     {"floor": "2F", "name": "Conference_East", "x": 1144.0, "y": 589.5, "orient": "V"},
     {"floor": "2F", "name": "Conference_South", "x": 1111.0, "y": 634.5, "orient": "H"},
     # 3F rooms 020..120 (Lounge, Director's Office, Attic, Medical Supply, etc.)
@@ -937,9 +963,15 @@ INITIAL_DOOR_STATES = [
     # Medication Room south locked door: st30_013 GmLockV2+UseKey+Switch.
     ("1F", "Medication_South", 634.0, 695.5, DOOR_RED,
      "Medication Room south: st30_013 GmLockV2+GmUseKeyItemV3+GmSwitchV2"),
-    # Dining Room south double door: plain GmDoubleDoorV3.
-    ("1F", "DiningRoom_South", 612.0, 351.5, DOOR_WHITE,
+    # Dining Room south double door: plain GmDoubleDoorV3 (parent at 613.4,351.6).
+    ("1F", "DiningRoom_South", 613.4, 351.5, DOOR_WHITE,
      "1F Dining Room south double door; no lock component"),
+    # 1F Rehab Ward east boundary crash door (st30_009 go55 Gm01_039).
+    ("1F", "Gm01_039", 1351.4, 824.0, DOOR_RED,
+     "1F Rehab Ward east boundary GmDoorCrash door (st30_009 go55)"),
+    # 1F Rehab Ward SE side-room inner door (st30_008 go138 plain GmDoorV3).
+    ("1F", "Rehab_SideRoom", 1279.6, 864.8, DOOR_WHITE,
+     "1F Rehab Ward SE side-room plain GmDoorV3 (st30_008 go138)"),
     # Garage north door: plain GmDoorV3.
     ("1F", "Garage_North", 386.5, 756.0, DOOR_WHITE,
      "1F Garage north door; plain GmDoorV3"),
@@ -974,18 +1006,25 @@ INITIAL_DOOR_STATES = [
     # Grace's chap3_01 route: Room 203 south door (Gm01_042) -> 2F corridor /
     # Nurses' Station -> 2F Central Hall east entrance (CentralHall_East2F).
     # Both have no lock component and were already passed/opened by Grace.
-    ("2F", "Gm01_042", 1362.0, 268.0, DOOR_BLUE,
+    ("2F", "Gm01_042", 1367.9, 267.8, DOOR_BLUE,
      "chap3_01 Room 203 south door opened by Grace (Gm01_042, plain GmDoorV3)"),
     ("2F", "CentralHall_East2F", 905.0, 558.0, DOOR_BLUE,
      "chap3_01 2F Central Hall east entrance opened by Grace (plain GmDoorV3)"),
     # Room 201/202 doors in chap3_01_gimmick_unique: directional crash locks /
     # GmLockV2+GmUseKeyItemV3 -> initially locked (RED).
-    ("2F", "Room201_North", 970.0, 339.0, DOOR_RED,
+    ("2F", "Room201_North", 972.9, 338.5, DOOR_RED,
      "chap3_01_gimmick_unique Room 201 north: GmDoorCrash one-way lock"),
-    ("2F", "Room201_South", 970.0, 373.0, DOOR_RED,
+    ("2F", "Room201_South", 972.8, 372.9, DOOR_RED,
      "chap3_01_gimmick_unique Room 201 south: GmLockV2+GmUseKeyItemV3"),
-    ("2F", "Room202_South", 1074.0, 373.0, DOOR_RED,
+    ("2F", "Room202_South", 1077.3, 372.8, DOOR_RED,
      "chap3_01_gimmick_unique Room 202 south: GmDoorCrash one-way lock"),
+    # 2F East wing chap3_01 doors (go751 switch, go697 crash, go815 plain).
+    ("2F", "Chap3Door_751", 1236.0, 426.0, DOOR_RED,
+     "chap3_01 go751 GmSwitchV2+GmMotionV2 switch-locked door"),
+    ("2F", "Chap3Door_697", 1270.9, 501.6, DOOR_RED,
+     "chap3_01 go697 GmDoorCrash one-way lock door"),
+    ("2F", "Chap3Door_815", 1365.0, 470.0, DOOR_WHITE,
+     "chap3_01 go815 plain GmDoorV3 door"),
     # Conference Room doors: normal unlocked interior doors.
     ("2F", "Conference_East", 1144.5, 589.5, DOOR_WHITE,
      "2F Conference Room east door; normal unlocked interior door"),
@@ -1023,6 +1062,8 @@ def initial_door_color(floor: str, name: str, cx: float, cy: float) -> int:
 BOUNDARY_SEALED_DOORS = [
     # 1F Central Hall north Quartz door (Gm01_071) -> removed Courtyard.
     ("1F", "Gm01_071", 804.0, 377.2),
+    # 1F Rehab Ward east crash door (Gm01_039 go55) -> removed east sliver.
+    ("1F", "Gm01_039", 1351.4, 824.0),
     # 3F NW staircase vestibule south Lounge door (Gm08_004 at y~371.5;
     # the raw Gm01_086 door at 873,580 belongs to a removed 3F room).
     ("3F", "Gm08_004", 287.9, 372.1),
@@ -1120,16 +1161,11 @@ OPEN_ARCHWAYS_DEF = {
         # while keeping the x~1114 and x~1139 side walls intact and flush.
         (1114.0, 302.5, 1139.0, 327.0, False),
         (1114.0, 390.0, 1139.0, 411.0, False),
-        # Rehab Ward open hallway to NE room
-        (1278.0, 745.0, 1286.0, 768.0, True),
-        # Rehab Ward SW alcove opening
-        (1122.0, 798.0, 1142.0, 805.0, True),
-        # Isolation Ward NW open cell doorway
-        (1346.0, 276.0, 1354.0, 294.0, True),
         # Security Manager's Office south room doorway
         (1482.0, 433.0, 1502.0, 440.0, True),
-        # SE Stairway 1F bottom flight entry
-        (1338.0, 598.0, 1362.0, 608.0, True),
+        # SE Stairway 1F bottom flight entry (flush between stair shaft side
+        # walls x=1339.5..1362.5; don't cut the left wall itself).
+        (1339.5, 598.0, 1362.0, 608.0, True),
         # South Rehab stair landing entry on 1F (keep inside fill so no floating outer wall!)
         (1004.0, 814.0, 1058.0, 836.0, True),
         # Central Hall 1F north mezzanine landings (overlap 2F stair transitions)
@@ -1139,14 +1175,11 @@ OPEN_ARCHWAYS_DEF = {
         (1002.0, 820.0, 1030.0, 840.0, False),
     ],
     "2F": [
-        # Central Hall 2F west-to-south open balcony archway
-        (738.0, 572.0, 745.0, 596.0, True),
         # NW Stairway 2F south landing into Kitchenette hallway
         (316.0, 266.0, 338.0, 275.0, True),
-        # Nurses' Station doorway to south alcove
-        (1322.0, 482.0, 1338.0, 490.0, True),
-        # SE Stairway 2F flight landing into Lead Researcher's Office corridor
-        (1338.0, 598.0, 1362.0, 608.0, True),
+        # SE Stairway 2F flight landing into Lead Researcher's corridor
+        # (flush between stair shaft side walls x=1339.5..1362.5).
+        (1339.5, 598.0, 1362.0, 608.0, True),
         # South Rehab stair landing entry on 2F (keep inside fill so no floating outer wall!)
         (966.0, 814.0, 1024.0, 836.0, True),
         # Central Hall 2F north mezzanine landings (overlap 1F stair transitions)
@@ -1155,10 +1188,7 @@ OPEN_ARCHWAYS_DEF = {
         # South Rehab stair overlapping horizontal flight (x=1002..1030, y=820..840)
         (1002.0, 820.0, 1030.0, 840.0, False),
     ],
-    "3F": [
-        # Attic to East Attic room doorway
-        (1066.0, 542.0, 1073.0, 562.0, True),
-    ],
+    "3F": [],
 }
 
 
@@ -1186,15 +1216,59 @@ def build_floor_walk_and_doors(fl: str, fid: int, raw_doors: list):
       qs = side["quad"]
       xs = [p[0] for p in qs]
       ys = [p[1] for p in qs]
-      carve_rect_2x(walk, fa, min(xs) + 1.0, min(ys) + 1.0,
-                    max(xs) - 1.0, max(ys) - 1.0, require_fill=False)
+      xa = max(2, min(W2 - 3, int(round((min(xs) + 1.0) * 2.0))))
+      xb = max(2, min(W2 - 3, int(round((max(xs) - 1.0) * 2.0))))
+      ya = max(2, min(H2 - 3, int(round((min(ys) + 1.0) * 2.0))))
+      yb = max(2, min(H2 - 3, int(round((max(ys) - 1.0) * 2.0))))
+      # Carve the interior stair flight, but trim protruding rows beyond the
+      # real floor fill at either end so no jagged external tab is created.
+      # Interior fill gaps (e.g. 1F SW stair tread band) remain bridged.
+      row_has_fill = (fa[ya : yb + 1, xa : xb + 1] > 40).any(axis=1)
+      idx = np.where(row_has_fill)[0]
+      if len(idx) == 0:
+        continue
+      ya2 = ya + int(idx[0])
+      yb2 = ya + int(idx[-1])
+      walk[ya2 : yb2 + 1, xa : xb + 1] = True
 
-  # Solid 2F NW stairway barrier on the east side at y=187.5..189.0 (north face
-  # at y=187.5), sealing the 2F north landing (y<=187.5) from the 2F east
-  # flight (y>=189.0) used by the 1F <-> 2F transition. Keeps the west flight
-  # and north landing loop intact while preventing a direct crossing.
+  if fl == "3F":
+    # Clean NW stair top cap: align the stair shaft top at y=178 (matching the
+    # 3F quad's y=178 top) flush with the corridor side walls x=319..341 so the
+    # upper NW stair shares a collision-clear overlap band with the 2F north
+    # landing for R=4.0 in both directions.
+    walk[170 * 2 : 188 * 2, 312 * 2 : 346 * 2] = False
+    walk[178 * 2 : 189 * 2, 319 * 2 : 341 * 2] = True
+
+  if fl == "1F":
+    # 1F NW stair flight bottom cap: extend the shaft flush with the stairwell
+    # side walls x=319..341 to the native wall line at y=203 so the y=196
+    # 1F->2F trigger clears the cap by >R+1.0u.
+    walk[196 * 2 : 204 * 2, 316 * 2 : 344 * 2] = False
+    walk[196 * 2 : 203 * 2, 319 * 2 : 341 * 2] = True
+    # SE stair bottom cap: clip stray fill row beyond the shaft side walls.
+    walk[608 * 2 : 615 * 2, 1335 * 2 : 1368 * 2] = False
+    walk[608 * 2 : 613 * 2, 2679:2725] = True
+    # SW stair flight: align the carved shaft to x=348..370, open the y669..671
+    # threshold, and bridge the empty stair-tread band flush to the lip.
+    walk[668 * 2 : 680 * 2, 344 * 2 : 374 * 2] = False
+    walk[668 * 2 : 693 * 2, 348 * 2 : 370 * 2] = True
+
+  # Solid 2F NW stairway barrier on the east side at y=189.0..190.5 (north face
+  # at y=189.0), sealing the 2F north landing (y<=189.0) from the 2F east
+  # flight (y>=190.5) used by the 1F <-> 2F transition. This position leaves a
+  # clean collision-clear overlap band with the 3F y=178 top cap (2F north
+  # landing y<=185.0 vs 3F stair y>=182.0) for the 2F <-> 3F stair.
   if fl == "2F":
-    walk[187 * 2 + 1 : 189 * 2, 315 * 2 : 345 * 2] = False
+    # Clean NW stair landing/flight shaft: clip both to the side walls
+    # x=319..341, preserve the separating wall at y=189.0..190.5, and start
+    # the lower flight flush at y=190.5.
+    walk[184 * 2 : 191 * 2, 314 * 2 : 344 * 2] = False
+    walk[184 * 2 : 189 * 2, 319 * 2 : 341 * 2] = True
+    walk[189 * 2 + 1 : 191 * 2, 319 * 2 : 341 * 2] = True
+    # SW stair bottom: clip to x=348..370 and end flush at the native y=684
+    # wall line so the 2F->1F y=675.5 trigger clears the cap by >R+1.0u.
+    walk[672 * 2 : 684 * 2, 344 * 2 : 374 * 2] = False
+    walk[672 * 2 : 684 * 2, 348 * 2 : 370 * 2] = True
 
   for pp in PORTAL_PAIRS_DEF:
     for side in (pp["a"], pp["b"]):
@@ -1238,9 +1312,8 @@ def build_floor_walk_and_doors(fl: str, fid: int, raw_doors: list):
     for d in merged_raw:
       if math.hypot(d["x"] - ed["x"], d["y"] - ed["y"]) < 10.0:
         d["force_orient"] = ed["orient"]
-        # Use refined wall coordinate when EXTRA_RE9_DOORS corrects a shifted hinge offset
-        d["x"] = float(ed["x"])
-        d["y"] = float(ed["y"])
+        # Keep the exact RE9 hinge+yaw derived center from raw_doors; EXTRA
+        # entries only annotate names/orientation/explicit missing doors.
         if ed.get("double"):
           d["double"] = True
         matched_existing = True
@@ -1261,7 +1334,11 @@ def build_floor_walk_and_doors(fl: str, fid: int, raw_doors: list):
     if near_shutter(wx, wy):
       continue
     is_double = any("Double" in c for c in d.get("comps", [])) or d.get("double", False)
-    snapped = snap_door_to_wall_2x(wall_solid, fa, wx, wy, d.get("force_orient"), is_double)
+    is_bnd = is_boundary_sealed_door(fl, d["name"] or f"{fl}_door", wx, wy)
+    snapped = snap_door_to_wall_2x(
+        wall_solid, fa, wx, wy, d.get("force_orient"), is_double,
+        allow_one_sided=is_bnd,
+    )
     if snapped is None:
       continue
     ori, p1, p2, lo, hi, g0, g1 = snapped
@@ -1305,7 +1382,7 @@ def build_floor_walk_and_doors(fl: str, fid: int, raw_doors: list):
         t0 = max(2, t1 - min_span)
       if t1 - t0 < 18:
         continue
-      if is_boundary_sealed_door(fl, d["name"] or f"{fl}_door", wx, wy):
+      if is_bnd:
         boundary_doors.append({
             "name": d["name"] or f"{fl}_door", "orient": "H",
             "x0": t0, "y0": y_edge, "x1": t1, "y1": y_edge,
@@ -1350,7 +1427,7 @@ def build_floor_walk_and_doors(fl: str, fid: int, raw_doors: list):
         t0 = max(2, t1 - min_span)
       if t1 - t0 < 18:
         continue
-      if is_boundary_sealed_door(fl, d["name"] or f"{fl}_door", wx, wy):
+      if is_bnd:
         boundary_doors.append({
             "name": d["name"] or f"{fl}_door", "orient": "V",
             "x0": x_edge, "y0": t0, "x1": x_edge, "y1": t1,
@@ -1670,6 +1747,166 @@ def partition_walk_into_rooms(walk: np.ndarray, clean_doors: list):
   return rid, num_rooms, final_doors, final_chords
 
 
+# ---------------------------------------------------------------------------
+# Wall-chain orthogonal straightening / notch collapsing (before triangulation)
+# ---------------------------------------------------------------------------
+
+# Preserve the curved Central Hall stair rails/arches verbatim.
+PROTECTED_CURVE_BOXES = {
+    "1F": [(732.0, 430.0, 875.0, 525.0)],
+    "2F": [(732.0, 430.0, 875.0, 525.0)],
+}
+
+
+def _in_protected_box(p, boxes):
+  x, y = p[0] * 0.5, p[1] * 0.5
+  for x0, y0, x1, y1 in boxes:
+    if x0 - 1.0 <= x <= x1 + 1.0 and y0 - 1.0 <= y <= y1 + 1.0:
+      return True
+  return False
+
+
+def dedupe_collinear_pts(pts):
+  if len(pts) <= 2:
+    return [tuple(p) for p in pts]
+  out = []
+  for p in pts:
+    p = tuple(p)
+    if not out or dist2(out[-1], p) > 1e-9:
+      out.append(p)
+  changed = True
+  while changed and len(out) >= 3:
+    changed = False
+    res = [out[0]]
+    for i in range(1, len(out) - 1):
+      a, b, c = res[-1], out[i], out[i + 1]
+      if abs(cross(a, b, c)) < 1e-6:
+        # Drop collinear middle points (including degenerate out-and-back
+        # spikes produced by snapping a shallow jog onto its wall baseline).
+        changed = True
+        continue
+      res.append(b)
+    res.append(out[-1])
+    out = res
+  return out
+
+
+def remove_narrow_wall_spikes(pts, protect_boxes):
+  """Collapse narrow (<=1.5u wide) wall spikes protruding from a straight wall."""
+  pts = list(pts)
+  changed = True
+  while changed and len(pts) >= 6:
+    changed = False
+    n = len(pts)
+    for i in range(1, n - 4):
+      P, A, B, C, D, E = (pts[i - 1], pts[i], pts[i + 1], pts[i + 2],
+                          pts[i + 3], pts[i + 4])
+      if any(_in_protected_box(q, protect_boxes)
+             for q in (P, A, B, C, D, E)):
+        continue
+      capx, capy = C[0] - B[0], C[1] - B[1]
+      if abs(capx) + abs(capy) > 4.0:
+        continue
+      ax = 0 if abs(capx) >= abs(capy) else 1
+      perp = 1 - ax
+      if abs((capx, capy)[perp]) > 1.0 or abs((capx, capy)[ax]) < 0.5:
+        continue
+      v1 = (B[0] - A[0], B[1] - A[1])
+      v2 = (D[0] - C[0], D[1] - C[1])
+      if abs(v1[ax]) > 1.0 or abs(v2[ax]) > 1.0:
+        continue
+      if abs(v1[perp]) < 1.0 or v1[perp] * v2[perp] >= 0.0:
+        continue
+      if abs(v1[perp]) > 24.0 or abs(v2[perp]) > 24.0:
+        continue
+      if abs(B[perp] - C[perp]) > 1.0 or abs(A[perp] - D[perp]) > 1.0:
+        continue
+      pa = (A[0] - P[0], A[1] - P[1])
+      de = (E[0] - D[0], E[1] - D[1])
+      if abs(pa[perp]) > 1.0 or abs(de[perp]) > 1.0:
+        continue
+      if abs(A[perp] - P[perp]) > 1.0 or abs(D[perp] - E[perp]) > 1.0:
+        continue
+      if pa[ax] * capx <= 0.0 and pa[ax] * capy <= 0.0:
+        continue
+      if (pa[ax] * (capx if ax == 0 else capy) <= 0.0 or
+          de[ax] * (capx if ax == 0 else capy) <= 0.0):
+        continue
+      del pts[i + 1 : i + 3]
+      changed = True
+      break
+  return dedupe_collinear_pts(pts)
+
+
+def straighten_wall_chain(pts, protect_boxes):
+  """Flatten shallow staircase jogs / window bumps along straight H/V runs."""
+  pts = remove_narrow_wall_spikes(pts, protect_boxes)
+  max_span_px = 10.0   # 5.0u perpendicular tolerance
+  min_travel_px = 24.0  # 12.0u minimum straight run
+  end_slope_px = 2.0   # 1.0u max endpoint perpendicular drift
+  for _ in range(10):
+    n = len(pts)
+    if n < 4:
+      break
+    best = None
+    for axis in (0, 1):
+      perp = 1 - axis
+      for i in range(1, n - 2):
+        dirsign = 0
+        travel = 0.0
+        lo = hi = pts[i][perp]
+        for j in range(i + 1, n - 1):
+          d = pts[j][axis] - pts[j - 1][axis]
+          if abs(d) > 1e-9:
+            s = 1 if d > 0.0 else -1
+            if dirsign == 0:
+              dirsign = s
+            elif s != dirsign:
+              break
+            travel += abs(d)
+          pj = pts[j][perp]
+          if pj < lo:
+            lo = pj
+          if pj > hi:
+            hi = pj
+          if hi - lo > max_span_px:
+            break
+          if j - i < 2 or travel < min_travel_px:
+            continue
+          if abs(pts[i][perp] - pts[j][perp]) > end_slope_px:
+            continue
+          if any(_in_protected_box(pts[k], protect_boxes)
+                 for k in range(i, j + 1)):
+            continue
+          weights = {}
+          for k in range(i, j):
+            w = abs(pts[k + 1][axis] - pts[k][axis])
+            if w <= 1e-9:
+              continue
+            midp = (pts[k][perp] + pts[k + 1][perp]) * 0.5
+            key = int(round(midp))
+            weights[key] = weights.get(key, 0.0) + w
+          if not weights:
+            continue
+          base = max(weights.items(),
+                     key=lambda kv: (kv[1], -abs(kv[0] - pts[i][perp])))[0]
+          score = (j - i, travel)
+          if best is None or score > best[0]:
+            best = (score, i, j, axis, base)
+    if best is None:
+      break
+    _, i, j, axis, base = best
+    for k in range(i, j + 1):
+      p = list(pts[k])
+      p[1 - axis] = base
+      pts[k] = tuple(p)
+    new_pts = dedupe_collinear_pts(pts)
+    if new_pts == pts:
+      break
+    pts = new_pts
+  return pts
+
+
 def build_floor_geometry(fl: str, fid: int, walk: np.ndarray,
                          rid: np.ndarray, num_rooms: int,
                          doors: list, chords: list, global_door_offset: int):
@@ -1732,6 +1969,7 @@ def build_floor_geometry(fl: str, fid: int, walk: np.ndarray,
   def simplify_loop(loop):
     """Collapse tagged portal runs into single straight edges and RDP-simplify wall runs."""
     n = len(loop)
+    protect_boxes = PROTECTED_CURVE_BOXES.get(fl, [])
     # Tag each unit edge i -> (i+1)%n
     tags = [unit_tag.get((loop[i], loop[(i + 1) % n])) for i in range(n)]
     # Find a starting index where tag changes (or 0 if all None)
@@ -1770,11 +2008,13 @@ def build_floor_geometry(fl: str, fid: int, walk: np.ndarray,
           ia = chain[:-1].index(p_a)
           rot = chain[ia:-1] + chain[:ia]
           ib = max(range(len(rot)), key=lambda k: dist2(rot[0], rot[k]))
-          c1 = rdp_simplify(rot[: ib + 1], 1.30)
-          c2 = rdp_simplify(rot[ib:] + [rot[0]], 1.30)
+          c1 = straighten_wall_chain(
+              rdp_simplify(rot[: ib + 1], 1.30), protect_boxes)
+          c2 = straighten_wall_chain(
+              rdp_simplify(rot[ib:] + [rot[0]], 1.30), protect_boxes)
           simp = c1[:-1] + c2
         else:
-          simp = rdp_simplify(chain, 1.30)
+          simp = straighten_wall_chain(rdp_simplify(chain, 1.30), protect_boxes)
         for k in range(len(simp) - 1):
           a, b = simp[k], simp[k + 1]
           if dist2(a, b) > 1e-6:
